@@ -130,6 +130,20 @@
   }
   const openShopBtn = $('#openShop');
   if (openShopBtn) openShopBtn.addEventListener('click', () => { kind = 'DIAMOND'; loadProducts(); });
+  // 從遊戲「餘額不足 → 前往儲值」回來：網址帶 ?shop=gcoin（或 diamond）就直接打開商城的那一頁
+  {
+    const q = new URLSearchParams(location.search);
+    const want = q.get('shop');
+    if (want && openShopBtn) {
+      q.delete('shop');
+      history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+      const open = () => { openShopBtn.click(); kind = want === 'diamond' ? 'DIAMOND' : 'GCOIN'; renderProducts(); loadProducts(); };
+      // 等登入狀態載好（未登入時商城鈕會先跳登入）
+      let tries = 0;
+      const wait = () => (logged() || ++tries > 20 ? open() : setTimeout(wait, 150));
+      if (document.readyState === 'complete') wait(); else addEventListener('load', wait, { once: true });
+    }
+  }
   const payButton = $('.payment-demo');
   if (payButton) payButton.textContent = '確認付款（測試）';
   const payNote = $('.pay-detail .shop-note');
