@@ -344,11 +344,18 @@
   document.head.appendChild(shopStyle);
 
   // ---------- 禮物 ----------
+  const KYC_NAMES = ['未驗證', '已綁手機', '證件已驗證', '帳戶已驗證'];
+  /** 本次最多可送：今日剩餘額度、主錢包、扣掉儲值保護後的可送餘額，三者取小（舊後端沒有 giftableNow 時用主錢包）。 */
+  const giftMax = (e) => Math.min(e.dailyRemaining, me.mainAvailable, e.giftableNow ?? me.mainAvailable);
+  const releaseText = (iso) => {
+    const d = new Date(iso);
+    return isNaN(d) ? '7 天後' : d.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  };
   async function renderGiftRules() {
     if (!me) return;
     const page = $('[data-gift-subpage="rules"]');
     const e = await api.call('/gifts/eligibility');
-    $('.gift-status b', page).textContent = e.canSend ? coins(Math.min(e.dailyRemaining, me.mainAvailable)) : '0';
+    $('.gift-status b', page).textContent = e.canSend ? coins(giftMax(e)) : '0';
     $('.gift-status span', page).textContent = e.canSend ? `手續費 ${(e.feeBps / 100).toFixed(0)}%（由送出金額內扣）` : '目前 VIP 等級尚未開放贈禮';
     const m = (k, text) => { const el = $(`[data-m="${k}"]`, page); if (el) el.textContent = text; };
     m('cap', e.canSend ? coins(e.dailyRemaining) : 'VIP 2 開放');
@@ -363,9 +370,24 @@
     if (!detail) { detail = document.createElement('em'); needEl.after(detail); }
     const v = me.vipProgress;
     detail.textContent = e.canSend ? `近 60 日有效投注 ${coins(v.rollingWager)}・VIP ${me.vip.level}` : `近 60 日有效投注 ${coins(v.rollingWager)}，達 VIP 2 即可送禮`;
-    $('.gift-safe', page).textContent = '送禮資格只看有效投注、不看儲值：近 60 日有效投注達 VIP 2 即可送禮。有效投注只計本金投注，優惠G幣投注不計。';
+    $('.gift-safe', page).textContent = `送禮資格只看有效投注、不看儲值：近 60 日有效投注達 VIP 2 即可送禮。有效投注只計本金投注，優惠G幣投注不計。儲值後 ${e.depositHoldDays ?? 7} 天內，同額 G幣暫時不能送出；每日可送額度取 VIP 與實名等級較低者。`;
     const phone = me.profile.phoneVerified;
     m('receive', phone ? '已開通' : '需綁定手機');
+    // 儲值保護：近 N 天儲值的同額暫時不能送出；實名等級越高，每日可送越多
+    m('hold', e.depositHeld > 0 ? coins(e.depositHeld) : '無');
+    const holdEl = $('[data-m="hold"]', page);
+    if (holdEl) {
+      let em = $('em', holdEl.parentNode);
+      if (!em) { em = document.createElement('em'); holdEl.after(em); }
+      em.textContent = e.depositHeld > 0 && e.holdReleaseAt ? `${releaseText(e.holdReleaseAt)} 起陸續可送` : '';
+    }
+    m('kyc', KYC_NAMES[e.kycLevel] ?? '—');
+    const kycEl = $('[data-m="kyc"]', page);
+    if (kycEl) {
+      let em = $('em', kycEl.parentNode);
+      if (!em) { em = document.createElement('em'); kycEl.after(em); }
+      em.textContent = e.kycDailyCap != null && e.vipDailyCap > e.kycDailyCap ? `每日最多 ${coins(e.kycDailyCap)}，完成實名可提高` : '';
+    }
     const lock = $('.gift-lock', page);
     lock.className = 'gift-lock';
     if (!phone) { lock.innerHTML = '<strong>請先綁定手機</strong><span>綁定手機後才能贈禮與私訊。</span>'; return; }
@@ -628,7 +650,8 @@
     if (!e) return;
     if (!e.canSend) return toast('目前 VIP 等級尚未開放贈禮');
     if (e.remainingWager > 0) return toast(`尚需有效投注 ${coins(e.remainingWager)} 才能贈禮`);
-    const max = Math.min(e.dailyRemaining, me.mainAvailable);
+    const max = giftMax(e);
+    if (!(max > 0) && e.depositHeld > 0) return toast(`儲值後 ${e.depositHoldDays} 天內的 G幣暫時不能送出，${releaseText(e.holdReleaseAt)} 起陸續可送`);
     const steps = (n) => `<div class="gw-steps">${['確認對象', '輸入金額', '確認明細', '完成'].map((t, i) => `<span class="${i < n ? 'on' : ''}">${i + 1}. ${t}</span>`).join('')}</div>`;
     const who = (p) => `<div class="gw-card"><div><small>暱稱</small><b>${esc(p.name)}</b></div><div><small>UID</small><b>${esc(p.aid)}</b></div>${p.vip ? `<div><small>VIP／家族</small><b>VIP ${p.vip}・${esc(p.family || '無家族')}</b></div>` : ''}</div>`;
     const fee = (amt) => Math.floor((Math.round(amt * 100) * e.feeBps) / 10000) / 100;
@@ -646,7 +669,7 @@
       };
     };
     const enterAmount = (to) => {
-      const s = openSheet(`${steps(2)}<h3>送禮給 ${esc(to.name)}</h3><small>本次最多可送 ${coins(max)} G幣（今日額度 ${coins(e.dailyRemaining)}・主錢包 ${coins(me.mainAvailable)}）</small>
+      const s = openSheet(`${steps(2)}<h3>送禮給 ${esc(to.name)}</h3><small>本次最多可送 ${coins(max)} G幣（今日額度 ${coins(e.dailyRemaining)}・可送餘額 ${coins(e.giftableNow ?? me.mainAvailable)}${e.depositHeld > 0 ? `・儲值保護中 ${coins(e.depositHeld)}` : ''}）</small>
         <input name="amount" type="number" min="0.01" step="0.01" placeholder="G幣"><button class="fam-btn" data-next>下一步</button>`);
       $('[data-next]', s).onclick = () => {
         const amt = Math.floor(Number($('[name=amount]', s).value) * 100) / 100;

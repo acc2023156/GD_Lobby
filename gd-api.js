@@ -30,6 +30,7 @@ window.GD_API = (() => {
     ERR_GIFT_PARTNER_LIMIT: '已達今日贈禮對象上限',
     ERR_GIFT_RECEIVER_INVALID: '找不到這位玩家',
     ERR_GIFT_NOT_PENDING: '這筆禮物已處理',
+    ERR_GIFT_DEPOSIT_HOLD: '剛儲值的 G幣暫時不能送出（儲值保護），保護你的帳戶不被盜刷轉走',
     ERR_MEMBER_NOT_ACTIVE: '帳號已停用，請聯絡客服',
     ERR_VALIDATION: '輸入資料有誤',
     ERR_CARD_NOT_OWNED: '還沒有這張卡',
