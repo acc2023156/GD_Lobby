@@ -183,7 +183,7 @@
     </section>
     <section class="profile-page" data-panel="referral"> <div class="record-scroll"><table class="data-table"><thead><tr><th>優惠活動</th><th>進度</th><th>日期</th></tr></thead><tbody id="promoRows"><tr><td colspan="3">登入後顯示優惠紀錄</td></tr></tbody></table></div><div class="page-note">近一個月領取的優惠與進行中的活動</div> </section>
     <section class="profile-page" data-panel="records">
-      <div class="periods"><button class="active">今日</button><button>昨日</button><button>本週</button><button>上週</button></div><div class="record-scroll"><table class="data-table"><thead><tr><th>遊戲主題</th><th>總投注／有效投注</th><th>輸贏</th></tr></thead><tbody id="recordRows"></tbody></table></div><div class="page-note">遊戲紀錄即時更新（台灣時間）・點遊戲可看投注細單</div>
+      <div class="periods"><button class="active">今日</button><button>昨日</button><button>本週</button><button>上週</button></div><div class="record-scroll rec-scroll" id="recordScroll"><div id="recordRows" class="rec-list"></div></div><div class="page-note">遊戲紀錄即時更新（台灣時間）・點遊戲可看投注細單</div>
     </section>
     <button class="profile-close" aria-label="關閉會員中心">×</button>
   </div>
@@ -370,7 +370,7 @@
   const profileLayer=document.querySelector('#profileLayer'),headerAvatar=document.querySelector('#openProfileAvatar');function popHeader(target){target.classList.remove('return-pop');requestAnimationFrame(()=>target.classList.add('return-pop'));setTimeout(()=>target.classList.remove('return-pop'),500)}function openProfile(){profileLayer.hidden=false}document.querySelector('#openProfile').onclick=openProfile;headerAvatar.onclick=openProfile;document.querySelector('.profile-close').onclick=()=>{profileLayer.hidden=true;popHeader(headerAvatar)};
   document.querySelectorAll('.profile-tab').forEach(tab=>tab.onclick=()=>{document.querySelectorAll('.profile-tab').forEach(x=>x.classList.toggle('active',x===tab));document.querySelectorAll('.profile-page').forEach(x=>x.classList.toggle('active',x.dataset.panel===tab.dataset.page))});
   document.querySelectorAll('.periods button').forEach(button=>button.onclick=()=>{document.querySelectorAll('.periods button').forEach(x=>x.classList.toggle('active',x===button))});
-  document.querySelector('#recordRows').innerHTML='<tr><td colspan="2">登入後顯示遊戲紀錄</td></tr>';
+  document.querySelector('#recordRows').innerHTML='<div class="rec-empty">登入後顯示遊戲紀錄</div>';
   const activityLayer=document.querySelector('#activityLayer'),activityList=document.querySelector('#activityList'),eventDetail=document.querySelector('#eventDetail'),activityBack=document.querySelector('.activity-back');const events=[];
   activityList.innerHTML='<div class="notice-empty">目前沒有活動</div>'+events.map((e,i)=>`<button class="event-card" data-event="${i}"><div class="event-banner ${e[5]?'event-image':''}" data-icon="${e[2]}" style="--a1:${e[3]};--a2:${e[4]};${e[5]?`--event-image:url('${e[5]}')`:''}"><strong>${e[0]}</strong></div><footer><b>${e[0]}</b><small>活動時間 ${e[1]}</small></footer></button>`).join('');
   document.querySelector('#openActivity').onclick=()=>activityLayer.hidden=false;document.querySelector('.activity-close').onclick=()=>activityLayer.hidden=true;
