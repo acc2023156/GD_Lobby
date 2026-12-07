@@ -1513,48 +1513,96 @@
   $('[data-activity-tab="missions"]').addEventListener('click', () => { if (requireLogin()) loadMissions().catch((err) => toast(err.message)); });
 
   // ---------- 會員中心：遊戲紀錄 ----------
+  // 版面：卡片清單（遊戲一張、投注一張），期間按鈕與「返回」固定在上面；細單一次 50 筆，「載入更多」接在後面。
+  // 換期間／換頁時用序號丟掉慢回來的舊回應（不會兩頁疊在一起），切換畫面時捲回最上面。
   const RECORD_PERIODS = ['today', 'yesterday', 'week', 'lastweek'];
   const PERIOD_NAMES = { today: '今日', yesterday: '昨日', week: '本週', lastweek: '上週' };
   const recordStyle = document.createElement('style');
   recordStyle.textContent = `
-    #recordRows tr[data-rec]{cursor:pointer}
-    #recordRows tr[data-rec]:hover td{background:#ffffff0d}
-    #recordRows td small{color:#aeb8e8}
-    #recordRows .win{color:#2fe39a}#recordRows .lose{color:#ff7a8a}
-    #recordRows .rec-go{color:#ffd166;font-size:12px;white-space:nowrap}
-    #recordRows .rec-head td{text-align:left;background:#1b2350;color:#ffd166;font-weight:900}
-    #recordRows .rec-head button,#recordRows .rec-more{border:0;border-radius:999px;padding:4px 12px;font:inherit;font-weight:900;background:#2b3566;color:#ffd166;cursor:pointer}
-    #recordRows .rec-cancel{color:#8a93bd;text-decoration:line-through}`;
+    [data-panel="records"].active{display:flex;flex-direction:column}
+    [data-panel="records"] .periods{flex:none}
+    #recordScroll{flex:1;max-height:min(64vh,620px);overflow:auto;margin:0 -6px;padding:0 6px 44px;overscroll-behavior:contain}
+    .rec-list{display:flex;flex-direction:column;gap:8px}
+    .rec-empty{padding:40px 0;text-align:center;color:#8e98c7}
+    .rec-total{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px;border-radius:12px;background:#111838;border:1px solid #3d477a;text-align:center}
+    .rec-total small{display:block;color:#8e98c7;font-size:11px;margin-bottom:2px}
+    .rec-total b{font-size:15px;color:#f8faff}
+    .rec-card{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;width:100%;padding:10px 12px;border-radius:12px;background:#151d42;border:1px solid #333d6e;color:#dce2ff;text-align:left;font:inherit}
+    button.rec-card{cursor:pointer}
+    button.rec-card:active,button.rec-card:hover{background:#1c2654;border-color:#5a6598}
+    .rec-card .t{font-weight:900;color:#f8faff;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .rec-card .wl{font-size:16px;font-weight:900;text-align:right;white-space:nowrap}
+    .rec-card .sub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 12px;color:#9fa9d4;font-size:12px}
+    .rec-card .sub span{white-space:nowrap}
+    .rec-card .sub{align-items:center}.rec-card .go{margin-left:auto;border:1px solid #6a5a1e;border-radius:999px;background:#2a2410;color:#ffd166;font:inherit;font-size:12px;font-weight:900;padding:3px 12px;cursor:pointer}
+    .rec-card.cancel{opacity:.6}.rec-card.cancel .t{text-decoration:line-through}
+    .rec-list .win{color:#2fe39a}.rec-list .lose{color:#ff7a8a}
+    .rec-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:8px 0;background:#0d1430;border-bottom:1px solid #2c3563}
+    .rec-bar button{flex:none;border:0;border-radius:999px;padding:5px 12px;font:inherit;font-weight:900;background:#2b3566;color:#ffd166;cursor:pointer}
+    .rec-bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffd166;font-weight:900}
+    .rec-more{display:block;width:100%;border:1px dashed #4e578c;border-radius:12px;padding:10px;background:none;color:#ffd166;font:inherit;font-weight:900;cursor:pointer}
+    .rec-more[disabled]{color:#8e98c7;cursor:default}
+    .rec-count{text-align:center;color:#8e98c7;font-size:12px}`;
   document.head.appendChild(recordStyle);
   const winLose = (v) => `<b class="${v > 0 ? 'win' : v < 0 ? 'lose' : ''}">${v > 0 ? '+' : ''}${coins(v)}</b>`;
   let recordPeriod = 'today';
+  /** 每次換畫面加一：慢回來的舊回應直接丟掉 */
+  let recordSeq = 0;
+  const recordBox = () => $('#recordRows');
+  const recordTop = () => { const sc = $('#recordScroll'); if (sc) sc.scrollTop = 0; };
   async function loadRecords(period = 'today') {
     if (!me) return;
     recordPeriod = period;
-    const { records } = await api.call('/me/game-records?period=' + period);
-    $('#recordRows').innerHTML = records.map((r, i) => `<tr data-rec="${i}"><td>${esc(r.gameName)}<br><small>${num(r.rounds)} 局</small> <span class="rec-go">細單 ›</span></td><td>${coins(r.wager)}<br><small>有效 ${coins(r.validWager ?? r.wager)}</small></td><td>${winLose(r.payout - r.wager)}</td></tr>`).join('') || '<tr><td colspan="3">這段期間沒有遊戲紀錄</td></tr>';
-    $$('[data-rec]', $('#recordRows')).forEach((tr) => (tr.onclick = () => loadBets(records[Number(tr.dataset.rec)]).catch((err) => toast(err.message))));
+    const seq = ++recordSeq;
+    recordBox().innerHTML = '<div class="rec-empty">載入中…</div>';
+    recordTop();
+    let records;
+    try { ({ records } = await api.call('/me/game-records?period=' + period)); }
+    catch (err) { if (seq === recordSeq) recordBox().innerHTML = `<div class="rec-empty">${esc(err.message)}</div>`; throw err; }
+    if (seq !== recordSeq) return;
+    if (!records.length) { recordBox().innerHTML = `<div class="rec-empty">${PERIOD_NAMES[period]}沒有遊戲紀錄</div>`; return; }
+    const sum = records.reduce((t, r) => ({ w: t.w + r.wager, p: t.p + r.payout, n: t.n + r.rounds }), { w: 0, p: 0, n: 0 });
+    recordBox().innerHTML = `<div class="rec-total"><div><small>${PERIOD_NAMES[period]}總投注</small><b>${coins(sum.w)}</b></div><div><small>總派彩</small><b>${coins(sum.p)}</b></div><div><small>輸贏</small>${winLose(sum.p - sum.w)}</div></div>`
+      + records.map((r, i) => `<button type="button" class="rec-card" data-rec="${i}"><span class="t">${esc(r.gameName)}</span><span class="wl">${winLose(r.payout - r.wager)}</span><span class="sub"><span>${num(r.rounds)} 局</span><span>投注 ${coins(r.wager)}</span><span>有效 ${coins(r.validWager ?? r.wager)}</span><span>派彩 ${coins(r.payout)}</span><span style="margin-left:auto;color:#ffd166">細單 ›</span></span></button>`).join('');
+    $$('[data-rec]', recordBox()).forEach((el) => (el.onclick = () => loadBets(records[Number(el.dataset.rec)]).catch((err) => toast(err.message))));
   }
   /** 投注細單：該遊戲在同一期間的每一筆投注，新到舊，一次 50 筆。 */
-  async function loadBets(r, before) {
-    const q = `/me/bets?period=${recordPeriod}&provider=${encodeURIComponent(r.provider)}&gameId=${encodeURIComponent(r.gameId)}${before ? '&before=' + encodeURIComponent(before) : ''}`;
-    const { bets, next } = await api.call(q);
-    const rows = bets.map((b) => {
-      const cancelled = b.status === 'CANCELLED';
-      const detail = b.hasDetail ? ` <span class="rec-go" data-round="${esc(b.roundId)}">盤面 ›</span>` : '';
-      return `<tr class="${cancelled ? 'rec-cancel' : ''}"><td>${time(b.createdAt)}<br><small>局號 ${esc(String(b.roundId).slice(-10))}${b.wallet === 'PROMO' ? '・優惠' : ''}</small>${detail}</td><td>${coins(b.amount)}<br><small>${cancelled ? '已取消' : '有效 ' + coins(b.validWager)}</small></td><td>${cancelled ? '—' : winLose(b.payout - b.amount)}<br><small>派彩 ${coins(b.payout)}</small></td></tr>`;
-    }).join('');
-    const body = $('#recordRows');
-    body.querySelector('.rec-more-row')?.remove();
+  async function loadBets(r, before, seq = ++recordSeq, shown = 0) {
+    const box = recordBox();
     if (!before) {
-      body.innerHTML = `<tr class="rec-head"><td colspan="3"><button type="button" data-rec-back>‹ 返回</button>　${esc(r.gameName)}・${PERIOD_NAMES[recordPeriod]}投注細單</td></tr>` + (rows || '<tr><td colspan="3">這段期間沒有投注</td></tr>');
-      $('[data-rec-back]', body).onclick = () => loadRecords(recordPeriod).catch(() => {});
-    } else body.insertAdjacentHTML('beforeend', rows);
-    $$('[data-round]', body).forEach((el) => (el.onclick = (e) => { e.stopPropagation(); openRound(el.dataset.round).catch((err) => toast(err.message)); }));
-    if (next) {
-      body.insertAdjacentHTML('beforeend', '<tr class="rec-more-row"><td colspan="3" style="text-align:center"><button type="button" class="rec-more">載入更多</button></td></tr>');
-      $('.rec-more', body).onclick = () => loadBets(r, next).catch((err) => toast(err.message));
+      box.innerHTML = `<div class="rec-bar"><button type="button" data-rec-back>‹ 返回</button><span>${esc(r.gameName)}・${PERIOD_NAMES[recordPeriod]}投注細單</span></div><div class="rec-empty">載入中…</div>`;
+      $('[data-rec-back]', box).onclick = () => loadRecords(recordPeriod).catch(() => {});
+      recordTop();
     }
+    const more = $('.rec-more', box);
+    if (more) { more.disabled = true; more.textContent = '載入中…'; }
+    const q = `/me/bets?period=${recordPeriod}&provider=${encodeURIComponent(r.provider)}&gameId=${encodeURIComponent(r.gameId)}${before ? '&before=' + encodeURIComponent(before) : ''}`;
+    let res;
+    try { res = await api.call(q); }
+    catch (err) { if (more && seq === recordSeq) { more.disabled = false; more.textContent = '載入失敗，再試一次'; } throw err; }
+    if (seq !== recordSeq) return;
+    const { bets, next } = res;
+    $('.rec-empty', box)?.remove();
+    box.querySelector('.rec-more')?.remove();
+    box.querySelector('.rec-count')?.remove();
+    const html = bets.map((b) => {
+      const cancelled = b.status === 'CANCELLED';
+      return `<div class="rec-card${cancelled ? ' cancel' : ''}"><span class="t">${time(b.createdAt)}</span><span class="wl">${cancelled ? '已取消' : winLose(b.payout - b.amount)}</span><span class="sub"><span>${esc(roundLabel(b.roundId))}${b.wallet === 'PROMO' ? '・優惠' : ''}</span><span>投注 ${coins(b.amount)}</span><span>派彩 ${coins(b.payout)}</span>${b.hasDetail ? `<button type="button" class="go" data-round="${esc(b.roundId)}">${r.gameId === '92001' ? '每轉細單' : '盤面'} ›</button>` : ''}</span></div>`;
+    }).join('');
+    box.insertAdjacentHTML('beforeend', html || '<div class="rec-empty">這段期間沒有投注</div>');
+    $$('[data-round]', box).forEach((el) => (el.onclick = (e) => { e.stopPropagation(); openRound(el.dataset.round).catch((err) => toast(err.message)); }));
+    shown += bets.length;
+    if (shown) box.insertAdjacentHTML('beforeend', `<div class="rec-count">已顯示 ${num(shown)} 筆${next ? '' : '・沒有更多了'}</div>`);
+    if (next) {
+      box.insertAdjacentHTML('beforeend', '<button type="button" class="rec-more">載入更多</button>');
+      $('.rec-more', box).onclick = () => loadBets(r, next, seq, shown).catch((err) => toast(err.message));
+    }
+  }
+  /** 局號顯示：柏青斯洛的批次回合「座位:s段:第一轉-最後一轉」→「第 1024–1056 轉」；其他取最後 10 碼 */
+  function roundLabel(id) {
+    const m = /:(\d+)-(\d+)$/.exec(String(id));
+    if (m) return m[1] === m[2] ? `第 ${m[1]} 轉` : `第 ${m[1]}–${m[2]} 轉`;
+    return '局號 ' + String(id).slice(-10);
   }
   // ---------- SLOTS 每局盤面（GDBO /me/rounds；符號圖取自 SLOTS 的 skin） ----------
   // gdclub.cc：SLOTS 與大廳同網址；舊網址（GitHub Pages）讀 lks Worker
@@ -1584,11 +1632,106 @@
   roundLayer.hidden = true;
   roundLayer.addEventListener('click', (e) => { if (e.target === roundLayer || e.target.closest('[data-round-close]')) roundLayer.hidden = true; });
   document.body.appendChild(roundLayer);
+  // ---------- 柏青斯洛（龍与虎）每轉細單：GDBO slot_rounds detail v2（一個回合 = 一段時間的多轉） ----------
+  const PACHI_FLAG = { hazure: '未中', replay: '再遊戲', pushBell: '押順鈴', commonBell: '共通鈴', weakCherry: '弱櫻', strongCherry: '強櫻', suika: '西瓜', chance: '機會目', big: 'BIG', reg: 'REG', ryuko: '龍虎相搏' };
+  const PACHI_ENTRY = { cz: '前哨戰', ceiling: '天井', bonus: '出陣', gungi: '軍議', ryuko: '龍虎相搏', gunshin: '軍神降臨' };
+  const PACHI_STAGE = ['', '第一次', '第二次', '第三次', '第四次', '第五次'];
+  const PACHI_MODE = { base: '通常', cz: '前哨戰', bonus: 'BONUS', at: '川中島' };
+  // 中線停出的組合（細單的 display）→ 左中右三個圖案；null＝不是固定圖案（ハズレ、弱櫻與軍配的右兩格）
+  const PACHI_LINE = {
+    ryuko: ['B7', 'R7', 'B7'], bigBlue: ['B7', 'B7', 'B7'], bigRed: ['R7', 'R7', 'R7'], regBi: ['BI', 'BI', 'BI'], regFu: ['FU', 'FU', 'FU'],
+    bell: ['GB', 'GB', 'GB'], suika: ['TC', 'TC', 'TC'], strongCherry: ['SK', 'SK', 'SK'], chance: ['BI', 'FU', 'BI'], replay: ['JG', 'JG', 'JG'],
+    weakCherry: ['SK', null, null], bellMiss: ['GB', null, null], hazure: [null, null, null],
+  };
+  const PACHI_SYM = { B7: '龍7', R7: '虎7', BI: '毘', FU: '菱', GB: '軍配', TC: '太刀', SK: '櫻', JG: '陣笠' };
+  // 圖案圖檔：gdclub.cc 與大廳同網域；其他網址（本機、舊 GitHub Pages）讀開發站
+  const PACHI_ART = (/(^|\.)gdclub\.cc$/.test(location.hostname) ? '' : 'https://dev.gdclub.cc') + '/GD_Pachislot/ryuko/art/symbol/';
+  // 細單有 line（伺服器存的中線三格）就照它畫；舊資料只有 display，就畫組合的固定圖案（其餘空格）
+  const pachiLine = (display, stored) => {
+    const fixed = PACHI_LINE[display];
+    const line = Array.isArray(stored) && stored.length === 3 ? stored : fixed;
+    if (!line) return '';
+    const win = !!fixed && fixed.every(Boolean);
+    return `<span class="ln${win ? ' win' : ''}" title="${esc(line.map((x) => PACHI_SYM[x] || '─').join(' '))}">${line.map((x) => (x ? `<img src="${PACHI_ART}${x}.webp" alt="${esc(PACHI_SYM[x])}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:this.alt}))">` : '<i></i>')).join('')}</span>`;
+  };
+  /** 一轉的事件 → 小標籤（hot＝金色、bad＝灰色） */
+  function pachiTags(x) {
+    const tags = [];
+    const add = (t, k = '') => tags.push(`<i class="${k}">${esc(t)}</i>`);
+    for (const e of x.events || []) {
+      const [a, b, c] = String(e).split(':');
+      if (a === 'bonus') add(b === 'big' ? 'BIG 出陣' : b === 'reg' ? '軍議 BONUS' : '龍虎 BIG', 'hot');
+      else if (a === 'cz') add(b === 'start' ? '前哨戰' : b === 'win' ? '前哨戰成功' : '前哨戰結束', b === 'win' ? 'hot' : b === 'fail' ? 'bad' : '');
+      else if (a === 'at' && b === 'start') add(`川中島開始（${PACHI_ENTRY[c] || c}）`, 'hot');
+      else if (a === 'at' && b === 'end') add(c === 'cap' ? '完全決着（上限）' : '川中島結束', 'hot');
+      else if (a === 'set') add(PACHI_STAGE[Number(b)] || `第${b}次`);
+      else if (a === 'uwanose') add(`上乘 ${b}G`, Number(String(b).replace('+', '')) >= 30 ? 'hot' : '');
+      else if (a === 'stock') add(`續戰 ${b}`);
+      else if (a === 'ikkiuchi') add(b === 'win' ? '決戰勝利' : b === 'zan' ? '山之陣' : x.atEnd?.retreat ? '敵軍撤退' : '決戰敗北', b === 'lose' && !x.atEnd?.retreat ? 'bad' : 'hot');
+      else if (a === 'gunbai') add('軍配擋下', 'hot');
+      else if (a === 'bishamon') add('軍神降臨', 'hot');
+      else if (a === 'engun') add('援軍');
+      else if (a === 'hachimanbara') add('八幡原', 'hot');
+      else if (a === 'kirigakure') add('霧中奇襲');
+      else if (a === 'ceiling') add('天井');
+      else if (a === 'gungi') add(`軍議 ${b} 回目`);
+      else if (a === 'chase' && b === 'start') add('追擊戰');
+    }
+    if (x.atEnd) add(`${Math.round((x.atEnd.net || 0) / 3).toLocaleString()} 倍・${(x.atEnd.games || 0).toLocaleString()} 局`, 'hot');
+    if (x.tokuri) add(`戰場得利 +${x.tokuri.medals} 枚`, 'hot');
+    if (x.buy) add(`購買 ${String(x.buy).toUpperCase()}`);
+    if (x.force) add('強制小役（開發）', 'bad');
+    return tags.join('');
+  }
+  function pachiSpins(d) {
+    const list = d.spins;
+    const w = list.reduce((t, x) => t + x.w, 0) / 100, p = list.reduce((t, x) => t + x.p, 0) / 100;
+    const sides = [...new Set(list.map((x) => x.side || x.route))].map((s) => (s === 'takeda' ? '武田（虎）' : '上杉（龍）')).join('・');
+    const rows = list.map((x) => {
+      const ev = (x.events || []).length || x.atEnd || x.tokuri;
+      const side = (x.side || x.route) === 'takeda' ? '虎' : '龍';
+      const mode = PACHI_MODE[x.before?.mode] || '';
+      return `<li class="${ev ? 'ev' : 'plain'}"><span class="n">#${x.n}<small>${side}${mode ? '・' + mode : ''}</small></span><span class="f">${esc(PACHI_FLAG[x.flag] || x.flag || '')}</span>${pachiLine(x.display, x.line)}<span class="m">${x.p ? '<b class="win">+' + coins(x.p / 100) + '</b>' : '<b>0</b>'}<small>押 ${coins(x.w / 100)}</small></span>${ev ? `<span class="tags">${pachiTags(x)}</span>` : ''}</li>`;
+    }).join('');
+    const evs = list.filter((x) => (x.events || []).length || x.atEnd || x.tokuri).length;
+    return `<div class="pachi-sum"><span>${list.length} 轉・${sides}</span><span>投注 ${coins(w)}</span><span>派彩 ${coins(p)}</span><span>${winLose(p - w)}</span></div>
+      <label class="pachi-only"><input type="checkbox" data-pachi-only ${evs && evs < list.length ? '' : 'disabled'}> 只看有事件的轉（${evs}）</label>
+      ${d.trimmed ? '<small style="color:#8e98c7">這段太長，只保留結果（沒有重播資料）</small>' : ''}
+      <ol class="pachi-list">${rows}</ol>`;
+  }
+  function bindPachi() {
+    const cb = $('[data-pachi-only]', roundLayer);
+    if (cb) cb.onchange = () => $('.pachi-list', roundLayer).classList.toggle('only', cb.checked);
+  }
+  const pachiStyle = document.createElement('style');
+  pachiStyle.textContent = `
+    .gd-round article.wide{width:min(96vw,520px);max-height:90vh;display:flex;flex-direction:column}
+    .pachi-sum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 6px;font-size:13px;color:#d7dcff}
+    .pachi-sum .win{color:#2fe39a}.pachi-sum .lose{color:#ff7a8a}
+    .pachi-only{display:flex;align-items:center;gap:6px;font-size:13px;color:#aeb8e8;margin-bottom:6px}
+    .pachi-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:0;border-top:1px solid #2c3563}
+    .pachi-list li{display:grid;grid-template-columns:58px 1fr auto auto;gap:4px 8px;align-items:center;padding:6px 10px 6px 2px;border-bottom:1px solid #ffffff12;font-size:13px}
+    .pachi-list li.ev{background:#ffd16608}
+    .pachi-list.only li.plain{display:none}
+    .pachi-list .n{font-weight:900;color:#f8faff}.pachi-list small{display:block;color:#8e98c7;font-size:11px;font-weight:400}
+    .pachi-list .f{min-width:0;color:#dce2ff}
+    .pachi-list .n{grid-row:span 2;align-self:start}.pachi-list .tags{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:3px;margin-top:-2px}
+    .pachi-list .tags i{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;background:#26305e;color:#cfd6ff}
+    .pachi-list .tags i.hot{background:#3a2e08;color:#ffd166}.pachi-list .tags i.bad{background:#2a2d40;color:#8e98c7}
+    .pachi-list .ln{display:flex;gap:2px;padding:2px;border-radius:6px;background:#0a0f2a;border:1px solid #2c3563;align-self:start}
+    .pachi-list .ln.win{border-color:#ffd16699;box-shadow:0 0 6px #ffd16644}
+    .pachi-list .ln img,.pachi-list .ln i,.pachi-list .ln b{width:30px;height:20px;border-radius:3px;background:#f3ead2;object-fit:contain;display:block}
+    .pachi-list .ln i{background:#1b2350}
+    .pachi-list .ln b{font-size:10px;line-height:20px;text-align:center;color:#3a2a10}
+    .pachi-list .m{text-align:right;white-space:nowrap;min-width:52px}.pachi-list .m .win{color:#2fe39a}`;
+  document.head.appendChild(pachiStyle);
+
   async function openRound(roundId) {
     const r = await api.call('/me/rounds/' + encodeURIComponent(roundId));
     const d = r.detail;
-    const head = `<header><span>${esc(r.gameName)}・本局明細</span><button type="button" data-round-close aria-label="關閉">×</button></header>
+    const head = `<header><span>${esc(r.gameName)}・${d && d.v === 2 ? esc(roundLabel(r.roundId)) : '本局明細'}</span><button type="button" data-round-close aria-label="關閉">×</button></header>
       <div class="sum">${time(r.createdAt)}・局號 ${esc(String(r.roundId).slice(-12))}<br>投注 ${coins(r.wager ?? 0)}　派彩 ${coins(r.payout ?? 0)}　${winLose((r.payout ?? 0) - (r.wager ?? 0))}</div>`;
+    if (d && d.v === 2 && Array.isArray(d.spins)) { roundLayer.innerHTML = `<article class="wide">${head}${pachiSpins(d)}</article>`; bindPachi(); roundLayer.hidden = false; return; }
     const game = SLOT_SKINS[r.gameId];
     if (!game || !d || d.v !== 1) {
       // 戰神賽特等其他格式：只顯示金額

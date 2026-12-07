@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gd-lobby-v51';
+const CACHE_NAME = 'gd-lobby-v52';
 const APP_SHELL = [
   './',
   './index.html',
