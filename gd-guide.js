@@ -29,7 +29,7 @@
    */
   const SLOT_GUIDES = [
     {
-      key: 'gof', name: '財神', tagline: '紅包滿天・財神送福', ways: false, betX: 25,
+      key: 'gof', lobbyKey: '91009', name: '財神', tagline: '紅包滿天・財神送福', ways: false, betX: 25,
       intro: '經典 5 輪 3 列、25 條固定連線。百搭參與連線贏分加倍，湊齊 3 個分散符號開啟 15 場免費遊戲，免費期間所有贏分 4 倍。',
       chips: ['5 × 3 盤面', '25 條連線', '免費遊戲 ×4', '最高再觸發 90 場'],
       syms: { 0: 'sym_9', 1: 'sym_10', 2: 'sym_j', 3: 'sym_q', 4: 'sym_k', 5: 'sym_a', 6: 'sym_m5', 7: 'sym_m4', 8: 'sym_m3', 9: 'sym_m2', 10: 'sym_m1', 11: 'sym_scatter_zh', '-1': 'sym_wild_zh' },
@@ -50,7 +50,7 @@
       ],
     },
     {
-      key: 'pirate', name: '金銀島', tagline: '揚帆出海・寶藏滿艙', ways: true, betX: 50,
+      key: 'pirate', lobbyKey: '91005', name: '金銀島', tagline: '揚帆出海・寶藏滿艙', ways: true, betX: 50,
       intro: '5 輪 3 列 243 WAYS，相鄰轉輪由左到右出現相同符號就得獎。百搭帶隨機倍數，免費遊戲每次中獎再乘 ×4～×8，金幣越多獎越大。',
       chips: ['5 × 3 盤面', '243 WAYS', '百搭 ×2～×5', '免費遊戲 ×4～×8'],
       syms: { 0: 'sym_j', 1: 'sym_q', 2: 'sym_k', 3: 'sym_a', 4: 'sym_m3', 5: 'sym_m2', 6: 'sym_m1', 9: 'sym_bonus', 10: 'sym_c2', '-1': 'sym_wild' },
@@ -69,7 +69,7 @@
       videos: [{ title: '快速上手', src: '' }, { title: '免費遊戲實錄', src: '' }],
     },
     {
-      key: 'roma', name: '羅馬競技場', tagline: '榮耀之戰・競技稱王', ways: false, betX: 30,
+      key: 'roma', lobbyKey: '91006', name: '羅馬競技場', tagline: '榮耀之戰・競技稱王', ways: false, betX: 30,
       intro: '5 輪 3 列、30 條連線。百搭參與連線贏分加倍；分散符號 5 輪都會出現，5 個直接 500 倍總押注，3 個以上開啟 15 場 3 倍免費遊戲。',
       chips: ['5 × 3 盤面', '30 條連線', '免費遊戲 ×3', '分散最高 500 倍'],
       syms: { 0: 'sym_9', 1: 'sym_10', 2: 'sym_j', 3: 'sym_q', 4: 'sym_k', 5: 'sym_a', 6: 'sym_m5', 7: 'sym_m4', 8: 'sym_m3', 9: 'sym_m2', 10: 'sym_m1', 11: 'sym_bonus', '-1': 'sym_wild' },
@@ -87,7 +87,7 @@
       videos: [{ title: '快速上手', src: '' }, { title: '免費遊戲實錄', src: '' }],
     },
     {
-      key: 'thor', name: '雷神索爾', tagline: '雷霆降臨・神鎚開獎', ways: false, betX: 30,
+      key: 'thor', lobbyKey: '91004', name: '雷神索爾', tagline: '雷霆降臨・神鎚開獎', ways: false, betX: 30,
       intro: '5 輪 3 列、30 條連線。分散符號只出現在第 1、3、5 輪，三輪同時停到就開啟 12 場獎勵遊戲，獎勵遊戲中可再觸發。',
       chips: ['5 × 3 盤面', '30 條連線', '獎勵遊戲 12 場', '最高再觸發 96 場'],
       syms: { 0: 'sym_10', 1: 'sym_j', 2: 'sym_q', 3: 'sym_k', 4: 'sym_a', 5: 'sym_m4', 6: 'sym_m3', 7: 'sym_m2', 8: 'sym_m1', 9: 'sym_bonus', '-1': 'sym_wild' },
@@ -104,7 +104,7 @@
       videos: [{ title: '快速上手', src: '' }, { title: '獎勵遊戲實錄', src: '' }],
     },
     {
-      key: 'farm', name: '開心農場', tagline: '豐收時節・滿倉好運', ways: false, betX: 20,
+      key: 'farm', lobbyKey: '91007', name: '開心農場', tagline: '豐收時節・滿倉好運', ways: false, betX: 20,
       intro: '5 輪 3 列、20 條連線。百搭參與連線贏分加倍、5 個百搭 5,000 倍；分散符號任意位置就派彩，觸發符號開啟 10 場 2 倍免費遊戲。',
       chips: ['5 × 3 盤面', '20 條連線', '免費遊戲 ×2', '最高再觸發 100 場'],
       syms: { 0: 'sym_j', 1: 'sym_q', 2: 'sym_k', 3: 'sym_a', 4: 'sym_m5', 5: 'sym_m4', 6: 'sym_m3', 7: 'sym_m2', 8: 'sym_m1', 11: 'sym_scatter', 12: 'sym_bonus', '-1': 'sym_wild' },
@@ -122,7 +122,7 @@
       videos: [{ title: '快速上手', src: '' }, { title: '免費遊戲實錄', src: '' }],
     },
     {
-      key: 'demon', name: '惡魔偵探', tagline: '暗夜追查・真相現形', ways: true, betX: 25,
+      key: 'demon', lobbyKey: '91008', name: '惡魔偵探', tagline: '暗夜追查・真相現形', ways: true, betX: 25,
       intro: '5 輪 3 列 243 WAYS，相鄰轉輪由左到右出現相同符號就得獎。分散符號 5 輪都會出現，3 個以上既派彩又開啟 10 場獎勵遊戲。',
       chips: ['5 × 3 盤面', '243 WAYS', '獎勵遊戲 10 場', '分散最高 250 倍'],
       syms: { 0: 'sym_9', 1: 'sym_10', 2: 'sym_j', 3: 'sym_q', 4: 'sym_k', 5: 'sym_a', 6: 'sym_m4', 7: 'sym_m3', 8: 'sym_m2', 9: 'sym_m1', 10: 'sym_scatter', 11: 'sym_c2', '-1': 'sym_wild' },
@@ -332,7 +332,7 @@
   const RK = (f) => ({ img: `${PACHI_BASE}/art/${f}.webp` });
   const PACHI_GUIDES = [
     {
-      name: '龍与虎', tagline: '龍虎雙主體・川中島決戰',
+      lobbyKey: '92001', name: '龍与虎', tagline: '龍虎雙主體・川中島決戰',
       intro: '還原實體斯洛機台：一台裡有龍（上杉）、虎（武田）兩台獨立機台，拉哪支拉桿就轉哪一邊，兩邊可以同時 AUTO。中 BONUS、前哨戰勝利或打到天井，就進入「川中島」AT，一場一場跟對手一騎討。',
       chips: ['3 輪斯洛', '龍虎雙主體', '天井 800G', '川中島 AT', '最高 5,000 倍'],
       steps: [
@@ -505,6 +505,7 @@
     .gd-gd-pay .odds.cols{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
     .gd-gd-pay small{grid-column:1/-1;color:#aeb8e8;font-size:12px;line-height:1.55}
     .gd-gd-foot{margin:14px 0 0;color:#7f89b8;font-size:11px;text-align:center}
+    .gd-gd-rtp{margin:14px 0 0;color:#aab3dd;font-size:11px;text-align:center;line-height:1.6}.gd-gd-rtp b{color:#ffe08a;font-weight:900}.gd-gd-rtp small{display:block;color:#7f89b8;font-size:10px}
     .gd-gd-pager{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:4px}
     .gd-gd-pager button{border:1px solid #35406d;border-radius:999px;padding:8px 14px;background:#111838;color:#d6dcff;font:inherit;font-weight:900;cursor:pointer;min-width:0;max-width:44%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .gd-gd-pager button:disabled{opacity:.35;cursor:default}
@@ -606,6 +607,23 @@
   }
   addEventListener('resize', () => { if (zoom.v) { zoom.v.style.transition = 'none'; place(zoom.v, zoomTarget()); } });
 
+  /**
+   * RTP 小字（每款最下方）：理論 RTP＝遊戲數學設計值（GDBO 後台「大廳遊戲」設定）；LIVE RTP＝過去 7 天全體玩家總派彩 ÷ 總押注（GDBO 每小時算）。
+   * 數字都來自大廳讀到的 /lobby/games（index.html 的 lobby.games），這裡不寫死。兩個都沒有就不顯示。
+   */
+  const lobbyGameOf = (g) => {
+    const games = typeof lobby !== 'undefined' && lobby.games ? lobby.games : {};
+    return (g.lobbyKey && games[g.lobbyKey]) || Object.values(games).find((x) => x.name === g.name) || null;
+  };
+  const pct = (n) => `${Number(n).toFixed(2)}%`;
+  function rtpLine(g) {
+    const info = lobbyGameOf(g);
+    const theory = typeof info?.rtpTheory === 'number' ? info.rtpTheory : null, live = typeof info?.liveRtp === 'number' ? info.liveRtp : null;
+    if (theory === null && live === null) return '';
+    const parts = [theory !== null ? `理論 RTP <b>${pct(theory)}</b>` : '', live !== null ? `LIVE RTP（過去 7 天）<b>${pct(live)}</b>` : ''].filter(Boolean);
+    return `<p class="gd-gd-rtp">${parts.join('　·　')}<small>理論 RTP 是遊戲數學設計的長期平均值；LIVE RTP 是過去 7 天全體玩家的總派彩 ÷ 總押注，每小時更新。理論 RTP 不等於 LIVE RTP，短期結果會上下波動，也不代表個人的遊戲結果。</small></p>`;
+  }
+
   function render() {
     const list = GUIDE_CATS[cat].list;
     const g = list[page];
@@ -638,6 +656,7 @@
           ${g.fair.id ? '' : '<small>這款的回合驗證頁接入中，驗證頁可先看教學範例；遊戲內已可查看。</small>'}
         </div>
       </div></section>` : ''}
+      ${rtpLine(g)}
       <p class="gd-gd-foot">遊戲結果以伺服器紀錄為準；系統異常時該局無效並退還投注。</p>
       <nav class="gd-gd-pager"><button data-gd-step="-1" ${page === 0 ? 'disabled' : ''}>‹ ${page > 0 ? esc(list[page - 1].name) : '上一款'}</button><span>${page + 1} / ${list.length}</span><button data-gd-step="1" ${page === list.length - 1 ? 'disabled' : ''}>${page < list.length - 1 ? esc(list[page + 1].name) : '下一款'} ›</button></nav>
     </div>`;
