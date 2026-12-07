@@ -81,7 +81,7 @@
 .gdc-x{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid #fff3;background:#fff1;color:#fff;font-size:18px;cursor:pointer}
 .gdc-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;perspective:1100px;touch-action:none;position:relative}
 .gdc-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:44px;height:44px;border-radius:50%;border:1px solid #fff3;background:#0007;color:#fff;font-size:22px;cursor:pointer;font-family:inherit}
-.gdc-nav.prev{left:12px}.gdc-nav.next{right:12px}.gdc-nav[hidden]{display:none}.gdc-count{color:#a9b0d6}
+.gdc-nav.prev{left:12px}.gdc-nav.next{right:12px}.gdc-nav[hidden]{display:none}.gdc-count{color:#a9b0d6}.gdc-viewer .gdc-count:empty{display:none}
 .gdc-panel{flex:none;padding:10px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center}
 .gdc-prow button{flex:none;background:#ffffff12;color:#f2f3ff;border:1px solid #ffffff24;border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit}
 .gdc-prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}

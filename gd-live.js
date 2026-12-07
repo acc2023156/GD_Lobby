@@ -348,6 +348,22 @@
   let marketView = 'buy';
   const OFFER_STATE = { OPEN: '掛單中', SOLD: '已成交', CANCELLED: '已撤單', EXPIRED: '已逾期' };
   const cardLine = (o) => `<b>${esc(o.name)}</b><br><small>${esc(o.code)}・${esc(o.rarity)}・戰鬥力 ${num(o.power)}</small>`;
+  // 卡面（後端連同掛單一起回）：列表畫縮圖，點了開卡冊的放大檢視看稀有度、戰鬥力
+  let marketFaces = { meta: null, cards: {} };
+  const mkCard = (o) => ({ ...(marketFaces.cards[o.cardId] || { id: o.cardId, code: o.code, name: o.name, rarity: o.rarity }), power: o.power, powerLeft: o.power, owned: true });
+  const cardCell = (o, extra = '') => `<div class="mk-cardcell"><button type="button" class="mk-thumb" data-mk-zoom="${esc(o.id)}" aria-label="放大檢視 ${esc(o.name)}"></button><div>${cardLine(o)}${extra}</div></div>`;
+  /** 把縮圖畫進 [data-mk-zoom] 按鈕，點了放大。 */
+  async function fillThumbs(box, offers) {
+    const byId = new Map(offers.map((o) => [o.id, o]));
+    try { await window.GDCardsLoad?.(); } catch (err) { return console.warn('card art', err); }
+    $$('[data-mk-zoom]', box).forEach(async (b) => {
+      const o = byId.get(b.dataset.mkZoom);
+      if (!o) return;
+      const card = mkCard(o);
+      b.onclick = () => window.GDCards.preview(card, marketFaces.meta, [card], {});
+      try { b.replaceChildren(await window.GDCards.art(card, marketFaces.meta)); } catch (err) { console.warn('card art', err); }
+    });
+  }
   async function renderMarket() {
     if (!me) return;
     const page = $('[data-gift-page="market"]');
@@ -355,20 +371,24 @@
     const rows = $('[data-mk-rows]', page);
     rows.innerHTML = '<tr><td colspan="3">讀取中…</td></tr>';
     if (marketView === 'buy') {
-      const { offers } = await api.call('/market/offers');
+      const { offers, meta, cards } = await api.call('/market/offers');
+      marketFaces = { meta, cards: cards || {} };
       rows.innerHTML = offers.length
-        ? offers.map((o) => `<tr><td>${cardLine(o)}</td><td>${coins(o.price)} G幣<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}${o.reserved ? '・指定給你' : ''}</small></td><td>${o.seller.aid === me.profile.aid ? '<small>你的掛單</small>' : `<button class="fam-btn" data-mk-buy="${esc(o.id)}">購買</button>`}</td></tr>`).join('')
+        ? offers.map((o) => `<tr><td>${cardCell(o)}</td><td>${coins(o.price)} G幣<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}${o.reserved ? '・指定給你' : ''}</small></td><td>${o.seller.aid === me.profile.aid ? '<small>你的掛單</small>' : `<button class="fam-btn" data-mk-buy="${esc(o.id)}">購買</button>`}</td></tr>`).join('')
         : '<tr><td colspan="3">目前沒有掛單</td></tr>';
       $$('[data-mk-buy]', rows).forEach((b) => b.onclick = () => confirmBuy(offers.find((o) => o.id === b.dataset.mkBuy)));
+      fillThumbs(rows, offers);
       return;
     }
-    const { selling, bought } = await api.call('/market/mine');
+    const { selling, bought, meta, cards } = await api.call('/market/mine');
+    marketFaces = { meta, cards: cards || {} };
     const sold = (o) => (o.status === 'SOLD' ? `<br><small>賣給 ${esc(o.soldToAid)}・實收 ${coins(o.price - (o.fee || 0))}</small>` : '');
     const list = [
-      ...selling.map((o) => `<tr><td>${cardLine(o)}<br><small>#${esc(o.id.slice(0, 8))}</small></td><td>賣 ${coins(o.price)}${o.buyerAid ? `<br><small>指定 ${esc(o.buyerAid)}</small>` : ''}${sold(o)}</td><td>${o.status === 'OPEN' ? `<button class="fam-btn ghost" data-mk-cancel="${esc(o.id)}">撤單</button>` : `<span class="gift-state">${OFFER_STATE[o.status]}</span>`}</td></tr>`),
-      ...bought.map((o) => `<tr><td>${cardLine(o)}<br><small>#${esc(o.id.slice(0, 8))}</small></td><td>買 ${coins(o.price)}<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}</small></td><td><span class="gift-state">已買入</span></td></tr>`),
+      ...selling.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>賣 ${coins(o.price)}${o.buyerAid ? `<br><small>指定 ${esc(o.buyerAid)}</small>` : ''}${sold(o)}</td><td>${o.status === 'OPEN' ? `<button class="fam-btn ghost" data-mk-cancel="${esc(o.id)}">撤單</button>` : `<span class="gift-state">${OFFER_STATE[o.status]}</span>`}</td></tr>`),
+      ...bought.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>買 ${coins(o.price)}<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}</small></td><td><span class="gift-state">已買入</span></td></tr>`),
     ];
     rows.innerHTML = list.length ? list.join('') : '<tr><td colspan="3">還沒有交易紀錄</td></tr>';
+    fillThumbs(rows, [...selling, ...bought]);
     $$('[data-mk-cancel]', rows).forEach((b) => b.onclick = async () => {
       b.disabled = true;
       try { await api.call(`/market/offers/${b.dataset.mkCancel}/cancel`, { method: 'POST' }); toast('已撤單，卡片已退回卡冊'); renderMarket(); } catch (err) { toast(err.message); b.disabled = false; }
@@ -381,9 +401,10 @@
     if (!e) return;
     if (!e.canSend) return toast('VIP 2 以上才能在市集購買');
     const fee = Math.floor((Math.round(o.price * 100) * e.feeBps) / 10000) / 100;
-    const s = openSheet(`<h3>購買卡片</h3><div class="gw-card"><div><small>卡片</small><b>${esc(o.name)}</b></div><div><small>稀有度／戰鬥力</small><b>${esc(o.rarity)}・${num(o.power)}</b></div><div><small>賣家</small><b>${esc(o.seller.nickname || o.seller.aid)}</b></div></div>
+    const s = openSheet(`<h3>購買卡片</h3><button type="button" class="mk-thumb big" data-mk-zoom="${esc(o.id)}" aria-label="放大檢視 ${esc(o.name)}"></button><div class="gw-card"><div><small>卡片</small><b>${esc(o.name)}</b></div><div><small>稀有度／戰鬥力</small><b>${esc(o.rarity)}・${num(o.power)}</b></div><div><small>賣家</small><b>${esc(o.seller.nickname || o.seller.aid)}</b></div></div>
       <div class="gw-card"><div><small>你付</small><b>${coins(o.price)}</b></div><div><small>手續費 ${(e.feeBps / 100).toFixed(0)}%（銷毀）</small><b>${coins(fee)}</b></div><div><small>賣家實收</small><b>${coins(Math.round((o.price - fee) * 100) / 100)}</b></div></div>
       <small>今日剩餘額度 ${coins(e.dailyRemaining)}・可用餘額 ${coins(Math.min(me.mainAvailable, e.giftableNow ?? me.mainAvailable))}</small><button class="fam-btn" data-ok>確認購買</button>`);
+    fillThumbs(s, [o]);
     $('[data-ok]', s).onclick = async (ev) => {
       ev.target.disabled = true;
       try {
