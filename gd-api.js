@@ -85,6 +85,7 @@ window.GD_API = (() => {
     ERR_LINE_ALREADY_LINKED: '這個帳號已經綁定別的 LINE',
     ERR_LINE_AUTH_FAILED: 'LINE 登入失敗，請再試一次',
     ERR_LINE_DISABLED: 'LINE 登入暫時無法使用',
+    ERR_LINE_STATE: 'LINE 登入逾時或已使用過，請再按一次 LINE 登入',
     ERR_CHAT_RATE_LIMITED: '訊息太頻繁，請稍後再試',
     ERR_CHAT_BLOCKED_WORD: '訊息含有不允許的內容（例如買賣遊戲幣、站外交易），請修改後再送出。玩家之間轉移請使用遊戲內贈禮或卡片市集',
     ERR_PROMOTER_INVALID: '推廣碼無效',
@@ -129,9 +130,9 @@ window.GD_API = (() => {
     },
     requestOtp: (phone) => call('/auth/otp/request', { method: 'POST', body: { phone } }),
     /** LINE 登入：用 LINE 授權回來的 code 換 GD 登入 token。 */
-    async lineLogin(code, redirectUri, codeVerifier) {
-      const r = await call('/auth/line', { method: 'POST', body: { code, redirectUri, codeVerifier } });
-      store.set(r.token);
+    async lineLogin(code, state) {
+      const r = await call('/auth/line', { method: 'POST', body: { code, state } });
+      if (r.token) store.set(r.token);
       return r;
     },
     logout: () => store.set(null),
