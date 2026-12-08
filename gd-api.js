@@ -79,6 +79,12 @@ window.GD_API = (() => {
     ERR_REFERRAL_ALREADY_BOUND: '已經綁定過推薦人',
     ERR_REFERRAL_EXPIRED: '已超過可補填推薦人的期限',
     ERR_PHONE_NOT_BOUND: '請先綁定手機（私訊、送禮、儲值都需要）',
+    ERR_PHONE_TAKEN: '這個手機號碼已經註冊過 GD 帳號。請改用手機登入，再到個人頁綁定 LINE',
+    ERR_PHONE_ALREADY_BOUND: '已經綁定手機',
+    ERR_LINE_TAKEN: '這個 LINE 帳號已經綁定其他 GD 帳號',
+    ERR_LINE_ALREADY_LINKED: '這個帳號已經綁定別的 LINE',
+    ERR_LINE_AUTH_FAILED: 'LINE 登入失敗，請再試一次',
+    ERR_LINE_DISABLED: 'LINE 登入暫時無法使用',
     ERR_CHAT_RATE_LIMITED: '訊息太頻繁，請稍後再試',
     ERR_CHAT_BLOCKED_WORD: '訊息含有不允許的內容（例如買賣遊戲幣、站外交易），請修改後再送出。玩家之間轉移請使用遊戲內贈禮或卡片市集',
     ERR_PROMOTER_INVALID: '推廣碼無效',
@@ -122,6 +128,12 @@ window.GD_API = (() => {
       store.set(token);
     },
     requestOtp: (phone) => call('/auth/otp/request', { method: 'POST', body: { phone } }),
+    /** LINE 登入：用 LINE 授權回來的 code 換 GD 登入 token。 */
+    async lineLogin(code, redirectUri, codeVerifier) {
+      const r = await call('/auth/line', { method: 'POST', body: { code, redirectUri, codeVerifier } });
+      store.set(r.token);
+      return r;
+    },
     logout: () => store.set(null),
   };
 })();
