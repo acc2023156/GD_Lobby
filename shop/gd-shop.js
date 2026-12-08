@@ -34,7 +34,7 @@
 
   const css = `
 .shop-balance>b:first-of-type{margin-left:auto}.shop-balance>b+b{color:#7ad8ff;margin-left:14px}
-.gds-tabs{display:flex;gap:6px;margin:0 0 10px}.gds-tabs button{flex:1;border:1px solid #4e578c;background:#111838;color:#aeb8e8;border-radius:999px;padding:8px;font:inherit;font-weight:900;cursor:pointer}
+.gds-tabs{display:flex;gap:6px;margin:12px 16px 0}.shop-card:has([data-shop-page="methods"].active) .gds-tabs,.shop-card:has([data-shop-page="payment"].active) .gds-tabs{display:none}.gds-tabs button{flex:1;min-width:0;border:1px solid #4e578c;background:#111838;color:#aeb8e8;border-radius:999px;padding:8px 4px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}
 .gds-tabs button.on{background:linear-gradient(100deg,#783dff,#ff3d9e);color:#fff;border-color:#ff6ec7}
 .credit-option .gds-badge{position:absolute;top:8px;right:8px;font-size:11px;font-weight:900;color:#4a2b00;background:linear-gradient(#ffe9a0,#ffb63c);border-radius:6px;padding:2px 6px}
 .credit-option{position:relative}.gds-tabs .gd-ic{margin-right:4px}
@@ -99,15 +99,24 @@
   const grid = $('#creditGrid');
   const plansPage = $('[data-shop-page="plans"]');
   const tabs = document.createElement('div'); tabs.className = 'gds-tabs';
-  tabs.innerHTML = `<button type="button" data-kind="GCOIN">${IC('G')}G幣</button><button type="button" data-kind="DIAMOND">${IC('D')}D鑽</button>`;
+  // 商城三個分頁：G幣方案、D鑽方案、D鑽商城（抽卡；原本在禮物頁）
+  tabs.innerHTML = `<button type="button" data-kind="GCOIN">${IC('G')}G幣</button><button type="button" data-kind="DIAMOND">${IC('D')}D鑽</button><button type="button" data-kind="GACHA">${IC('D')}D鑽商城</button>`;
+  let shopView = 'plans';
   if (plansPage && grid) {
-    plansPage.insertBefore(tabs, plansPage.firstChild);
+    plansPage.parentNode.insertBefore(tabs, plansPage);
     const title = $('.shop-section-title', plansPage); if (title) title.remove();
   }
-  tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-kind]'); if (b) { kind = b.dataset.kind; renderProducts(); } });
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kind]');
+    if (!b) return;
+    if (b.dataset.kind === 'GACHA') { showGacha(); return; }
+    kind = b.dataset.kind; shopView = 'plans';
+    window.showShop && window.showShop('plans');
+    renderProducts();
+  });
   const unit = (k) => (k === 'DIAMOND' ? 'D鑽' : 'G幣');
   function renderProducts() {
-    $$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.kind === kind));
+    $$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.kind === (shopView === 'gacha' ? 'GACHA' : kind)));
     if (!grid) return;
     const list = products.filter((p) => p.kind === kind);
     list.sort((a, b) => a.priceNtd - b.priceNtd);
@@ -135,7 +144,7 @@
     } catch (e) { /* 留著原本畫面 */ }
   }
   const openShopBtn = $('#openShop');
-  if (openShopBtn) openShopBtn.addEventListener('click', () => { kind = 'DIAMOND'; loadProducts(); });
+  if (openShopBtn) openShopBtn.addEventListener('click', () => { kind = 'DIAMOND'; shopView = 'plans'; loadProducts(); });
   // 從遊戲「餘額不足 → 前往儲值」回來：網址帶 ?shop=gcoin（或 diamond）就直接打開商城的那一頁
   {
     const q = new URLSearchParams(location.search);
@@ -192,7 +201,7 @@
       $('.pay-result')?.remove();
       $('.pay-detail').insertAdjacentHTML('beforeend', `<div class="pay-result"><b>購買成功 +${num(r.credit)} ${r.kind === 'DIAMOND' ? 'D鑽' : 'G幣'}</b><small>${ftdPaid ? '首儲優惠已套用' : r.firstPurchase ? '首購加倍已套用' : ''}</small><div><button type="button" data-pay-again>再買一筆</button>${r.kind === 'DIAMOND' ? '<button type="button" class="ghost" data-go-gacha>前往D鑽商城</button>' : ''}</div></div>`);
       $('[data-pay-again]').onclick = () => { $('.pay-result')?.remove(); loadProducts(); window.showShop && window.showShop('plans'); };
-      const go = $('[data-go-gacha]'); if (go) go.onclick = () => { $('#shopLayer').hidden = true; openGacha(); };
+      const go = $('[data-go-gacha]'); if (go) go.onclick = () => { $('.pay-result')?.remove(); showGacha(); };
       order = null;
     } catch (e) {
       toast(e.code === 'ERR_NOT_FOUND' ? '金流尚未開放，請稍後再試' : e.message);
@@ -257,9 +266,15 @@
   addEventListener('visibilitychange', () => { if (!document.hidden && logged()) loadFirstOffer(); });
 
   // ---------- D鑽商城 ----------
-  const gTab = $('[data-gift-main="transfer"]');
-  const gPage = $('[data-gift-page="transfer"]');
-  if (gTab) gTab.textContent = 'D鑽商城';
+  const gPage = $('[data-shop-page="gacha"]');
+  /** 商城切到「D鑽商城」分頁（不顯示上一頁按鈕）。 */
+  function showGacha() {
+    shopView = 'gacha';
+    window.showShop && window.showShop('gacha');
+    $('.shop-back')?.classList.remove('show');
+    $$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.kind === 'GACHA'));
+    loadGacha();
+  }
   let pools = [], diamonds = 0, busy = false, currency = null;
   async function loadGacha() {
     if (!gPage) return;
@@ -302,7 +317,7 @@
         } catch (err) { toast(err.message); go.disabled = false; }
       };
     }
-    $('[data-buy-dia]', gPage).onclick = () => { $('#giftLayer').hidden = true; $('#openShop')?.click(); kind = 'DIAMOND'; renderProducts(); };
+    $('[data-buy-dia]', gPage).onclick = () => { kind = 'DIAMOND'; shopView = 'plans'; window.showShop && window.showShop('plans'); renderProducts(); loadProducts(); };
     $$('[data-draw]', gPage).forEach((b) => b.onclick = () => doDraw(Number(b.dataset.draw), Number(b.dataset.n)));
     $$('[data-odds]', gPage).forEach((b) => b.onclick = () => {
       const p = pools.find((x) => String(x.id) === b.dataset.odds), box = $(`[data-odds-box="${b.dataset.odds}"]`, gPage);
@@ -538,12 +553,11 @@
       } catch (e) { toast(e.code === 'ERR_SHARE_NO_FAMILY' ? '加入家族後才能分享' : e.code === 'ERR_SHARE_DAILY_LIMIT' ? '今天的分享次數已用完' : e.message); }
     });
   }
+  /** 從其他地方（音樂播放器、付款完成）打開 D鑽商城：開商城再切到第 3 分頁。 */
   function openGacha() {
-    const g = $('#giftLayer'); if (!g) return;
-    g.hidden = false; gTab?.click();
+    if (openShopBtn) openShopBtn.click();
+    showGacha();
   }
-  if (gTab) gTab.addEventListener('click', loadGacha);
-  $('#openGift')?.addEventListener('click', () => { if (gTab?.classList.contains('active')) loadGacha(); });
 
   // ---------- 家族分享 ----------
   const REWARD = { PAID: (a) => `獲得分享紅利 ${num(a)} G幣！`, CLAIMED: () => '這則分享的紅利已經領過了', OWN_SHARE: () => '這是你自己的分享', VIP_TOO_LOW: () => 'VIP 2 以上才能領分享紅利',
