@@ -307,7 +307,7 @@
   };
   function openGame(g){const info=gameInfo(g),name=g[9]?`${info.name||g[0].split('・')[0]}・${(HALLS.find(h=>h[0]===g[9])||[])[1]||''}`:info.name||g[0],icon=info.icon||g[7];selectedGame=g[0];modalArt.innerHTML=icon?`<img src="${escTile(icon)}" alt="${escTile(name)} ICON">`:`<span aria-hidden="true">${g[1]}</span>`;modalOfferName.textContent=name;modalStatus.hidden=true;modalStatus.textContent='';playButton.textContent='進入遊戲';dialog.showModal()}
   /**
-   * 遊戲卡片，四大分類標籤位置統一：左上 EXP 倍數、右上最愛愛心、右下 VIP 限定（維護中時改顯示維護）、左下依分類（人數／LIVE RTP／即將上市；LIVE RTP 是 GDBO 每小時算的過去 7 天全體玩家總派彩 ÷ 總押注，注數不足時不顯示）。
+   * 遊戲卡片，四大分類標籤位置統一：左上 EXP 倍數、右上最愛愛心、右下 VIP 限定（維護中時改顯示維護）、左下依分類（人數／LIVE RTP／即將上市；LIVE RTP 只有老虎機，是 GDBO 每小時算的過去 7 天全體玩家總派彩 ÷ 總押注，注數不足時不顯示）。
    * 最愛排在最前面（新加的在前），其餘照原本順序；該分類已有 3 個最愛時，其他卡片不顯示愛心。
    * before：重排前各卡片的位置，有傳時卡片從原位置滑到新位置。
    */
@@ -331,14 +331,14 @@
     // 共用同一張 ICON 的卡片（例如海底寶藏三個廳）在圖上加名稱，才分得出是哪一廳
     const iconUses={};rows.forEach(g=>{const ic=gameInfo(g).icon||g[7];if(ic)iconUses[ic]=(iconUses[ic]||0)+1});
     [...rows].sort((a,b)=>rank(a)-rank(b)).forEach(g=>{
-      const info=gameInfo(g),exclusive=g[4]==='exclusive',slots=g[4]==='slots',pachi=g[4]==='pachi',maintenance=g[6]==='maintenance',coming=lobby.categories?Boolean(info.comingSoon):g[6]==='coming-soon',unavailable=maintenance||coming,icon=info.icon||g[7],symbol=icon?`<img src="${escTile(icon)}" alt="">`:g[1],hall=hallOfTile(g),nameTag=hall?`<span class="hall-title"><img src="halls/${hall}.webp" alt="${escTile(g[9]?g[0]:info.name||g[0])}"></span>`:icon&&iconUses[icon]<2?'':`<span class="name">${escTile(info.name||g[0])}</span>`,minVip=Math.max(info.minVip||0,g[10]||0);
+      const info=gameInfo(g),exclusive=g[4]==='exclusive',slots=g[4]==='slots',maintenance=g[6]==='maintenance',coming=lobby.categories?Boolean(info.comingSoon):g[6]==='coming-soon',unavailable=maintenance||coming,icon=info.icon||g[7],symbol=icon?`<img src="${escTile(icon)}" alt="">`:g[1],hall=hallOfTile(g),nameTag=hall?`<span class="hall-title"><img src="halls/${hall}.webp" alt="${escTile(g[9]?g[0]:info.name||g[0])}"></span>`:icon&&iconUses[icon]<2?'':`<span class="name">${escTile(info.name||g[0])}</span>`,minVip=Math.max(info.minVip||0,g[10]||0);
       const isFav=Boolean(info.key)&&favKeys.includes(info.key),showFav=!g[9]&&Boolean(info.key)&&(isFav||favKeys.length<lobby.max);
       const locked=minVip>0&&!(lobby.vip>=minVip);
       const topLeft=info.expMultiplier>1?`<span class="exp">${info.expMultiplier}X EXP</span>`:'';
       // 後台「大廳遊戲」設定的標籤（NEW／HOT），顯示在左上 EXP 倍數下面
       const tag=info.tag?`<span class="tag tag-${info.tag.toLowerCase()}">${info.tag}</span>`:'';
       const topRight=showFav?`<button class="fav${isFav?' on':''}" aria-label="${isFav?'取消最愛':'加入最愛'}" aria-pressed="${isFav}">♥</button>`:'';
-      const bottomLeft=coming?'<span class="coming">即將上市 <span aria-hidden="true">🔒</span></span>':exclusive?(g[5]?`<span class="playing">${g[5]} 人在玩</span>`:''):(slots||pachi)&&typeof info.liveRtp==='number'?`<span class="rtp" title="過去 7 天全體玩家總派彩 ÷ 總押注，每小時更新">LIVE RTP <b>${info.liveRtp.toFixed(2)}%</b></span>`:'';
+      const bottomLeft=coming?'<span class="coming">即將上市 <span aria-hidden="true">🔒</span></span>':exclusive?(g[5]?`<span class="playing">${g[5]} 人在玩</span>`:''):slots&&typeof info.liveRtp==='number'?`<span class="rtp" title="過去 7 天全體玩家總派彩 ÷ 總押注，每小時更新">LIVE RTP <b>${info.liveRtp.toFixed(2)}%</b></span>`:'';
       const bottomRight=maintenance?'<span class="maintenance">維護中</span>':minVip>0?`<span class="vip">VIP${minVip}${locked?' <span class="lock">🔒</span>':''}</span>`:'';
       const b=document.createElement('article');b.className='game'+(g[9]?' split':'')+(exclusive?' exclusive':'')+(slots?' slots':'')+(maintenance?' maintenance':'')+(coming?' coming-soon':'');b.dataset.name=g[0];b.tabIndex=unavailable?-1:0;b.role='button';b.style.setProperty('--c1',g[2]);b.style.setProperty('--c2',g[3]);
       b.innerHTML=`${topLeft}${tag}${topRight}<span class="symbol">${symbol}</span>${nameTag}${bottomLeft}${bottomRight}`;
@@ -509,11 +509,11 @@
     status.hidden = false;
   }, true);
 </script>
-<script src="gd-live.js?v=20261207b"></script>
+<script src="gd-live.js?v=20261207c"></script>
 <script>
   // 遊戲介紹：第一次點分頁才載入 gd-guide.js（內容多，玩家進大廳時不用先下載）
   (()=>{const tab=document.querySelector('[data-activity-tab="guide"]'),panel=document.querySelector('[data-activity-panel="guide"]');if(!tab||!panel)return;let state='';
-    tab.addEventListener('click',()=>{if(state)return;state='loading';panel.innerHTML='<div class="notice-empty">載入中…</div>';const s=document.createElement('script');s.src='gd-guide.js?v=20261207b';s.onload=()=>{state='done'};s.onerror=()=>{state='';s.remove();panel.innerHTML='<div class="notice-empty">載入失敗，請再點一次「遊戲介紹」</div>'};document.body.appendChild(s)})})();
+    tab.addEventListener('click',()=>{if(state)return;state='loading';panel.innerHTML='<div class="notice-empty">載入中…</div>';const s=document.createElement('script');s.src='gd-guide.js?v=20261207c';s.onload=()=>{state='done'};s.onerror=()=>{state='';s.remove();panel.innerHTML='<div class="notice-empty">載入失敗，請再點一次「遊戲介紹」</div>'};document.body.appendChild(s)})})();
 </script>
 <script src="shop/gd-shop.js?v=20261206a"></script>
 <script src="gd-glint.js?v=20261018a" defer></script>

@@ -608,7 +608,8 @@
   addEventListener('resize', () => { if (zoom.v) { zoom.v.style.transition = 'none'; place(zoom.v, zoomTarget()); } });
 
   /**
-   * RTP 小字（每款最下方）：理論 RTP＝遊戲數學設計值（GDBO 後台「大廳遊戲」設定）；LIVE RTP＝過去 7 天全體玩家總派彩 ÷ 總押注（GDBO 每小時算）。
+   * RTP 小字（每款最下方）：理論 RTP＝遊戲數學設計值（GDBO 後台「大廳遊戲」設定；柏青斯洛每台設定不同，公告區間 rtpTheory～rtpTheoryMax）；
+   * LIVE RTP＝過去 7 天全體玩家總派彩 ÷ 總押注（GDBO 每小時算，只有老虎機會回）。
    * 數字都來自大廳讀到的 /lobby/games（index.html 的 lobby.games），這裡不寫死。兩個都沒有就不顯示。
    */
   const lobbyGameOf = (g) => {
@@ -619,7 +620,10 @@
   function rtpLine(g) {
     const info = lobbyGameOf(g);
     const theory = typeof info?.rtpTheory === 'number' ? info.rtpTheory : null, live = typeof info?.liveRtp === 'number' ? info.liveRtp : null;
+    const max = theory !== null && typeof info?.rtpTheoryMax === 'number' ? info.rtpTheoryMax : null;
     if (theory === null && live === null) return '';
+    // 區間（柏青斯洛）：只公告設定的範圍，不公開 LIVE、不公告單台設定
+    if (max !== null) return `<p class="gd-gd-rtp">理論 RTP <b>${pct(theory)}～${pct(max)}</b><small>依機台設定不同，每台的理論 RTP 落在這個區間內，各台設定不另行公告。理論 RTP 是遊戲數學設計的長期平均值，短期結果會上下波動，也不代表個人的遊戲結果。</small></p>`;
     const parts = [theory !== null ? `理論 RTP <b>${pct(theory)}</b>` : '', live !== null ? `LIVE RTP（過去 7 天）<b>${pct(live)}</b>` : ''].filter(Boolean);
     return `<p class="gd-gd-rtp">${parts.join('　·　')}<small>理論 RTP 是遊戲數學設計的長期平均值；LIVE RTP 是過去 7 天全體玩家的總派彩 ÷ 總押注，每小時更新。理論 RTP 不等於 LIVE RTP，短期結果會上下波動，也不代表個人的遊戲結果。</small></p>`;
   }
