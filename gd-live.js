@@ -471,9 +471,16 @@
     if (!detail) { detail = document.createElement('em'); needEl.after(detail); }
     const v = me.vipProgress;
     detail.textContent = e.canSend ? `近 60 日有效投注 ${coins(v.rollingWager)}・VIP ${me.vip.level}` : `近 60 日有效投注 ${coins(v.rollingWager)}，達 VIP 2 即可送禮`;
-    $('.gift-safe', page).textContent = `送禮資格只看有效投注、不看儲值：近 60 日有效投注達 VIP 2 即可送禮。有效投注只計本金投注，優惠G幣投注不計。儲值後 ${e.depositHoldDays ?? 7} 天內，同額 G幣暫時不能送出；每日可送額度取 VIP 與實名等級較低者。`;
+    $('.gift-safe', page).textContent = `送禮資格只看有效投注、不看儲值：近 60 日有效投注達 VIP 2 即可送禮。有效投注只計本金投注，優惠G幣投注不計。儲值後 ${e.depositHoldDays ?? 7} 天內，同額 G幣暫時不能送出；每日可送額度取 VIP 與實名等級較低者。新註冊帳號 72 小時內，從其他玩家收到的 G幣有上限（新帳號保護）。`;
     const phone = me.profile.phoneVerified;
-    m('receive', phone ? '已開通' : '需綁定手機');
+    // 新帳號保護：註冊未滿 72 小時，從其他玩家收到的 G幣有上限
+    m('receive', !phone ? '需綁定手機' : e.newAccount ? `新帳號保護・可再收 ${coins(e.newAccount.receiveRemaining)}` : '已開通');
+    const recvEl = $('[data-m="receive"]', page);
+    if (recvEl) {
+      let em = $('em', recvEl.parentNode);
+      if (!em) { em = document.createElement('em'); recvEl.after(em); }
+      em.textContent = phone && e.newAccount ? `${releaseText(e.newAccount.until)} 起不再限制` : '';
+    }
     // 儲值保護：近 N 天儲值的同額暫時不能送出；實名等級越高，每日可送越多
     m('hold', e.depositHeld > 0 ? coins(e.depositHeld) : '無');
     const holdEl = $('[data-m="hold"]', page);
