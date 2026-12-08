@@ -629,22 +629,24 @@
     $('.gift-info', page).textContent = '含家族入會G幣；合計只計已完成（對方已接受）的紀錄，時間以台灣時間計算。';
   }
 
-  async function renderGiftWallet() {
+  /** 上方錢包的限制點數、待收禮物（原本禮物頁的「錢包」分頁）。 */
+  async function renderWalletMetrics() {
     if (!me) return;
-    const page = $('[data-gift-page="wallet"]');
-    $('.gift-status b', page).innerHTML = window.GDIcon('G') + ' ' + coins(me.mainAvailable);
+    const page = $('#walletLayer');
     const [promos, received] = await Promise.all([myPromotions().catch(() => null), api.call('/gifts?direction=receive').catch(() => null)]);
     // 限制點數：優惠鎖定錢包＋卡片免費投注贏分（真錢投注依流水倍數解鎖）
-    if (promos) $('[data-m="locked"]', page).textContent = coins(promos.reduce((n, p) => n + p.balance.total, 0) + (me.cardLocked || 0));
+    if (promos) $('[data-w="locked"]', page).textContent = coins(promos.reduce((n, p) => n + p.balance.total, 0) + (me.cardLocked || 0));
     if (received) {
       const pending = received.gifts.filter((g) => g.status === 'PENDING');
-      $('[data-m="pending"]', page).textContent = pending.length ? `${coins(pending.reduce((n, g) => n + g.receive_amount, 0))}（${pending.length} 筆）` : '0';
+      $('[data-w="pending"]', page).textContent = pending.length ? `${coins(pending.reduce((n, g) => n + g.receive_amount, 0))}（${pending.length} 筆）` : '0';
     }
   }
 
   /** 禮物頁資料：開啟時、登入後與每次更新會員資料時預先讀好，打開就不會先看到舊畫面。 */
   const giftLayerEl = $('#giftLayer');
-  const loadGift = () => { renderGiftRules().catch((err) => console.warn('gift', err)); renderGiftWallet().catch((err) => console.warn('gift wallet', err)); };
+  const loadGift = () => { renderGiftRules().catch((err) => console.warn('gift', err)); };
+  // 待收禮物 → 禮物中心
+  $('[data-w-pending]', $('#walletLayer')).onclick = () => { $('#walletLayer').hidden = true; $('#openGift').click(); $('[data-gift-sub="center"]')?.click(); };
   $('#openGift').addEventListener('click', () => { if (!requireLogin()) return; loadGift(); });
   $$('.gift-subtab').forEach((tab) => tab.addEventListener('click', () => { if (tab.dataset.giftSub === 'history') renderGiftHistory(); }));
 
@@ -1446,7 +1448,7 @@
     requestAnimationFrame(step);
   }
 
-  $('#openWallet').addEventListener('click', () => renderWallet());
+  $('#openWallet').addEventListener('click', () => { renderWallet(); renderWalletMetrics().catch((err) => console.warn('wallet metrics', err)); });
 
   // ---------- 活動輪播、獎勵活動、公告（後台有資料才取代展示內容） ----------
   async function loadBanners() {
