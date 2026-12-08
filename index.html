@@ -194,7 +194,7 @@
     <section class="shop-page active" data-shop-page="plans"><div class="credit-grid" id="creditGrid"></div></section>
     <section class="shop-page" data-shop-page="methods"><div class="selected-plan"><small>選擇方案</small><strong id="selectedCredit">—</strong><span>G幣</span></div><h3 class="payment-title">請選擇儲值管道</h3><div class="payment-methods" id="paymentMethods"></div></section>
     <section class="shop-page" data-shop-page="payment"><div class="pay-detail"><h3 id="methodTitle">付款資料</h3><div class="pay-row"><span>訂單金額</span><b id="paymentAmount">—</b></div><div class="pay-row"><span>訂單編號</span><b>—</b></div><div class="pay-row"><span>付款狀態</span><b>等待付款</b></div><p class="shop-note"></p><button class="payment-demo" disabled>確認付款</button></div></section>
-    <section class="shop-page" data-shop-page="gacha"><div class="gift-blank"><div><strong>D鑽商城</strong><p>讀取中…</p></div></div></section>
+    <section class="shop-page" data-shop-page="gacha"><div class="gift-blank"><div><strong>Club抽卡</strong><p>讀取中…</p></div></div></section>
     <button class="shop-back">← 上一頁</button><button class="shop-close" aria-label="關閉商城">×</button>
   </div>
 </section>
@@ -224,7 +224,7 @@
   <div class="wallet-card">
     <h2 class="wallet-title">GD 錢包</h2>
     <div class="wallet-body">
-      <div class="wallet-summary"><small>可轉帳</small><div class="wallet-cur"><i class="gd-ic g"></i><b data-g>0</b><i class="gd-ic d"></i><b data-dia>0</b></div><span>G幣可自由下注與贈禮・D鑽可在 D鑽商城抽卡</span></div>
+      <div class="wallet-summary"><small>可轉帳</small><div class="wallet-cur"><i class="gd-ic g"></i><b data-g>0</b><i class="gd-ic d"></i><b data-dia>0</b></div><span>G幣可自由下注與贈禮・D鑽可到 Club抽卡使用</span></div>
       <div class="gift-metrics wallet-metrics"><div class="gift-metric"><small>限制點數（優惠鎖定）</small><b data-w="locked">—</b></div><button type="button" class="gift-metric" data-w-pending><small>待收禮物</small><b data-w="pending">—</b></button></div>
       <div class="wallet-heading"><h3>優惠遊戲解鎖進度</h3></div>
       <p class="wallet-note">登入後顯示進行中的優惠。</p>
@@ -500,7 +500,7 @@
     if (!layer.hidden) show();
   })();
 </script>
-<script src="music/gd-audio.js?v=6"></script>
+<script src="music/gd-audio.js?v=7"></script>
 <script>
   // gd-live.js 載入完成前先擋下「進入遊戲」：SLOTS 與哈希遊戲都要由它經 GDBO 啟動
   document.querySelector('.play').addEventListener('click', (e) => {
@@ -511,13 +511,13 @@
     status.hidden = false;
   }, true);
 </script>
-<script src="gd-live.js?v=20261208h"></script>
+<script src="gd-live.js?v=20261208i"></script>
 <script>
   // 遊戲介紹：第一次點分頁才載入 gd-guide.js（內容多，玩家進大廳時不用先下載）
   (()=>{const tab=document.querySelector('[data-activity-tab="guide"]'),panel=document.querySelector('[data-activity-panel="guide"]');if(!tab||!panel)return;let state='';
     tab.addEventListener('click',()=>{if(state)return;state='loading';panel.innerHTML='<div class="notice-empty">載入中…</div>';const s=document.createElement('script');s.src='gd-guide.js?v=20261207c';s.onload=()=>{state='done'};s.onerror=()=>{state='';s.remove();panel.innerHTML='<div class="notice-empty">載入失敗，請再點一次「遊戲介紹」</div>'};document.body.appendChild(s)})})();
 </script>
-<script src="shop/gd-shop.js?v=20261208c"></script>
+<script src="shop/gd-shop.js?v=20261208d"></script>
 <script src="gd-glint.js?v=20261018a" defer></script>
 <script src="gd-prefetch.js?v=20261014a" defer></script>
 </body>
