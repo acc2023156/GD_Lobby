@@ -81,7 +81,13 @@
 @keyframes gds-in{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
 .gds-close{margin-top:14px;border:0;border-radius:999px;padding:10px 26px;font:inherit;font-weight:900;background:linear-gradient(180deg,#ffd166,#f4a51c);color:#4a2b00;cursor:pointer}
 .msg.share{display:block;text-align:left;cursor:pointer;border:1px solid #ff70c8;background:linear-gradient(135deg,#2a1450,#14183a);color:#f8faff;border-radius:12px;padding:8px 10px;margin:6px 0;font:inherit;width:100%}
-.msg.share small{display:block;color:#aeb8e8}.msg.share em{font-style:normal;color:#ffd166;font-weight:900}`;
+.msg.share small{display:block;color:#aeb8e8}.msg.share em{font-style:normal;color:#ffd166;font-weight:900}
+.gds-ftd{position:fixed;z-index:24;right:max(10px,calc(50% - 260px));bottom:calc(var(--bottom,64px) + env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;align-items:center;gap:1px;min-width:74px;padding:7px 9px 6px;border:2px solid #ffe08a;border-radius:16px;background:linear-gradient(160deg,#ff5a3c,#c3121f 60%,#7d0a1d);color:#fff;font:inherit;line-height:1.1;cursor:pointer;box-shadow:0 6px 16px #5a000077,0 0 0 3px #ff9e2244;animation:gds-ftd 2.4s ease-in-out infinite}
+.gds-ftd[hidden]{display:none}
+.gds-ftd small{font-size:11px;font-weight:800;color:#ffe9a8}.gds-ftd b{font-size:17px;font-weight:900;color:#fff3b0;text-shadow:0 2px 0 #7a0010}.gds-ftd time{font-size:11px;font-variant-numeric:tabular-nums;background:#0006;border-radius:999px;padding:1px 7px;margin-top:2px}
+@keyframes gds-ftd{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.gds-ftd{animation:none}}
+.gds-ftd-tag{display:block;margin-top:4px;font-size:12px;font-weight:800;color:#ffd166}`;
   const style = document.createElement('style'); style.textContent = css; document.head.append(style);
 
   // ---------- GD 商城 ----------
@@ -159,11 +165,16 @@
     if (!selected) { window.showShop && window.showShop('plans'); return; }
     if (!logged()) { toast('請先登入'); window.showShop && window.showShop('plans'); return; }
     try {
-      order = await call('/me/shop/orders', { method: 'POST', body: { productId: selected.id } });
+      order = selected.ftdPopupId
+        ? await call('/me/shop/first-offer/orders', { method: 'POST', body: { popupId: selected.ftdPopupId } })
+        : await call('/me/shop/orders', { method: 'POST', body: { productId: selected.id } });
       if (rows[1]) rows[1].textContent = order.id.slice(0, 8).toUpperCase();
       if (rows[0]) rows[0].textContent = 'NT$ ' + num(order.priceNtd);
       if (payButton) payButton.disabled = false;
-    } catch (e) { toast(e.code === 'ERR_PRODUCT_LIMIT' ? '這個方案已達購買上限' : e.message); }
+    } catch (e) {
+      if (e.code === 'ERR_FIRST_DEPOSIT_UNAVAILABLE') { toast('首儲優惠已結束'); loadFirstOffer(); window.showShop && window.showShop('plans'); return; }
+      toast(e.code === 'ERR_PRODUCT_LIMIT' ? '這個方案已達購買上限' : e.message);
+    }
   }));
   if (payButton) payButton.onclick = async () => {
     if (!logged()) return toast('請先登入');
@@ -171,12 +182,15 @@
     payButton.disabled = true; payButton.textContent = '處理中…';
     try {
       const r = await call(`/dev/shop/orders/${order.id}/pay`, { method: 'POST' });
+      const ftdPaid = !!(selected && selected.ftdPopupId);
+      // 任何一筆儲值完成，首儲優惠就消失
+      firstOffer = null; renderFirstOffer();
       const rows = $$('.pay-detail .pay-row b');
       if (rows[2]) { rows[2].textContent = '付款成功 ✓'; rows[2].style.color = '#2fe39a'; }
       payButton.textContent = '已完成付款';
       refreshWallet();
       $('.pay-result')?.remove();
-      $('.pay-detail').insertAdjacentHTML('beforeend', `<div class="pay-result"><b>購買成功 +${num(r.credit)} ${r.kind === 'DIAMOND' ? 'D鑽' : 'G幣'}</b><small>${r.firstPurchase ? '首購加倍已套用' : ''}</small><div><button type="button" data-pay-again>再買一筆</button>${r.kind === 'DIAMOND' ? '<button type="button" class="ghost" data-go-gacha>前往D鑽商城</button>' : ''}</div></div>`);
+      $('.pay-detail').insertAdjacentHTML('beforeend', `<div class="pay-result"><b>購買成功 +${num(r.credit)} ${r.kind === 'DIAMOND' ? 'D鑽' : 'G幣'}</b><small>${ftdPaid ? '首儲優惠已套用' : r.firstPurchase ? '首購加倍已套用' : ''}</small><div><button type="button" data-pay-again>再買一筆</button>${r.kind === 'DIAMOND' ? '<button type="button" class="ghost" data-go-gacha>前往D鑽商城</button>' : ''}</div></div>`);
       $('[data-pay-again]').onclick = () => { $('.pay-result')?.remove(); loadProducts(); window.showShop && window.showShop('plans'); };
       const go = $('[data-go-gacha]'); if (go) go.onclick = () => { $('#shopLayer').hidden = true; openGacha(); };
       order = null;
@@ -185,6 +199,62 @@
       payButton.disabled = false; payButton.textContent = '確認付款（測試）';
     }
   };
+
+  // ---------- 首儲優惠（GDBO 商城訂單彈窗 FIRST_DEPOSIT）：還沒儲值過的會員，大廳右下常駐入口＋倒數 ----------
+  let firstOffer = null, ftdChecked = false, ftdTimer = 0;
+  const ftdBtn = document.createElement('button');
+  ftdBtn.type = 'button'; ftdBtn.className = 'gds-ftd'; ftdBtn.hidden = true;
+  document.body.append(ftdBtn);
+  const left = (iso) => {
+    const ms = Date.parse(iso) - Date.now();
+    if (ms <= 0) return '';
+    const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000), s = Math.floor((ms % 60_000) / 1000);
+    const two = (n) => String(n).padStart(2, '0');
+    return d ? `${d}天 ${two(h)}:${two(m)}` : `${two(h)}:${two(m)}:${two(s)}`;
+  };
+  function renderFirstOffer() {
+    clearInterval(ftdTimer);
+    const o = firstOffer;
+    if (!o || (o.expiresAt && !left(o.expiresAt))) { ftdBtn.hidden = true; return; }
+    const head = o.bonusPct ? `+${o.bonusPct}%` : 'NT$' + num(o.priceNtd);
+    const tick = () => {
+      if (o.expiresAt && !left(o.expiresAt)) { firstOffer = null; ftdBtn.hidden = true; clearInterval(ftdTimer); return; }
+      ftdBtn.innerHTML = `<small>${esc(o.title || '首儲優惠')}</small><b>${head}</b>${o.expiresAt ? `<time>${left(o.expiresAt)}</time>` : '<time>限首次儲值</time>'}`;
+    };
+    tick();
+    ftdBtn.hidden = false;
+    if (o.expiresAt) ftdTimer = setInterval(tick, 1000);
+  }
+  async function loadFirstOffer() {
+    if (!logged()) { firstOffer = null; renderFirstOffer(); return; }
+    ftdChecked = true;
+    try { firstOffer = (await call('/me/shop/first-offer')).offer || null; } catch (e) { firstOffer = null; }
+    renderFirstOffer();
+  }
+  const dropFtdTag = () => { const t = $('.gds-ftd-tag'); if (t) t.parentNode.removeChild(t); };
+  ftdBtn.onclick = () => {
+    const o = firstOffer;
+    if (!o || !openShopBtn) return;
+    openShopBtn.click();
+    selected = { id: o.productId, kind: o.kind, priceNtd: o.priceNtd, credit: o.credit, ftdPopupId: o.popupId };
+    order = null;
+    kind = o.kind; renderProducts();
+    $('#selectedCredit').textContent = num(o.credit);
+    const u = $('#selectedCredit')?.nextElementSibling; if (u) u.textContent = unit(o.kind);
+    $('#paymentAmount').textContent = num(o.priceNtd);
+    const box = $('#selectedCredit')?.parentElement;
+    if (box) {
+      dropFtdTag();
+      box.insertAdjacentHTML('beforeend', `<small class="gds-ftd-tag">${esc(o.title || '首儲優惠')}：NT$${num(o.priceNtd)} 原本 ${num(o.baseCredit)}，多送 ${o.bonusPct}%</small>`);
+    }
+    window.showShop && window.showShop('methods');
+  };
+  // 一般方案的「選擇方案」不顯示首儲字樣
+  if (grid) grid.addEventListener('click', dropFtdTag, true);
+  // 登入後第一次檢查；有優惠時每分鐘重查一次（在別處儲值完就消失）
+  setInterval(() => { if (logged() && (!ftdChecked || firstOffer)) loadFirstOffer(); }, 60_000);
+  { let tries = 0; const wait = () => (logged() ? loadFirstOffer() : ++tries < 40 && setTimeout(wait, 500)); wait(); }
+  addEventListener('visibilitychange', () => { if (!document.hidden && logged()) loadFirstOffer(); });
 
   // ---------- D鑽商城 ----------
   const gTab = $('[data-gift-main="transfer"]');
