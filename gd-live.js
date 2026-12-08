@@ -604,6 +604,12 @@
     .fam-role{font-size:11px;border-radius:6px;padding:1px 6px;background:#783dff55;color:#d9c8ff}
     .fam-section{padding:4px 12px 12px}
     .fam-section h4{margin:6px 0 8px;color:#ffd166}
+    .fam-war{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #6a4b16;border-radius:14px;padding:10px 12px;background:linear-gradient(135deg,#3a2608,#1a1430)}
+    .fam-war b{color:#ffd166;font-size:20px}.fam-war small{display:block;color:#d9c79a;font-size:12px}
+    .war-row{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid #2b3566}
+    .war-row.me{background:#ff3d9e22;border-radius:8px}
+    .war-row em{font-style:normal;font-weight:900;color:#ffd166;text-align:center}
+    .war-row small{color:#8d97c7}
     .fam-apply{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#151d42;border-radius:9px;padding:8px 10px;margin-bottom:6px}
     .fam-sheet,.gd-chat{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#050817d9}
     .fam-sheet[hidden],.gd-chat[hidden]{display:none}
@@ -704,6 +710,17 @@
 
   /** 會長公告泡泡；editable 時顯示編輯按鈕。 */
   const noticeBubble = (f, editable) => `<div class="fam-notice"><b>📢 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || '家族長尚未發布公告')}</div>`;
+
+  // 家族戰：每週比家族成員的有效投注，前幾名獎勵入家族公款
+  const warLeft = (iso) => { const ms = Math.max(0, Date.parse(iso) - Date.now()); const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000); return d ? `${d} 天 ${h} 小時` : `${h} 小時`; };
+  function warSheet(w) {
+    const myId = w.mine && w.mine.familyId;
+    const rewardOf = (rank) => w.rewards[rank - 1] ? `<small>公款 +${coins(w.rewards[rank - 1])}</small>` : '';
+    const rows = w.standings.length ? w.standings.map((s) => `<div class="war-row ${s.familyId === myId ? 'me' : ''}"><em>${s.rank}</em><span>${familyIcon(esc(s.crest || '⚔️'))} ${esc(s.name)} <small>${s.members} 人參戰</small> ${s.score >= w.minScore ? rewardOf(s.rank) : '<small>未達門檻</small>'}</span><b>${coins(s.score)}</b></div>`).join('') : '<p class="fam-note">本週還沒有家族上榜</p>';
+    const top = w.mine && w.mine.top.length ? `<h4>本家族貢獻榜</h4>${w.mine.top.map((t, i) => `<div class="war-row"><em>${i + 1}</em><span>${esc(t.nickname || 'GD會員')} <small>UID ${esc(t.aid)}</small></span><b>${coins(t.wager)}</b></div>`).join('')}<p class="fam-note">我本週貢獻 ${coins(w.mine.myWager)}</p>` : '';
+    const last = w.lastWeek.results.length ? `<h4>上週結果</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}"><em>${r.rank}</em><span>${esc(r.name)} ${r.reward ? `<small>公款 +${coins(r.reward)}</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
+    openSheet(`<h3>家族戰排行榜</h3><p class="fam-note">每週一 00:00 起算，比家族成員的有效投注（優惠金幣、卡片戰鬥力投注不計）。家族流水達 ${coins(w.minScore)} 才入榜；第 ${w.rewards.map((_, i) => i + 1).join('、')} 名獎勵 ${w.rewards.map(coins).join('／')} G幣入家族公款，由族長發紅包分給成員。${warLeft(w.endsAt)}後結算。</p>${rows}${top}${last}`);
+  }
 
   function noticeSheet(f) {
     const s = openSheet(`<h3>編輯會長公告</h3><textarea name="notice" maxlength="500" placeholder="給家族成員的話">${esc(f.notice || '')}</textarea>`);
@@ -862,9 +879,10 @@
       return;
     }
     const officer = f.myRole !== 'MEMBER';
-    const [applications, chat] = await Promise.all([
+    const [applications, chat, war] = await Promise.all([
       officer ? api.call('/families/me/applications').then((r) => r.applications).catch(() => []) : [],
       api.call('/chat').catch(() => ({ unread: 0 })),
+      api.call('/families/war').catch(() => null),
     ]);
     const c = f.myContribution || {};
     panel.innerHTML = `<div class="clan-detail-head"><div class="clan-crest">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span></div>
@@ -875,11 +893,13 @@
         ${officer ? '<button class="fam-btn" data-invite>＋ 邀請成員</button>' : ''}
         <button class="fam-btn ghost" data-inbox>私訊</button>
       </div>
+      ${war && war.enabled ? `<div class="fam-section"><h4>本週家族戰 <small>${warLeft(war.endsAt)}後結算</small></h4><div class="fam-war"><div><small>目前名次</small><b>${war.mine && war.mine.rank ? '第 ' + war.mine.rank + ' 名' : '未上榜'}</b><small>本週家族流水 ${coins(war.mine ? war.mine.score : 0)}${war.mine && war.mine.toMinScore > 0 ? '・再 ' + coins(war.mine.toMinScore) + ' 達入榜門檻' : war.mine && war.mine.gapToNext ? '・距上一名 ' + coins(war.mine.gapToNext) : ''}</small></div><button class="fam-btn" data-war>排行榜</button></div></div>` : ''}
       <div class="fam-section"><h4>我的貢獻 <small>加入後累計有效投注 ${coins(c.total)}</small></h4><div class="fam-contrib">${CONTRIB.map(([k, t]) => `<div><small>${t}</small><b>${coins(c[k])}</b></div>`).join('')}</div></div>
       ${applications.length ? `<div class="fam-section"><h4>入族申請（${applications.length}）</h4>${applications.map((a) => `<div class="fam-apply"><span>${esc(a.nickname || 'GD會員')} <small>UID ${esc(a.aid)}・VIP ${a.vip_level}</small></span><span><button class="gd-act" data-decide="${esc(a.id)}" data-to="approve">同意</button><button class="gd-act gray" data-decide="${esc(a.id)}" data-to="reject">拒絕</button></span></div>`).join('')}</div>` : ''}
       <div class="clan-members"><h4>我的身分：${ROLE[f.myRole]}　成員 ${f.members.length} / ${f.max_members}　<small>點成員可私訊或送禮</small></h4>${memberRows(f.members, officer)}</div>`;
     bindMemberRows(panel);
     $('[data-room]', panel).onclick = () => openChat('family', '家族聊天室');
+    if ($('[data-war]', panel)) $('[data-war]', panel).onclick = () => warSheet(war);
     $('[data-inbox]', panel).onclick = () => openInbox();
     if ($('[data-notice]', panel)) $('[data-notice]', panel).onclick = () => noticeSheet(f);
     if ($('[data-invite]', panel)) $('[data-invite]', panel).onclick = () => inviteSheet().catch((err) => toast(err.message));
