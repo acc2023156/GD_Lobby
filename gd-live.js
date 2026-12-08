@@ -72,46 +72,34 @@
   const showLogin = () => { challengeId = null; loginForm.code.hidden = true; loginForm.code.value = ''; $('.primary', loginForm).textContent = '取得驗證碼'; $('.error', loginForm).hidden = true; loginLayer.hidden = false; };
   $('[data-skip]', loginForm).onclick = () => (loginLayer.hidden = true);
 
-  // ---------- LINE 登入（授權碼＋PKCE；回到大廳網址後由 GDBO 驗證） ----------
-  const LINE_KEY = 'gd-line-auth';
+  // ---------- LINE 登入（授權碼＋PKCE；state 與 verifier 存在 GDBO，回到大廳後交給 GDBO 驗證） ----------
+  // LINE 常把授權交給 LINE App 或另開瀏覽器，回來時已不是原本的分頁，所以大廳不保存任何東西，只把 code、state 交回去。
   let lineCfg = null;
-  const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const lineRedirect = () => location.origin + '/';
   api.call('/auth/line/config').then((c) => { lineCfg = c; $('[data-line]', loginForm).hidden = !c.enabled; }).catch(() => {});
   /** 導到 LINE 授權頁；mode = 'login'（登入／註冊）或 'link'（綁到目前帳號）。 */
   async function startLine(mode) {
     if (!lineCfg?.enabled) return toast('LINE 登入暫時無法使用');
-    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
-    const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
-    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    sessionStorage.setItem(LINE_KEY, JSON.stringify({ state, verifier, mode }));
-    const q = new URLSearchParams({ response_type: 'code', client_id: lineCfg.channelId, redirect_uri: lineRedirect(), state, scope: 'profile openid', code_challenge: challenge, code_challenge_method: 'S256', bot_prompt: 'aggressive' });
-    location.href = 'https://access.line.me/oauth2/v2.1/authorize?' + q;
+    try {
+      const { url } = await api.call('/auth/line/start', { method: 'POST', body: { mode, redirectUri: lineRedirect() } });
+      location.href = url;
+    } catch (err) { toast(err.message); }
   }
   $('[data-line]', loginForm).onclick = () => startLine('login');
-  /** LINE 授權回來（?code=&state=）：比對 state 後登入或綁定。 */
+  /** LINE 授權回來（?code=&state= 或 ?error=）：交給 GDBO 登入或綁定。回傳要告訴玩家的訊息（沒有就回 null）。 */
   async function finishLine() {
     const q = new URLSearchParams(location.search);
-    if (!q.get('state') || (!q.get('code') && !q.get('error'))) return;
-    let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem(LINE_KEY) || 'null'); sessionStorage.removeItem(LINE_KEY); } catch {}
+    if (!q.get('state') || (!q.get('code') && !q.get('error'))) return null;
     const rest = new URLSearchParams(location.search);
     ['code', 'state', 'error', 'error_description', 'friendship_status_changed', 'liffClientId', 'liffRedirectUri'].forEach((k) => rest.delete(k));
     history.replaceState(null, '', location.pathname + (rest.toString() ? '?' + rest : ''));
-    if (!saved || saved.state !== q.get('state')) return;
-    if (q.get('error')) return toast('已取消 LINE 登入');
+    if (q.get('error')) return q.get('error') === 'access_denied' ? '已取消 LINE 登入' : 'LINE 登入沒有完成，請再試一次';
     try {
-      if (saved.mode === 'link') {
-        await api.call('/me/line/link', { method: 'POST', body: { code: q.get('code'), redirectUri: lineRedirect(), codeVerifier: saved.verifier } });
-        toast('已綁定 LINE，之後可以用 LINE 登入');
-        await refresh();
-      } else {
-        // 登入後的 refresh 由啟動流程接著做
-        const r = await api.lineLogin(q.get('code'), lineRedirect(), saved.verifier);
-        loginLayer.hidden = true;
-        if (r.isNew) toast('歡迎加入 GD！綁定手機後就能儲值與送禮');
-      }
-    } catch (err) { toast(err.message); }
+      const r = await api.lineLogin(q.get('code'), q.get('state'));
+      if (r.mode === 'link') return '已綁定 LINE，之後可以用 LINE 登入';
+      loginLayer.hidden = true;
+      return r.isNew ? '歡迎加入 GD！綁定手機後就能儲值與送禮' : null;
+    } catch (err) { return 'LINE 登入失敗：' + err.message; }
   }
 
   /** 綁定手機（LINE 註冊的帳號）：手機號碼 → 驗證碼。 */
@@ -2143,8 +2131,13 @@
   ['#openProfile', '#openProfileAvatar', '#openWallet', '#openShop'].forEach((s) => $(s).addEventListener('click', () => { if (!me) showLogin(); }));
 
   // 先取得會員資料，公告才有已讀狀態
-  // LINE 授權回來時先完成登入／綁定，再照常啟動
-  finishLine().catch(() => {}).then(() => { if (api.isLoggedIn()) refresh().then(loadContent); else { loadContent(); showLogin(); } });
+  // LINE 授權回來時先完成登入／綁定，再照常啟動；沒成功一定要告訴玩家（不要默默回到登入畫面）
+  finishLine().catch((err) => 'LINE 登入失敗：' + err.message).then((msg) => {
+    if (api.isLoggedIn()) { refresh().then(loadContent); if (msg) toast(msg); return; }
+    loadContent();
+    showLogin();
+    if (msg) { const e = $('.error', loginForm); e.textContent = msg; e.hidden = false; }
+  });
 
   // 從遊戲返回大廳（瀏覽器返回鍵會還原快取頁面）或切回此分頁時，重新取得餘額
   window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(); });
