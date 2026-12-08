@@ -1927,12 +1927,12 @@
 
   // ---------- 會員選單：登出 ----------
   // ---------- 推薦與分享 ----------
-  // 分享連結 ?ref=<UID>&family=<家族ID>：先記下來，登入後綁定推薦人並開啟家族邀請頁
+  // 分享連結 ?ref=<UID>&family=<家族ID>、推廣員連結 ?p=<推廣碼>：先記下來，登入後綁定推薦人／推廣員並開啟家族邀請頁
   const SHARE_KEY = 'gd-share';
   (() => {
     const q = new URLSearchParams(location.search);
-    if (!q.get('ref') && !q.get('family')) return;
-    try { localStorage.setItem(SHARE_KEY, JSON.stringify({ ref: q.get('ref') || '', family: q.get('family') || '' })); } catch {}
+    if (!q.get('ref') && !q.get('family') && !q.get('p')) return;
+    try { localStorage.setItem(SHARE_KEY, JSON.stringify({ ref: q.get('ref') || '', family: q.get('family') || '', p: q.get('p') || '' })); } catch {}
     history.replaceState(null, '', location.pathname);
   })();
   const shareLink = (family) => `${location.origin}${location.pathname}?ref=${encodeURIComponent(me.profile.aid)}${family ? '&family=' + encodeURIComponent(family) : ''}`;
@@ -1941,6 +1941,7 @@
     let share = null;
     try { share = JSON.parse(localStorage.getItem(SHARE_KEY) || 'null'); localStorage.removeItem(SHARE_KEY); } catch {}
     if (!share) return;
+    if (share.p) await api.call('/referrals/promoter', { method: 'POST', body: { code: share.p } }).catch(() => {});
     if (share.ref && share.ref !== me.profile.aid) await api.call('/referrals/bind', { method: 'POST', body: { code: share.ref } }).then(() => loadReferral()).catch(() => {});
     if (share.family) familyInviteSheet(share.family, share.ref).catch(() => {});
   }
