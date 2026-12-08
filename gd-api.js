@@ -30,8 +30,22 @@ window.GD_API = (() => {
     ERR_GIFT_PARTNER_LIMIT: '已達今日贈禮對象上限',
     ERR_GIFT_RECEIVER_INVALID: '找不到這位玩家',
     ERR_GIFT_NOT_PENDING: '這筆禮物已處理',
+    ERR_OFFER_CARD_NOT_READY: '只能掛沒在使用、戰鬥力已充滿的卡',
+    ERR_OFFER_TOO_MANY: '最多同時掛 20 張卡',
+    ERR_OFFER_NOT_OPEN: '這張掛單已經結束了',
+    ERR_OFFER_NOT_FOR_YOU: '這張掛單指定給其他玩家',
+    ERR_OFFER_OWN: '不能買自己的掛單',
+    ERR_RECEIVER_NEW_ACCOUNT: '新註冊帳號 72 小時內，從其他玩家收到的 G幣有上限（新帳號保護），請降低金額或稍後再試',
+    ERR_GIFT_DEPOSIT_HOLD: '剛儲值的 G幣暫時不能送出（儲值保護），保護你的帳戶不被盜刷轉走',
     ERR_MEMBER_NOT_ACTIVE: '帳號已停用，請聯絡客服',
     ERR_VALIDATION: '輸入資料有誤',
+    ERR_CARD_NOT_OWNED: '還沒有這張卡',
+    ERR_CARD_GAME_NOT_OPEN: '這張卡的遊戲尚未開放',
+    ERR_CARD_VIP_TOO_LOW: 'VIP 等級未達這款遊戲的限制',
+    ERR_CARD_NO_POWER: '這張卡的戰鬥力已用完，等待回復',
+    ERR_CARD_PROMOTION_IN_USE: '這款遊戲已領取優惠，不能再使用卡片',
+    ERR_CARD_GAME_TAKEN: '這款遊戲已有其他卡片在使用',
+    ERR_CARD_IN_USE: '這款遊戲正在使用免費投注卡，請先解除',
     ERR_NICKNAME_TAKEN: '這個暱稱已經有人使用了',
     ERR_NICKNAME_LOCKED: '暱稱通過後 2 週內不能再修改',
     ERR_NICKNAME_UNCHANGED: '和目前的暱稱相同',
@@ -64,11 +78,29 @@ window.GD_API = (() => {
     ERR_REFERRAL_INVALID: '推薦碼無效，不能填自己或你推薦的人',
     ERR_REFERRAL_ALREADY_BOUND: '已經綁定過推薦人',
     ERR_REFERRAL_EXPIRED: '已超過可補填推薦人的期限',
-    ERR_PHONE_NOT_BOUND: '請先綁定手機才能私訊與送禮',
+    ERR_PHONE_NOT_BOUND: '請先綁定手機（私訊、送禮、儲值都需要）',
+    ERR_PHONE_TAKEN: '這個手機號碼已經註冊過 GD 帳號。請改用手機登入，再到個人頁綁定 LINE',
+    ERR_PHONE_ALREADY_BOUND: '已經綁定手機',
+    ERR_LINE_TAKEN: '這個 LINE 帳號已經綁定其他 GD 帳號',
+    ERR_LINE_ALREADY_LINKED: '這個帳號已經綁定別的 LINE',
+    ERR_LINE_AUTH_FAILED: 'LINE 登入失敗，請再試一次',
+    ERR_LINE_DISABLED: 'LINE 登入暫時無法使用',
+    ERR_LINE_STATE: 'LINE 登入逾時或已使用過，請再按一次 LINE 登入',
     ERR_CHAT_RATE_LIMITED: '訊息太頻繁，請稍後再試',
+    ERR_CHAT_BLOCKED_WORD: '訊息含有不允許的內容（例如買賣遊戲幣、站外交易），請修改後再送出。玩家之間轉移請使用遊戲內贈禮或卡片市集',
+    ERR_PROMOTER_INVALID: '推廣碼無效',
+    ERR_PROMOTER_ALREADY_BOUND: '已綁定推廣員',
+    ERR_PROMOTER_EXPIRED: '已超過可綁定推廣碼的期限',
     ERR_NOT_FOUND: '找不到這位玩家或資料',
     ERR_VIP_REQUIRED: 'VIP 等級不足，無法進入這款遊戲',
+    ERR_GAME_CLOSED: '這款遊戲目前未開放',
     ERR_FAVORITES_FULL: '每個分類最多 3 個最愛，請先取消一個',
+    ERR_NO_CHARGE: '充能池沒有可用的戰鬥力',
+    ERR_CARD_FULL: '這張卡已經充滿了',
+    ERR_TICKET_NOT_FOUND: '沒有可用的充能券',
+    ERR_TICKET_EXPIRED: '充能券已過期',
+    ERR_TICKET_NOT_DONE: '歌曲還沒播完',
+    ERR_INSUFFICIENT_DIAMONDS: 'D鑽不足',
   };
 
   async function call(path, { method = 'GET', body, idempotent } = {}) {
@@ -97,6 +129,12 @@ window.GD_API = (() => {
       store.set(token);
     },
     requestOtp: (phone) => call('/auth/otp/request', { method: 'POST', body: { phone } }),
+    /** LINE 登入：用 LINE 授權回來的 code 換 GD 登入 token。 */
+    async lineLogin(code, state) {
+      const r = await call('/auth/line', { method: 'POST', body: { code, state } });
+      if (r.token) store.set(r.token);
+      return r;
+    },
     logout: () => store.set(null),
   };
 })();

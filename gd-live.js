@@ -7,7 +7,7 @@
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const num = (v) => Number(v || 0).toLocaleString();
-  /** 金幣金額：後端已捨去到小數兩位，有小數才顯示兩位。 */
+  /** G幣金額：後端已捨去到小數兩位，有小數才顯示兩位。 */
   const coins = (v) => { const n = Number(v || 0); return n.toLocaleString(undefined, Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   /** 版面窄的地方（Header 餘額）：百萬以上縮寫為 M／B，無條件捨去到小數兩位；完整金額在錢包頁顯示。 */
   const compact = (v) => {
@@ -25,7 +25,7 @@
     const left = m.invite_status === 'PENDING' ? countdown(m.invite_expires_at) : '';
     if (m.invite_status === 'PENDING' && left) return '';
     const status = m.invite_status === 'PENDING' ? 'EXPIRED' : m.invite_status;
-    const refund = m.invite_bonus && status !== 'ACCEPTED' ? '，金幣已退回族長' : m.invite_bonus && status === 'ACCEPTED' ? `，已領取 ${coins(m.invite_bonus)} 金幣` : '';
+    const refund = m.invite_bonus && status !== 'ACCEPTED' ? '，G幣已退回族長' : m.invite_bonus && status === 'ACCEPTED' ? `，已領取 ${coins(m.invite_bonus)} G幣` : '';
     return `<small>${INVITE_STATUS[status] || ''}${refund}</small>`;
   };
   const GIFT_STATUS = { PENDING: '等待接受', ACCEPTED: '已完成', REJECTED: '已拒收', CANCELLED: '已撤回', EXPIRED: '已逾期' };
@@ -53,6 +53,8 @@
       .gd-send button,.gd-act{font:inherit;font-weight:800;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;background:linear-gradient(180deg,var(--gold),#e39b16);color:#4b251b}
       .gd-act{padding:4px 8px;margin:2px}
       .gd-act.gray{background:#ddd;color:#333}
+      .line-login{font:inherit;font-weight:900;border:0;border-radius:12px;padding:12px;cursor:pointer;background:#06c755;color:#fff}
+      .line-login:before{content:"LINE";font-size:11px;font-weight:1000;background:#fff;color:#06c755;border-radius:5px;padding:1px 5px;margin-right:8px;vertical-align:1px}
     </style>
     <form>
       <h2>GD 會員登入</h2>
@@ -60,6 +62,7 @@
       <input name="code" inputmode="numeric" placeholder="驗證碼" autocomplete="one-time-code" hidden>
       <div class="error" hidden></div>
       <button class="primary" type="submit">取得驗證碼</button>
+      <button class="line-login" type="button" data-line hidden>使用 LINE 登入</button>
       <button class="ghost" type="button" data-skip>先逛逛</button>
       <small>測試階段不會發送簡訊，驗證碼會自動填入。</small>
     </form>`;
@@ -68,6 +71,58 @@
   let challengeId = null;
   const showLogin = () => { challengeId = null; loginForm.code.hidden = true; loginForm.code.value = ''; $('.primary', loginForm).textContent = '取得驗證碼'; $('.error', loginForm).hidden = true; loginLayer.hidden = false; };
   $('[data-skip]', loginForm).onclick = () => (loginLayer.hidden = true);
+
+  // ---------- LINE 登入（授權碼＋PKCE；state 與 verifier 存在 GDBO，回到大廳後交給 GDBO 驗證） ----------
+  // LINE 常把授權交給 LINE App 或另開瀏覽器，回來時已不是原本的分頁，所以大廳不保存任何東西，只把 code、state 交回去。
+  let lineCfg = null;
+  const lineRedirect = () => location.origin + '/';
+  api.call('/auth/line/config').then((c) => { lineCfg = c; $('[data-line]', loginForm).hidden = !c.enabled; }).catch(() => {});
+  /** 導到 LINE 授權頁；mode = 'login'（登入／註冊）或 'link'（綁到目前帳號）。 */
+  async function startLine(mode) {
+    if (!lineCfg?.enabled) return toast('LINE 登入暫時無法使用');
+    try {
+      const { url } = await api.call('/auth/line/start', { method: 'POST', body: { mode, redirectUri: lineRedirect() } });
+      location.href = url;
+    } catch (err) { toast(err.message); }
+  }
+  $('[data-line]', loginForm).onclick = () => startLine('login');
+  /** LINE 授權回來（?code=&state= 或 ?error=）：交給 GDBO 登入或綁定。回傳要告訴玩家的訊息（沒有就回 null）。 */
+  async function finishLine() {
+    const q = new URLSearchParams(location.search);
+    if (!q.get('state') || (!q.get('code') && !q.get('error'))) return null;
+    const rest = new URLSearchParams(location.search);
+    ['code', 'state', 'error', 'error_description', 'friendship_status_changed', 'liffClientId', 'liffRedirectUri'].forEach((k) => rest.delete(k));
+    history.replaceState(null, '', location.pathname + (rest.toString() ? '?' + rest : ''));
+    if (q.get('error')) return q.get('error') === 'access_denied' ? '已取消 LINE 登入' : 'LINE 登入沒有完成，請再試一次';
+    try {
+      const r = await api.lineLogin(q.get('code'), q.get('state'));
+      if (r.mode === 'link') return '已綁定 LINE，之後可以用 LINE 登入';
+      loginLayer.hidden = true;
+      return r.isNew ? '歡迎加入 GD！綁定手機後就能儲值與送禮' : null;
+    } catch (err) { return 'LINE 登入失敗：' + err.message; }
+  }
+
+  /** 綁定手機（LINE 註冊的帳號）：手機號碼 → 驗證碼。 */
+  function phoneBindSheet() {
+    const s = openSheet(`<h3>綁定手機</h3><p class="fam-note">綁定後才能儲值、送禮與私訊；之後也可以用手機登入同一個帳號。</p><input name="phone" type="tel" inputmode="numeric" placeholder="手機號碼"><input name="code" inputmode="numeric" placeholder="驗證碼" hidden><button class="fam-btn" data-go>取得驗證碼</button>`);
+    let cid = null;
+    $('[data-go]', s).onclick = async () => {
+      try {
+        if (!cid) {
+          const otp = await api.call('/me/phone/otp', { method: 'POST', body: { phone: $('[name=phone]', s).value.trim() } });
+          cid = otp.challengeId;
+          $('[name=code]', s).hidden = false;
+          $('[name=code]', s).value = otp.devCode || '';
+          $('[data-go]', s).textContent = '確認綁定';
+        } else {
+          await api.call('/me/phone/verify', { method: 'POST', body: { challengeId: cid, code: $('[name=code]', s).value.trim() } });
+          toast('已綁定手機');
+          sheet.hidden = true;
+          await refresh();
+        }
+      } catch (err) { toast(err.message); }
+    };
+  }
   loginForm.onsubmit = async (e) => {
     e.preventDefault();
     const error = $('.error', loginForm);
@@ -84,6 +139,9 @@
         loginLayer.hidden = true;
         await refresh();
         loadNotices().catch(() => {});
+        // 登入後重讀歌單（已解鎖的單曲）、商城方案（首購）與D鑽商城
+        window.GDAudio?.reload?.();
+        window.GDShop?.loadProducts();
       }
     } catch (err) {
       error.textContent = err.message;
@@ -164,7 +222,7 @@
   }
 
   // ---------- 設定 → 音源：共用彈窗 music/gd-audio.js（遊戲內右上喇叭也是同一個） ----------
-  // 專輯與曲名在 music/playlist.json：{ "albums": [{ "id", "title", "cover", "tracks": [{ "title": "曲名", "src": "歌曲網址" }] }] }
+  // 專輯與曲名由 GDBO 提供（後台「D鑽商城 → 單曲」）：未解鎖的歌顯示 🔒，到D鑽商城抽到才能聽
   const musicStyle = document.createElement('style');
   musicStyle.textContent = `
     .tool-music .music-open{all:unset;cursor:pointer;flex:1;display:grid;gap:2px;min-width:0}
@@ -172,33 +230,62 @@
     .tool-music .music-go{color:#ffd166;font-weight:900;flex:none}
     .tool-music.hot{border:1px solid #ff67c6;background:linear-gradient(105deg,#783dff,#ff3d9e 66%,#ff8a3d);color:#fff;box-shadow:inset 0 1px #fff5,0 5px 13px #0007}
     .tool-music.hot .music-open small{color:#fff;opacity:.9}
-    .tool-music.hot .music-go{color:#fff}`;
+    .tool-music.hot .music-go{color:#fff}
+    /* 小 CD：光碟留在透明塑膠盒裡，專輯印在光碟上；播放中原地慢慢轉。光碟中心孔對齊盒子上的中心卡榫圈 */
+    .tool-music .music-open{grid-template-columns:auto 1fr;align-items:center;column-gap:14px}
+    .mini-cd{grid-row:span 2;position:relative;width:56px;height:50px}
+    .mini-cd b{position:absolute;left:7px;top:3px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,transparent 0 7%,#dfe3ec 8% 15%,#ffffff59 16% 24%,transparent 25%),var(--cover,linear-gradient(135deg,#783dff,#ff3d9e)) center/cover;box-shadow:0 0 0 1px #fff8,0 2px 6px #0006;animation:mini-cd-spin 6s linear infinite;animation-play-state:paused}
+    .mini-cd.on b{animation-play-state:running}
+    .mini-cd i{position:absolute;inset:0;border-radius:4px;border:1.5px solid #ffffffb3;background:linear-gradient(125deg,#ffffff4d,#ffffff0d 42%,#ffffff05 60%,#ffffff33);box-shadow:inset 4px 0 0 #ffffff2e,inset 0 0 8px #fff3,0 4px 10px #0005}
+    .mini-cd i:after{content:'';position:absolute;left:21px;top:17px;width:13px;height:13px;border-radius:50%;border:1px solid #ffffffb3;box-sizing:border-box}
+    .tool-music .music-open strong{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    @keyframes mini-cd-spin{to{transform:rotate(360deg)}}
+    @media (prefers-reduced-motion:reduce){.mini-cd b{animation:none}}`;
   document.head.appendChild(musicStyle);
   const musicRow = $('.tool-music');
-  musicRow.innerHTML = '<button type="button" class="music-open"><span>🎵 音源</span><small id="nowPlaying"></small></button><span class="music-go">›</span>';
+  musicRow.innerHTML = '<button type="button" class="music-open" aria-label="音源"><span class="mini-cd" id="miniCd"><b></b><i></i></span><strong id="nowTitle"></strong><small id="nowPlaying"></small></button><span class="music-go">›</span>';
   musicRow.style.cursor = 'pointer';
   musicRow.onclick = () => window.GDAudio?.open();
-  const renderNowPlaying = () => { $('#nowPlaying').textContent = window.GDAudio ? GDAudio.status() : ''; };
+  // 小 CD＋曲名＋專輯／狀態（取代原本的「🎵 音源」字樣）
+  const renderNowPlaying = () => {
+    const now = window.GDAudio && GDAudio.now ? GDAudio.now() : null;
+    const cd = $('#miniCd');
+    if (!now || !now.title) {
+      $('#nowTitle').textContent = '音源';
+      $('#nowPlaying').textContent = window.GDAudio ? GDAudio.status() : '';
+      cd.classList.remove('on');
+      return;
+    }
+    $('#nowTitle').textContent = now.title;
+    $('#nowPlaying').textContent = `${now.muted ? '音樂已靜音' : now.playing ? '播放中' : '暫停'}・${now.album}`;
+    cd.classList.toggle('on', now.playing);
+    cd.style.setProperty('--cover', now.cover ? `url("${now.cover.replace(/"/g, '%22')}")` : '');
+  };
   window.addEventListener('gd-audio-change', renderNowPlaying);
   renderNowPlaying();
 
   // ---------- 會員資料 ----------
-  // ---------- 大廳遊戲表（VIP 限定、EXP 倍數）與會員最愛 ----------
+  // ---------- 大廳遊戲表（分類與遊戲開關、VIP 限定、EXP 倍數）與會員最愛 ----------
   // index.html 的 lobby 狀態由這裡填入；開大廳時讀遊戲表，登入後讀最愛（綁會員，換裝置登入也在）
   lobby.needLogin = showLogin;
   lobby.notify = toast;
   // 遊戲表與最愛都會存到客戶端（index.html 的 lobbyCache），下次開大廳先用暫存排好，API 回來內容有變才重畫
   const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // categories：後台開著的分類；games 只含開著的遊戲（後台關掉的分類與遊戲不會回傳，大廳就不顯示）
   api.call('/lobby/games')
-    .then(({ games }) => {
-      const next = Object.fromEntries(games.map((g) => [g.name, g]));
+    .then(({ games, categories }) => {
+      // 用 game_key 對應（後台可以改名稱）；index.html 的 tilesOf 依這份資料排出卡片
+      const next = Object.fromEntries(games.map((g) => [g.key, g]));
+      const cats = Array.isArray(categories) && categories.length ? categories : null;
       lobbyCache.set('games', next);
-      if (sameJson(next, lobby.games)) return;
+      lobbyCache.set('categories', cats);
+      if (sameJson(next, lobby.games) && sameJson(cats, lobby.categories)) return;
       lobby.games = next;
+      lobby.categories = cats;
       render();
     })
     .catch((err) => console.warn('lobby games', err));
-  const emptyFavorites = () => ({ exclusive: [], slots: [], poker: [], fish: [] });
+  const emptyFavorites = () => ({ exclusive: [], slots: [], poker: [], fish: [], pachi: [] });
   function setFavorites(aid, r) {
     const changed = !sameJson(r.favorites, lobby.favorites) || r.max !== lobby.max;
     lobby.favorites = r.favorites;
@@ -260,14 +347,30 @@
     bar.setAttribute('aria-label', `VIP 進度 ${pct}%`);
     $('i', bar).style.width = pct + '%';
     $('#balance').textContent = compact(me.mainAvailable);
-    $('#balance').title = coins(me.mainAvailable);
+    // 遊戲中（柏青斯洛的座位錢包）：坐在機台上時額度先轉進座位，離開遊戲幾秒～幾分鐘內轉回主錢包
+    $('#balance').title = coins(me.mainAvailable) + (me.inGame ? `（另有遊戲中 ${coins(me.inGame)}）` : '');
+    $('#diaBalance').textContent = compact(me.diamonds || 0);
     // 會員中心
     renderNickname(shownName);
     $('.vip-badge').textContent = 'VIP' + level;
     const rows = $$('.profile-list li strong');
     rows[0].textContent = me.profile.aid;
     rows[1].textContent = coins(me.mainAvailable);
-    rows[2].textContent = me.profile.phone;
+    rows[2].textContent = me.profile.phoneVerified ? me.profile.phone : '未綁定';
+    const phoneBtn = $$('.profile-list li button')[2];
+    phoneBtn.hidden = me.profile.phoneVerified;
+    phoneBtn.onclick = () => phoneBindSheet();
+    // LINE 列（個人頁最後一列）：未綁定時可以綁
+    let lineRow = $('.profile-list [data-line-row]');
+    if (!lineRow) {
+      lineRow = document.createElement('li');
+      lineRow.dataset.lineRow = '';
+      lineRow.innerHTML = '<span>LINE</span><strong></strong><button class="mini-action">綁定</button>';
+      $('.profile-list').appendChild(lineRow);
+      $('button', lineRow).onclick = () => startLine('link');
+    }
+    $('strong', lineRow).textContent = me.profile.lineLinked ? (me.profile.lineFriend ? '已綁定・官方好友' : '已綁定') : '未綁定';
+    $('button', lineRow).hidden = me.profile.lineLinked || !lineCfg?.enabled;
     // VIP 列：左邊目前等級，右邊與首頁相同的進度條（近 60 日投注）
     $('.vip-row > span').textContent = 'VIP ' + level;
     const vipBar = $('.vip-row .vip-progress');
@@ -278,9 +381,13 @@
     renderAvatars();
     $('.profile-list li button').onclick = () => navigator.clipboard?.writeText(me.profile.aid);
     // 錢包與商城
-    $('.wallet-summary b').textContent = coins(me.mainAvailable);
-    $('.shop-balance span').textContent = 'VIP ' + level;
-    $('.shop-balance b').textContent = 'G ' + coins(me.mainAvailable);
+    $('.wallet-summary [data-g]').textContent = coins(me.mainAvailable);
+    const walletNote = $('.wallet-summary > span');
+    if (walletNote) walletNote.textContent = me.inGame ? `另有遊戲中 ${coins(me.inGame)} G幣：離開遊戲後回到主錢包` : 'G幣可自由下注與贈禮・D鑽可在 D鑽商城抽卡';
+    $('.wallet-summary [data-dia]').textContent = num(me.diamonds || 0);
+    $('.shop-balance>span').textContent = 'VIP ' + level;
+    $('.shop-balance [data-g]').textContent = coins(me.mainAvailable);
+    $('.shop-balance [data-dia]').textContent = num(me.diamonds || 0);
     if (!$('#walletLayer').hidden) renderWallet();
     if (!giftPrimed || !giftLayerEl.hidden) { giftPrimed = true; loadGift(); }
     syncLobby(level);
@@ -291,8 +398,10 @@
     loadReferral().catch(() => {});
     handleShareLink();
   }
+  // 商城、D鑽商城（shop/gd-shop.js）購買或抽獎後更新餘額
+  window.GDRefresh = refresh;
 
-  // ---------- 商城：暫代儲值流程（選金額 → 付款方式 → 確認付款 → 後端模擬入帳，不會實際扣款） ----------
+  // ---------- 商城：方案、訂單、付款在 shop/gd-shop.js（方案由後台設定），這裡只放付款結果的樣式 ----------
   const shopStyle = document.createElement('style');
   shopStyle.textContent = `
     .pay-result{margin-top:12px;border:1px solid #2fe39a;border-radius:14px;padding:12px;background:#0f2b2a;color:#f8faff;text-align:center;display:grid;gap:8px}
@@ -302,58 +411,126 @@
     .pay-result button.ghost{background:#2b3566;color:#ffd166}
     .payment-demo:disabled{opacity:.6}`;
   document.head.appendChild(shopStyle);
-  const payRows = () => $$('.pay-detail .pay-row b');
-  const payButton = $('.payment-demo');
-  const plansNote = $('[data-shop-page="plans"] .shop-note');
-  if (plansNote) plansNote.textContent = '測試期間：選金額 → 選付款方式 → 確認付款即完成儲值（暫代金流，不會實際扣款）。送禮需達 VIP 2（依近 60 日有效投注）。';
-  const payNote = $('.pay-detail .shop-note');
-  if (payNote) payNote.textContent = '暫代金流：按「確認付款」即視為付款成功並入帳，不會收集卡號、帳密或任何付款資料。';
-  // 每次選好付款方式就開一張新訂單
-  $$('[data-method]').forEach((b) => b.addEventListener('click', () => {
-    const d = new Date();
-    const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    const [, orderNo, status] = payRows();
-    if (orderNo) orderNo.textContent = `GD-${ymd}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    if (status) { status.textContent = '等待付款'; status.style.color = ''; }
-    $('.pay-result')?.remove();
-    payButton.disabled = false;
-    payButton.textContent = '確認付款（測試）';
-  }));
-  payButton.textContent = '確認付款（測試）';
-  payButton.onclick = async () => {
-    if (!requireLogin()) return;
-    const amountNtd = Number($('#paymentAmount').textContent.replace(/,/g, ''));
-    payButton.disabled = true;
-    payButton.textContent = '處理中…';
-    try {
-      const from = me.mainAvailable;
-      await api.call('/dev/deposits', { method: 'POST', body: { amountNtd }, idempotent: true });
-      await refresh();
-      countUp($('#balance'), from, me.mainAvailable);
-      const status = payRows()[2];
-      if (status) { status.textContent = '付款成功 ✓'; status.style.color = '#2fe39a'; }
-      payButton.textContent = '已完成付款';
-      $('.pay-detail').insertAdjacentHTML('beforeend', `<div class="pay-result"><b>儲值成功 +${num(amountNtd)} G幣</b><small>主錢包 ${coins(me.mainAvailable)} G幣</small><div><button type="button" data-pay-again>再儲值一筆</button><button type="button" class="ghost" data-pay-gift>前往送禮</button></div></div>`);
-      $('[data-pay-again]').onclick = () => { $('.pay-result')?.remove(); showShop('plans'); };
-      $('[data-pay-gift]').onclick = () => { $('#shopLayer').hidden = true; $('#openGift').click(); };
-    } catch (err) {
-      toast(err.message);
-      payButton.disabled = false;
-      payButton.textContent = '確認付款（測試）';
+
+  // ---------- 卡片市集 ----------
+  // 用 G幣買賣卡片：付款與交卡同時完成；買方付款跟送禮共用每日額度與手續費率
+  let marketView = 'buy';
+  const OFFER_STATE = { OPEN: '掛單中', SOLD: '已成交', CANCELLED: '已撤單', EXPIRED: '已逾期' };
+  const cardLine = (o) => `<b>${esc(o.name)}</b><br><small>${esc(o.code)}・${esc(o.rarity)}・戰鬥力 ${num(o.power)}</small>`;
+  // 卡面（後端連同掛單一起回）：列表畫縮圖，點了開卡冊的放大檢視看稀有度、戰鬥力
+  let marketFaces = { meta: null, cards: {} };
+  const mkCard = (o) => ({ ...(marketFaces.cards[o.cardId] || { id: o.cardId, code: o.code, name: o.name, rarity: o.rarity }), power: o.power, powerLeft: o.power, owned: true });
+  const cardCell = (o, extra = '') => `<div class="mk-cardcell"><button type="button" class="mk-thumb" data-mk-zoom="${esc(o.id)}" aria-label="放大檢視 ${esc(o.name)}"></button><div>${cardLine(o)}${extra}</div></div>`;
+  /** 把縮圖畫進 [data-mk-zoom] 按鈕，點了放大。 */
+  async function fillThumbs(box, offers) {
+    const byId = new Map(offers.map((o) => [o.id, o]));
+    try { await window.GDCardsLoad?.(); } catch (err) { return console.warn('card art', err); }
+    $$('[data-mk-zoom]', box).forEach(async (b) => {
+      const o = byId.get(b.dataset.mkZoom);
+      if (!o) return;
+      const card = mkCard(o);
+      b.onclick = () => window.GDCards.preview(card, marketFaces.meta, [card], {});
+      try { b.replaceChildren(await window.GDCards.art(card, marketFaces.meta)); } catch (err) { console.warn('card art', err); }
+    });
+  }
+  async function renderMarket() {
+    if (!me) return;
+    const page = $('[data-gift-page="market"]');
+    $$('[data-mk-view]', page).forEach((b) => b.classList.toggle('active', b.dataset.mkView === marketView));
+    const rows = $('[data-mk-rows]', page);
+    rows.innerHTML = '<tr><td colspan="3">讀取中…</td></tr>';
+    if (marketView === 'buy') {
+      const { offers, meta, cards } = await api.call('/market/offers');
+      marketFaces = { meta, cards: cards || {} };
+      rows.innerHTML = offers.length
+        ? offers.map((o) => `<tr><td>${cardCell(o)}</td><td>${coins(o.price)} G幣<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}${o.reserved ? '・指定給你' : ''}</small></td><td>${o.seller.aid === me.profile.aid ? '<small>你的掛單</small>' : `<button class="fam-btn" data-mk-buy="${esc(o.id)}">購買</button>`}</td></tr>`).join('')
+        : '<tr><td colspan="3">目前沒有掛單</td></tr>';
+      $$('[data-mk-buy]', rows).forEach((b) => b.onclick = () => confirmBuy(offers.find((o) => o.id === b.dataset.mkBuy)));
+      fillThumbs(rows, offers);
+      return;
     }
-  };
+    const { selling, bought, meta, cards } = await api.call('/market/mine');
+    marketFaces = { meta, cards: cards || {} };
+    const sold = (o) => (o.status === 'SOLD' ? `<br><small>賣給 ${esc(o.soldToAid)}・實收 ${coins(o.price - (o.fee || 0))}</small>` : '');
+    const list = [
+      ...selling.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>賣 ${coins(o.price)}${o.buyerAid ? `<br><small>指定 ${esc(o.buyerAid)}</small>` : ''}${sold(o)}</td><td>${o.status === 'OPEN' ? `<button class="fam-btn ghost" data-mk-cancel="${esc(o.id)}">撤單</button>` : `<span class="gift-state">${OFFER_STATE[o.status]}</span>`}</td></tr>`),
+      ...bought.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>買 ${coins(o.price)}<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}</small></td><td><span class="gift-state">已買入</span></td></tr>`),
+    ];
+    rows.innerHTML = list.length ? list.join('') : '<tr><td colspan="3">還沒有交易紀錄</td></tr>';
+    fillThumbs(rows, [...selling, ...bought]);
+    $$('[data-mk-cancel]', rows).forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { await api.call(`/market/offers/${b.dataset.mkCancel}/cancel`, { method: 'POST' }); toast('已撤單，卡片已退回卡冊'); renderMarket(); } catch (err) { toast(err.message); b.disabled = false; }
+    });
+  }
+  async function confirmBuy(o) {
+    if (!o) return;
+    if (!me.profile.phoneVerified) return toast('請先綁定手機才能購買');
+    const e = await api.call('/gifts/eligibility').catch((err) => (toast(err.message), null));
+    if (!e) return;
+    if (!e.canSend) return toast('VIP 2 以上才能在市集購買');
+    const fee = Math.floor((Math.round(o.price * 100) * e.feeBps) / 10000) / 100;
+    const s = openSheet(`<h3>購買卡片</h3><button type="button" class="mk-thumb big" data-mk-zoom="${esc(o.id)}" aria-label="放大檢視 ${esc(o.name)}"></button><div class="gw-card"><div><small>卡片</small><b>${esc(o.name)}</b></div><div><small>稀有度／戰鬥力</small><b>${esc(o.rarity)}・${num(o.power)}</b></div><div><small>賣家</small><b>${esc(o.seller.nickname || o.seller.aid)}</b></div></div>
+      <div class="gw-card"><div><small>你付</small><b>${coins(o.price)}</b></div><div><small>手續費 ${(e.feeBps / 100).toFixed(0)}%（銷毀）</small><b>${coins(fee)}</b></div><div><small>賣家實收</small><b>${coins(Math.round((o.price - fee) * 100) / 100)}</b></div></div>
+      <small>今日剩餘額度 ${coins(e.dailyRemaining)}・可用餘額 ${coins(Math.min(me.mainAvailable, e.giftableNow ?? me.mainAvailable))}</small><button class="fam-btn" data-ok>確認購買</button>`);
+    fillThumbs(s, [o]);
+    $('[data-ok]', s).onclick = async (ev) => {
+      ev.target.disabled = true;
+      try {
+        await api.call(`/market/offers/${o.id}/buy`, { method: 'POST', idempotent: true });
+        s.hidden = true;
+        toast(`已買入 ${o.name}，卡片已放進卡冊`);
+        await refresh();
+        renderMarket();
+      } catch (err) { toast(err.message); ev.target.disabled = false; }
+    };
+  }
+  async function sellSheet() {
+    if (!requireLogin()) return;
+    if (!me.profile.phoneVerified) return toast('請先綁定手機才能掛單');
+    const { cards } = await api.call('/me/cards');
+    const mine = cards.filter((c) => c.owned);
+    const ready = mine.filter((c) => !c.inUse && c.powerLeft >= c.power);
+    if (!mine.length) return toast('卡冊裡還沒有卡片');
+    if (!ready.length) return toast('只能掛沒在使用、戰鬥力已充滿的卡；先解除使用或充能');
+    const s = openSheet(`<h3>掛單賣卡</h3><select name="card">${ready.map((c) => `<option value="${c.id}">${esc(c.name)}（${esc(c.rarity)}・戰鬥力 ${num(c.power)}${c.copies > 1 ? `・持有 ${c.copies} 張` : ''}）</option>`).join('')}</select>
+      <input name="price" type="number" min="0.01" step="0.01" placeholder="開價（G幣）"><input name="to" inputmode="numeric" placeholder="指定買家 UID（可不填）">
+      <small>掛單期間卡片由平台保管；72 小時沒賣出自動退回，也可以隨時撤單。成交時手續費依買家 VIP 費率由價格內扣。</small><button class="fam-btn" data-ok>確認掛單</button>`);
+    $('[data-ok]', s).onclick = async (ev) => {
+      const price = Math.floor(Number($('[name=price]', s).value) * 100) / 100;
+      if (!(price > 0)) return toast('請輸入開價');
+      ev.target.disabled = true;
+      try {
+        await api.call('/market/offers', { method: 'POST', body: { cardId: Number($('[name=card]', s).value), price, toAid: $('[name=to]', s).value.trim() || undefined } });
+        s.hidden = true;
+        toast('已掛單');
+        marketView = 'mine';
+        renderMarket();
+      } catch (err) { toast(err.message); ev.target.disabled = false; }
+    };
+  }
+  $$('[data-mk-view]').forEach((b) => b.addEventListener('click', () => { marketView = b.dataset.mkView; renderMarket().catch((err) => toast(err.message)); }));
+  $('[data-mk-sell]')?.addEventListener('click', () => sellSheet().catch((err) => toast(err.message)));
+  $('[data-gift-main="market"]')?.addEventListener('click', () => renderMarket().catch((err) => console.warn('market', err)));
 
   // ---------- 禮物 ----------
+  const KYC_NAMES = ['未驗證', '已綁手機', '證件已驗證', '帳戶已驗證'];
+  /** 本次最多可送：今日剩餘額度、主錢包、扣掉儲值保護後的可送餘額，三者取小（舊後端沒有 giftableNow 時用主錢包）。 */
+  const giftMax = (e) => Math.min(e.dailyRemaining, me.mainAvailable, e.giftableNow ?? me.mainAvailable);
+  const releaseText = (iso) => {
+    const d = new Date(iso);
+    return isNaN(d) ? '7 天後' : d.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  };
   async function renderGiftRules() {
     if (!me) return;
     const page = $('[data-gift-subpage="rules"]');
     const e = await api.call('/gifts/eligibility');
-    $('.gift-status b', page).textContent = e.canSend ? coins(Math.min(e.dailyRemaining, me.mainAvailable)) : '0';
+    $('.gift-status b', page).textContent = e.canSend ? coins(giftMax(e)) : '0';
     $('.gift-status span', page).textContent = e.canSend ? `手續費 ${(e.feeBps / 100).toFixed(0)}%（由送出金額內扣）` : '目前 VIP 等級尚未開放贈禮';
     const m = (k, text) => { const el = $(`[data-m="${k}"]`, page); if (el) el.textContent = text; };
     m('cap', e.canSend ? coins(e.dailyRemaining) : 'VIP 2 開放');
     m('partners', e.canSend ? `${e.partnersUsed} / ${e.partnerCap} 人` : 'VIP 2 開放');
-    // 有效投注只計本金投注（優惠金幣投注不計）
+    // 有效投注只計本金投注（優惠G幣投注不計）
     m('today', e.todayValidWager === undefined ? '—' : coins(e.todayValidWager));
     m('total', e.validWager === undefined ? '—' : coins(e.validWager));
     // 送禮資格只看投注、不看儲值：近 60 日有效投注達 VIP 2 即可送禮
@@ -363,9 +540,31 @@
     if (!detail) { detail = document.createElement('em'); needEl.after(detail); }
     const v = me.vipProgress;
     detail.textContent = e.canSend ? `近 60 日有效投注 ${coins(v.rollingWager)}・VIP ${me.vip.level}` : `近 60 日有效投注 ${coins(v.rollingWager)}，達 VIP 2 即可送禮`;
-    $('.gift-safe', page).textContent = '送禮資格只看有效投注、不看儲值：近 60 日有效投注達 VIP 2 即可送禮。有效投注只計本金投注，優惠金幣投注不計。';
+    $('.gift-safe', page).textContent = `送禮資格只看有效投注、不看儲值：近 60 日有效投注達 VIP 2 即可送禮。有效投注只計本金投注，優惠G幣投注不計。儲值後 ${e.depositHoldDays ?? 7} 天內，同額 G幣暫時不能送出；每日可送額度取 VIP 與實名等級較低者。新註冊帳號 72 小時內，從其他玩家收到的 G幣有上限（新帳號保護）。`;
     const phone = me.profile.phoneVerified;
-    m('receive', phone ? '已開通' : '需綁定手機');
+    // 新帳號保護：註冊未滿 72 小時，從其他玩家收到的 G幣有上限
+    m('receive', !phone ? '需綁定手機' : e.newAccount ? `新帳號保護・可再收 ${coins(e.newAccount.receiveRemaining)}` : '已開通');
+    const recvEl = $('[data-m="receive"]', page);
+    if (recvEl) {
+      let em = $('em', recvEl.parentNode);
+      if (!em) { em = document.createElement('em'); recvEl.after(em); }
+      em.textContent = phone && e.newAccount ? `${releaseText(e.newAccount.until)} 起不再限制` : '';
+    }
+    // 儲值保護：近 N 天儲值的同額暫時不能送出；實名等級越高，每日可送越多
+    m('hold', e.depositHeld > 0 ? coins(e.depositHeld) : '無');
+    const holdEl = $('[data-m="hold"]', page);
+    if (holdEl) {
+      let em = $('em', holdEl.parentNode);
+      if (!em) { em = document.createElement('em'); holdEl.after(em); }
+      em.textContent = e.depositHeld > 0 && e.holdReleaseAt ? `${releaseText(e.holdReleaseAt)} 起陸續可送` : '';
+    }
+    m('kyc', KYC_NAMES[e.kycLevel] ?? '—');
+    const kycEl = $('[data-m="kyc"]', page);
+    if (kycEl) {
+      let em = $('em', kycEl.parentNode);
+      if (!em) { em = document.createElement('em'); kycEl.after(em); }
+      em.textContent = e.kycDailyCap != null && e.vipDailyCap > e.kycDailyCap ? `每日最多 ${coins(e.kycDailyCap)}，完成實名可提高` : '';
+    }
     const lock = $('.gift-lock', page);
     lock.className = 'gift-lock';
     if (!phone) { lock.innerHTML = '<strong>請先綁定手機</strong><span>綁定手機後才能贈禮與私訊。</span>'; return; }
@@ -397,7 +596,7 @@
     const { gifts } = await api.call('/gifts?direction=' + direction);
     giftCenterRows.innerHTML = gifts.map((g) => {
       const other = direction === 'send' ? g.receiver_nickname || g.receiver_aid : g.sender_nickname || g.sender_aid;
-      const actions = g.kind === 'INVITE_BONUS' ? `入會金幣<br>${g.status === 'PENDING' ? '等待入會' : esc(GIFT_STATUS[g.status])}`
+      const actions = g.kind === 'INVITE_BONUS' ? `入會G幣<br>${g.status === 'PENDING' ? '等待入會' : esc(GIFT_STATUS[g.status])}`
         : g.status !== 'PENDING' ? esc(GIFT_STATUS[g.status])
         : direction === 'receive' ? `<button class="gd-act" data-gift="${esc(g.id)}" data-act="accept">接受</button><button class="gd-act gray" data-gift="${esc(g.id)}" data-act="reject">拒收</button>`
         : `${GIFT_STATUS.PENDING}<br><button class="gd-act gray" data-gift="${esc(g.id)}" data-act="cancel">撤回</button>`;
@@ -425,17 +624,18 @@
     $('[data-sum="received"]', head).textContent = `${coins(h.received.amount)}（${h.received.count} 筆）`;
     $('tbody', page).innerHTML = h.gifts.map((g) => {
       const out = g.direction === 'send';
-      return `<tr><td>${esc(g.id.slice(0, 8).toUpperCase())}<br>${time(g.created_at)}</td><td>${esc(out ? g.receiver_nickname || g.receiver_aid : g.sender_nickname || g.sender_aid)}<br>${coins(out ? g.amount : g.receive_amount)} 點</td><td>${g.kind === 'INVITE_BONUS' ? '入會金幣・' : ''}${out ? '送出' : '收到'}・${esc(GIFT_STATUS[g.status])}</td></tr>`;
+      return `<tr><td>${esc(g.id.slice(0, 8).toUpperCase())}<br>${time(g.created_at)}</td><td>${esc(out ? g.receiver_nickname || g.receiver_aid : g.sender_nickname || g.sender_aid)}<br>${coins(out ? g.amount : g.receive_amount)} 點</td><td>${g.kind === 'INVITE_BONUS' ? '入會G幣・' : ''}${out ? '送出' : '收到'}・${esc(GIFT_STATUS[g.status])}</td></tr>`;
     }).join('') || '<tr><td colspan="3">這段期間沒有紀錄</td></tr>';
-    $('.gift-info', page).textContent = '含家族入會金幣；合計只計已完成（對方已接受）的紀錄，時間以台灣時間計算。';
+    $('.gift-info', page).textContent = '含家族入會G幣；合計只計已完成（對方已接受）的紀錄，時間以台灣時間計算。';
   }
 
   async function renderGiftWallet() {
     if (!me) return;
     const page = $('[data-gift-page="wallet"]');
-    $('.gift-status b', page).textContent = 'G ' + coins(me.mainAvailable);
+    $('.gift-status b', page).innerHTML = window.GDIcon('G') + ' ' + coins(me.mainAvailable);
     const [promos, received] = await Promise.all([myPromotions().catch(() => null), api.call('/gifts?direction=receive').catch(() => null)]);
-    if (promos) $('[data-m="locked"]', page).textContent = coins(promos.reduce((n, p) => n + p.balance.total, 0));
+    // 限制點數：優惠鎖定錢包＋卡片免費投注贏分（真錢投注依流水倍數解鎖）
+    if (promos) $('[data-m="locked"]', page).textContent = coins(promos.reduce((n, p) => n + p.balance.total, 0) + (me.cardLocked || 0));
     if (received) {
       const pending = received.gifts.filter((g) => g.status === 'PENDING');
       $('[data-m="pending"]', page).textContent = pending.length ? `${coins(pending.reduce((n, g) => n + g.receive_amount, 0))}（${pending.length} 筆）` : '0';
@@ -473,6 +673,12 @@
     .fam-role{font-size:11px;border-radius:6px;padding:1px 6px;background:#783dff55;color:#d9c8ff}
     .fam-section{padding:4px 12px 12px}
     .fam-section h4{margin:6px 0 8px;color:#ffd166}
+    .fam-war{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #6a4b16;border-radius:14px;padding:10px 12px;background:linear-gradient(135deg,#3a2608,#1a1430)}
+    .fam-war b{color:#ffd166;font-size:20px}.fam-war small{display:block;color:#d9c79a;font-size:12px}
+    .war-row{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid #2b3566}
+    .war-row.me{background:#ff3d9e22;border-radius:8px}
+    .war-row em{font-style:normal;font-weight:900;color:#ffd166;text-align:center}
+    .war-row small{color:#8d97c7}
     .fam-apply{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#151d42;border-radius:9px;padding:8px 10px;margin-bottom:6px}
     .fam-sheet,.gd-chat{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#050817d9}
     .fam-sheet[hidden],.gd-chat[hidden]{display:none}
@@ -574,6 +780,17 @@
   /** 會長公告泡泡；editable 時顯示編輯按鈕。 */
   const noticeBubble = (f, editable) => `<div class="fam-notice"><b>📢 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || '家族長尚未發布公告')}</div>`;
 
+  // 家族戰：每週比家族成員的有效投注，前幾名獎勵入家族公款
+  const warLeft = (iso) => { const ms = Math.max(0, Date.parse(iso) - Date.now()); const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000); return d ? `${d} 天 ${h} 小時` : `${h} 小時`; };
+  function warSheet(w) {
+    const myId = w.mine && w.mine.familyId;
+    const rewardOf = (rank) => w.rewards[rank - 1] ? `<small>公款 +${coins(w.rewards[rank - 1])}</small>` : '';
+    const rows = w.standings.length ? w.standings.map((s) => `<div class="war-row ${s.familyId === myId ? 'me' : ''}"><em>${s.rank}</em><span>${familyIcon(esc(s.crest || '⚔️'))} ${esc(s.name)} <small>${s.members} 人參戰</small> ${s.score >= w.minScore ? rewardOf(s.rank) : '<small>未達門檻</small>'}</span><b>${coins(s.score)}</b></div>`).join('') : '<p class="fam-note">本週還沒有家族上榜</p>';
+    const top = w.mine && w.mine.top.length ? `<h4>本家族貢獻榜</h4>${w.mine.top.map((t, i) => `<div class="war-row"><em>${i + 1}</em><span>${esc(t.nickname || 'GD會員')} <small>UID ${esc(t.aid)}</small></span><b>${coins(t.wager)}</b></div>`).join('')}<p class="fam-note">我本週貢獻 ${coins(w.mine.myWager)}</p>` : '';
+    const last = w.lastWeek.results.length ? `<h4>上週結果</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}"><em>${r.rank}</em><span>${esc(r.name)} ${r.reward ? `<small>公款 +${coins(r.reward)}</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
+    openSheet(`<h3>家族戰排行榜</h3><p class="fam-note">每週一 00:00 起算，比家族成員的有效投注（優惠金幣、卡片戰鬥力投注不計）。家族流水達 ${coins(w.minScore)} 才入榜；第 ${w.rewards.map((_, i) => i + 1).join('、')} 名獎勵 ${w.rewards.map(coins).join('／')} G幣入家族公款，由族長發紅包分給成員。${warLeft(w.endsAt)}後結算。</p>${rows}${top}${last}`);
+  }
+
   function noticeSheet(f) {
     const s = openSheet(`<h3>編輯會長公告</h3><textarea name="notice" maxlength="500" placeholder="給家族成員的話">${esc(f.notice || '')}</textarea>`);
     $('textarea', s).insertAdjacentHTML('afterend', '<button class="fam-btn" data-send>發布公告</button>');
@@ -627,7 +844,8 @@
     if (!e) return;
     if (!e.canSend) return toast('目前 VIP 等級尚未開放贈禮');
     if (e.remainingWager > 0) return toast(`尚需有效投注 ${coins(e.remainingWager)} 才能贈禮`);
-    const max = Math.min(e.dailyRemaining, me.mainAvailable);
+    const max = giftMax(e);
+    if (!(max > 0) && e.depositHeld > 0) return toast(`儲值後 ${e.depositHoldDays} 天內的 G幣暫時不能送出，${releaseText(e.holdReleaseAt)} 起陸續可送`);
     const steps = (n) => `<div class="gw-steps">${['確認對象', '輸入金額', '確認明細', '完成'].map((t, i) => `<span class="${i < n ? 'on' : ''}">${i + 1}. ${t}</span>`).join('')}</div>`;
     const who = (p) => `<div class="gw-card"><div><small>暱稱</small><b>${esc(p.name)}</b></div><div><small>UID</small><b>${esc(p.aid)}</b></div>${p.vip ? `<div><small>VIP／家族</small><b>VIP ${p.vip}・${esc(p.family || '無家族')}</b></div>` : ''}</div>`;
     const fee = (amt) => Math.floor((Math.round(amt * 100) * e.feeBps) / 10000) / 100;
@@ -645,7 +863,7 @@
       };
     };
     const enterAmount = (to) => {
-      const s = openSheet(`${steps(2)}<h3>送禮給 ${esc(to.name)}</h3><small>本次最多可送 ${coins(max)} G幣（今日額度 ${coins(e.dailyRemaining)}・主錢包 ${coins(me.mainAvailable)}）</small>
+      const s = openSheet(`${steps(2)}<h3>送禮給 ${esc(to.name)}</h3><small>本次最多可送 ${coins(max)} G幣（今日額度 ${coins(e.dailyRemaining)}・可送餘額 ${coins(e.giftableNow ?? me.mainAvailable)}${e.depositHeld > 0 ? `・儲值保護中 ${coins(e.depositHeld)}` : ''}）</small>
         <input name="amount" type="number" min="0.01" step="0.01" placeholder="G幣"><button class="fam-btn" data-next>下一步</button>`);
       $('[data-next]', s).onclick = () => {
         const amt = Math.floor(Number($('[name=amount]', s).value) * 100) / 100;
@@ -670,25 +888,24 @@
     if (preset) enterAmount(preset); else pickTarget();
   }
 
-  const INVITE_STEP = 1000;
   async function inviteSheet() {
     const { inviteBonus: b } = await api.call('/families/crests');
     let bonus = b.min;
     const s = openSheet(`<h3>邀請成員</h3><small>輸入對方 UID，對方會在信箱收到邀請信，3 天內未接受即過期</small><input name="aid" inputmode="numeric" placeholder="對方 UID">
-      <label class="fam-check"><input type="checkbox" name="withBonus" checked> 附贈入會金幣</label>
+      <label class="fam-check"><input type="checkbox" name="withBonus" checked> 附贈入會G幣</label>
       <div class="fam-stepper"><button type="button" data-step="-1" aria-label="減少">▼</button><b data-bonus></b><button type="button" data-step="1" aria-label="增加">▲</button></div>
-      <small>附贈金幣 ${num(b.min)}–${num(b.max)}，先從你的主錢包暫扣；對方接受即入帳（入會後 ${b.lockDays} 天內不可退出），拒絕或過期全額退回</small><button class="fam-btn" data-send>寄出邀請</button>`);
+      <small>附贈G幣 ${num(b.min)}–${num(b.max)}，先從你的主錢包暫扣；對方接受即入帳（入會後 ${b.lockDays} 天內不可退出），拒絕或過期全額退回</small><button class="fam-btn" data-send>寄出邀請</button>`);
     const on = $('[name=withBonus]', s);
     const show = () => {
-      $('[data-bonus]', s).textContent = on.checked ? num(bonus) + ' 金幣' : '不附金幣';
+      $('[data-bonus]', s).textContent = on.checked ? num(bonus) + ' G幣' : '不附G幣';
       $$('[data-step]', s).forEach((x) => (x.disabled = !on.checked || (x.dataset.step < 0 ? bonus <= b.min : bonus >= b.max)));
     };
-    $$('[data-step]', s).forEach((x) => (x.onclick = () => { bonus = Math.min(b.max, Math.max(b.min, bonus + Number(x.dataset.step) * INVITE_STEP)); show(); }));
+    $$('[data-step]', s).forEach((x) => (x.onclick = () => { bonus = Math.min(b.max, Math.max(b.min, bonus + Number(x.dataset.step) * (b.step || Math.max(1, Math.round((b.max - b.min) / 4))))); show(); }));
     on.onchange = show;
     show();
     $('[data-send]', s).onclick = () => {
       const amount = on.checked ? bonus : 0;
-      familyAction('/families/me/invites', { method: 'POST', body: { aid: $('[name=aid]', s).value.trim(), bonus: amount } }, amount ? `已寄出邀請信，暫扣 ${num(amount)} 金幣` : '已寄出邀請信');
+      familyAction('/families/me/invites', { method: 'POST', body: { aid: $('[name=aid]', s).value.trim(), bonus: amount } }, amount ? `已寄出邀請信，暫扣 ${num(amount)} G幣` : '已寄出邀請信');
     };
   }
 
@@ -731,9 +948,10 @@
       return;
     }
     const officer = f.myRole !== 'MEMBER';
-    const [applications, chat] = await Promise.all([
+    const [applications, chat, war] = await Promise.all([
       officer ? api.call('/families/me/applications').then((r) => r.applications).catch(() => []) : [],
       api.call('/chat').catch(() => ({ unread: 0 })),
+      api.call('/families/war').catch(() => null),
     ]);
     const c = f.myContribution || {};
     panel.innerHTML = `<div class="clan-detail-head"><div class="clan-crest">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span></div>
@@ -744,11 +962,13 @@
         ${officer ? '<button class="fam-btn" data-invite>＋ 邀請成員</button>' : ''}
         <button class="fam-btn ghost" data-inbox>私訊</button>
       </div>
+      ${war && war.enabled ? `<div class="fam-section"><h4>本週家族戰 <small>${warLeft(war.endsAt)}後結算</small></h4><div class="fam-war"><div><small>目前名次</small><b>${war.mine && war.mine.rank ? '第 ' + war.mine.rank + ' 名' : '未上榜'}</b><small>本週家族流水 ${coins(war.mine ? war.mine.score : 0)}${war.mine && war.mine.toMinScore > 0 ? '・再 ' + coins(war.mine.toMinScore) + ' 達入榜門檻' : war.mine && war.mine.gapToNext ? '・距上一名 ' + coins(war.mine.gapToNext) : ''}</small></div><button class="fam-btn" data-war>排行榜</button></div></div>` : ''}
       <div class="fam-section"><h4>我的貢獻 <small>加入後累計有效投注 ${coins(c.total)}</small></h4><div class="fam-contrib">${CONTRIB.map(([k, t]) => `<div><small>${t}</small><b>${coins(c[k])}</b></div>`).join('')}</div></div>
       ${applications.length ? `<div class="fam-section"><h4>入族申請（${applications.length}）</h4>${applications.map((a) => `<div class="fam-apply"><span>${esc(a.nickname || 'GD會員')} <small>UID ${esc(a.aid)}・VIP ${a.vip_level}</small></span><span><button class="gd-act" data-decide="${esc(a.id)}" data-to="approve">同意</button><button class="gd-act gray" data-decide="${esc(a.id)}" data-to="reject">拒絕</button></span></div>`).join('')}</div>` : ''}
       <div class="clan-members"><h4>我的身分：${ROLE[f.myRole]}　成員 ${f.members.length} / ${f.max_members}　<small>點成員可私訊或送禮</small></h4>${memberRows(f.members, officer)}</div>`;
     bindMemberRows(panel);
     $('[data-room]', panel).onclick = () => openChat('family', '家族聊天室');
+    if ($('[data-war]', panel)) $('[data-war]', panel).onclick = () => warSheet(war);
     $('[data-inbox]', panel).onclick = () => openInbox();
     if ($('[data-notice]', panel)) $('[data-notice]', panel).onclick = () => noticeSheet(f);
     if ($('[data-invite]', panel)) $('[data-invite]', panel).onclick = () => inviteSheet().catch((err) => toast(err.message));
@@ -852,7 +1072,7 @@
     if (target !== chatTarget || !messages.length) return;
     chatLast = messages.at(-1).id;
     const showName = target === 'family';
-    chatBody.insertAdjacentHTML('beforeend', messages.map((m) => m.kind && m.kind !== 'TEXT' ? `<div class="msg sys${m.kind === 'JOIN' ? ' join' : ''}">${m.kind === 'JOIN' ? '🎉 ' : ''}${esc(m.body)}<small>${time(m.created_at)}</small></div>` : `<div class="msg${m.mine ? ' mine' : ''}"><small>${showName && !m.mine ? esc(m.nickname || m.aid) + '・' : ''}${time(m.created_at)}</small>${esc(m.body)}</div>`).join(''));
+    chatBody.insertAdjacentHTML('beforeend', messages.map((m) => m.kind === 'SHARE' && m.share_id ? `<button type="button" class="msg share" data-share-open="${esc(m.share_id)}"><small>${esc(m.nickname || m.aid)}・${time(m.created_at)}</small>${esc(m.body)}<em>點開看看${m.mine ? '' : '，有機會獲得 G幣紅利'}</em></button>` : m.kind && m.kind !== 'TEXT' ? `<div class="msg sys${m.kind === 'JOIN' ? ' join' : ''}">${m.kind === 'JOIN' ? '🎉 ' : ''}${esc(m.body)}<small>${time(m.created_at)}</small></div>` : `<div class="msg${m.mine ? ' mine' : ''}"><small>${showName && !m.mine ? esc(m.nickname || m.aid) + '・' : ''}${time(m.created_at)}</small>${esc(m.body)}</div>`).join(''));
     chatBody.scrollTop = chatBody.scrollHeight;
   }
 
@@ -880,10 +1100,15 @@
   }, true);
 
   // ---------- 自家哈希遊戲：由 GDBO 發 token，用會員錢包下注 ----------
-  const HASH_GAMES = { 珠珠寶貝: 'plinko', 寶石探險: 'mines', 沖高高: 'crash', 六子骰: 'dice', 黑粒仔: 'pai-gow-tiles', 全壘打: 'home-run-derby', 戰神賽特: 'seth' };
+  const HASH_GAMES = { 珠珠寶貝: 'plinko', 寶石探險: 'mines', 沖高高: 'crash', 六子骰: 'dice', 黑粒仔: 'pai-gow-tiles', 全壘打: 'home-run-derby', 傳統小瑪莉: 'little-mary', 魔幻列車: 'magic-train', 皇冠列車: 'crown-train', 戰神賽特: 'seth' };
   // SLOTS（LKS 機率）：一律經 GDBO 啟動（會員帳號、後踢前）。GDBO 依 LKS_GAME_URLS 決定開 GD_Slots 新版或 LKS（GCP）舊版，
   // 大廳不用跟著切換。未登入時 requireLogin 會先要求登入，不會直連 GCP。
-  const SLOT_GAMES = { 雷神索爾: 91004, 惡魔偵探: 91008, 財神: 91009, 羅馬競技場: 91006, 金銀島: 91005, 開心農場: 91007 };
+  // 龍与虎（92001，原名龍虎川中島）：柏青斯洛，GD_Slots apps/pachislot 的 Worker；GDBO 後台「大廳遊戲」打開才會出現
+  const SLOT_GAMES = { 雷神索爾: 91004, 惡魔偵探: 91008, 財神: 91009, 羅馬競技場: 91006, 金銀島: 91005, 開心農場: 91007, 龍与虎: 92001, '龍与虎・新手廳': 92001, '龍与虎・高手廳': 92001, '龍与虎・尊榮廳': 92001 };
+  // 柏青斯洛的分廳入口（大廳「柏青斯洛」分類的三張廳卡）：開局網址後面加 hall，遊戲直接開那一廳的選台
+  const PACHI_HALLS = { '龍与虎・新手廳': 'novice', '龍与虎・高手廳': 'expert', '龍与虎・尊榮廳': 'vip' };
+  // 捕魚・海底寶藏三個廳（GDBO provider fish）：同一個 ICON、不同名稱，經 GDBO 開局接主錢包
+  const FISH_GAMES = { '海底寶藏・新手廳': 'sea-treasure-novice', '海底寶藏・高手廳': 'sea-treasure-expert', '海底寶藏・尊榮廳': 'sea-treasure-vip' };
   // 啟動中：按鈕變灰顯示「載入中…」，不可重按；失敗或從遊戲按上一頁回來（bfcache）時恢復
   let launching = false;
   const setLaunching = (on) => {
@@ -901,7 +1126,8 @@
   });
   // capture 階段先攔截，未登入或後端失敗時不落回舊的展示連結
   playButton.addEventListener('click', async (e) => {
-    const gameId = HASH_GAMES[selectedGame];
+    const fishId = FISH_GAMES[selectedGame];
+    const gameId = HASH_GAMES[selectedGame] || fishId;
     const productId = SLOT_GAMES[selectedGame];
     if (!gameId && !productId) return;
     e.stopImmediatePropagation();
@@ -916,20 +1142,30 @@
     if (!requireLogin()) { setLaunching(false); dialog.close(); return; }
     modalStatus.textContent = '正在取得遊戲連線…';
     modalStatus.hidden = false;
+    const slots = productId || gameId === 'seth';
+    // 進遊戲：立刻用依分類配色的 LOADING 蓋住大廳（老虎機＝霓虹、獨家＝墨金；gd-loading.js），一路接到遊戲自己的 LOADING。
+    // 遊戲卡片是 showModal 對話框（在最上層），要先關掉才看得到；優惠勾選框關掉後仍可讀
+    const offerChecked = !!$('input', offerCard)?.checked;
+    if (window.GDLoading) { dialog.close(); window.GDLoading.show(slots ? 'slots' : 'exclusive'); }
     try {
-      if (pendingOffer && $('input', offerCard)?.checked) {
+      if (pendingOffer && offerChecked && !fishId) {
         modalStatus.textContent = '正在鎖定優惠錢包…';
         await api.call(`/promotions/${pendingOffer.promotionId}/accept`, { method: 'POST', body: { tierIdx: pendingOffer.tierIdx, gameId }, idempotent: true });
         pendingOffer = null;
         modalStatus.textContent = '正在取得遊戲連線…';
       }
-      const slots = productId || gameId === 'seth';
-      const returnUrl = location.origin + location.pathname + (slots ? '?cat=slots' : '?cat=exclusive');
-      const { url } = await api.call('/game-sessions', { method: 'POST', body: productId ? { productId, returnUrl } : { gameId, returnUrl } });
+      const pachiHall = PACHI_HALLS[selectedGame] || (productId === 92001 ? '' : null);
+      const returnUrl = location.origin + location.pathname + (pachiHall !== null ? '?cat=pachi' : slots ? '?cat=slots' : fishId ? '?cat=fish' : '?cat=exclusive');
+      let { url } = await api.call('/game-sessions', { method: 'POST', body: productId ? { productId, returnUrl } : { gameId, returnUrl } });
+      if (pachiHall) url += (url.includes('#') ? '&' : '#') + 'hall=' + pachiHall;
       await window.GDMusic?.fadeOut();
       location.href = url;
     } catch (err) {
+      // 失敗：拿掉 LOADING，重新打開遊戲卡片顯示原因
+      window.GDLoading?.hide();
+      if (!dialog.open) dialog.showModal();
       modalStatus.textContent = '遊戲連線失敗：' + err.message;
+      modalStatus.hidden = false;
       setLaunching(false);
     }
   }, true);
@@ -952,7 +1188,17 @@
     @keyframes gdPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 #ffc64100}50%{transform:scale(1.04);box-shadow:0 0 14px #ffc641cc}}
     .modal-offer label{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px;font-weight:800}
     .modal-offer .gd-short{display:block;margin-top:8px;color:#ff6e8a;font-weight:900}
-    .gd-coin{position:fixed;z-index:100;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff7b0,#ffd23f 45%,#d48a0b);border:2px solid #fff0a0;box-shadow:0 2px 6px #0006}`;
+    .modal-art.gd-fb-art{width:auto;height:220px;cursor:pointer}
+    .modal-art.gd-fb-art canvas,.modal-art.gd-fb-art img{width:auto;height:220px;max-width:100%;object-fit:contain;border-radius:8px;filter:drop-shadow(0 8px 14px #0008)}
+    .gd-fb{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #ffd36e;border-radius:10px;background:#ffd36e1f;color:inherit;font:inherit;font-weight:900;cursor:pointer}
+    .gd-fb:disabled,.gd-fb-mini:disabled{opacity:.6;cursor:wait}
+    .gd-fb[hidden],.gd-fb-mini[hidden]{display:none}
+    .modal-body{position:relative}
+    .gd-fb-mini{position:absolute;top:12px;right:12px;width:64px;padding:0;border:0;background:none;cursor:pointer;animation:gdFbBob 2.2s ease-in-out infinite}
+    .gd-fb-mini canvas,.gd-fb-mini img{display:block;width:100%;height:auto;border-radius:5px;box-shadow:0 0 0 1.5px #ffd36e,0 0 14px #ffd36e99}
+    @keyframes gdFbBob{0%,100%{transform:translateY(0) rotate(4deg)}50%{transform:translateY(-4px) rotate(4deg)}}
+    .gd-card-wallet .progress span{background:linear-gradient(90deg,#ffd36e,#ff3d9e)}
+    .gd-coin{position:fixed;z-index:100;width:24px;height:24px;margin:-12px 0 0 -12px;pointer-events:none;background:url(icons/G_COIN.svg) center/contain no-repeat}`;
   document.head.appendChild(promoStyle);
 
   const myPromotions = async () => (await api.call('/promotions/me')).promotions.filter((p) => OPEN_PROMO.includes(p.status));
@@ -974,14 +1220,85 @@
   offerCard.hidden = true;
   demoOffer.after(offerCard);
   let pendingOffer = null;
+
+  // ---------- 卡片免費投注：使用後鎖定在卡片的遊戲，投注先扣戰鬥力；遊戲卡片顯示使用中的卡，點卡片解除 ----------
+  // 卡片的遊戲代號＝GDBO 錢包的遊戲代號；戰神賽特在大廳以 seth 啟動，錢包是 SLOTS 90008
+  const CARD_KEY = { seth: '90008' };
+  const keyOf = (name) => { const id = HASH_GAMES[name] ?? SLOT_GAMES[name]; return id == null ? null : CARD_KEY[id] ?? String(id); };
+  const GAME_BY_KEY = Object.fromEntries([...Object.keys(HASH_GAMES), ...Object.keys(SLOT_GAMES)].map((name) => [keyOf(name), name]));
+  const selectedKey = () => keyOf(selectedGame);
+  const releaseCard = (c) => api.call(`/me/cards/${c.id}/release`, { method: 'POST' });
+  /** 使用卡片後直接進該遊戲：關掉會員中心，走「進入遊戲」同一套啟動流程。 */
+  async function useCard(c) {
+    await api.call(`/me/cards/${c.id}/use`, { method: 'POST' });
+    const g = catalog.find((x) => x[0] === GAME_BY_KEY[c.gameKey]);
+    window.GDCards?.close();
+    $('#profileLayer').hidden = true;
+    if (g) { openGame(g); playButton.click(); }
+  }
+  window.GDFreeBet = { use: useCard, release: releaseCard };
+  // 遊戲卡片的標題、解除鈕、可用的小卡（每次打開遊戲卡片由 prepareOffer 重設）
+  const modalHead = $('.modal-head', dialog), HEAD = modalHead.textContent;
+  const fbButton = Object.assign(document.createElement('button'), { type: 'button', className: 'gd-fb', textContent: '解除免費投注', hidden: true });
+  const fbMini = Object.assign(document.createElement('button'), { type: 'button', className: 'gd-fb-mini', hidden: true });
+  modalArt.after(fbButton); modalArt.parentElement.append(fbMini);
+  /** 卡面（剩餘／原本戰鬥力畫在卡面上）。 */
+  const cardArt = async (card, meta) => { await window.GDCardsLoad?.(); return window.GDCards.art({ ...card, owned: true }, meta); };
+  /** 使用中的卡：標題改「免費投注卡・使用中」，圖示換成卡面，下面只有解除鈕；點卡面也會解除。 */
+  async function showFreeBet(card, meta) {
+    const game = selectedGame, icon = modalArt.innerHTML;
+    modalHead.textContent = '免費投注卡・使用中';
+    fbButton.hidden = false; fbButton.disabled = false;
+    const release = async () => {
+      if (fbButton.disabled) return;
+      fbButton.disabled = true;
+      try {
+        await releaseCard(card);
+        modalArt.innerHTML = icon;
+        prepareOffer();
+      } catch (err) { toast(err.message); fbButton.disabled = false; }
+    };
+    fbButton.onclick = release;
+    try {
+      const art = await cardArt(card, meta);
+      if (selectedGame !== game || !dialog.open || fbButton.disabled) return;
+      modalArt.replaceChildren(art); modalArt.classList.add('gd-fb-art'); modalArt.title = '點卡片解除免費投注'; modalArt.onclick = release;
+    } catch (err) { console.warn('card art', err); }
+  }
+  /** 這款遊戲有可用的卡：右上角一張小卡，點了就使用卡片進遊戲。 */
+  async function showCardOffer(card, meta) {
+    const game = selectedGame;
+    try {
+      const art = await cardArt(card, meta);
+      if (selectedGame !== game || !dialog.open) return;
+      fbMini.replaceChildren(art); fbMini.hidden = false; fbMini.disabled = false;
+      fbMini.setAttribute('aria-label', `使用「${card.name}」免費投注`);
+      fbMini.onclick = async () => {
+        fbMini.disabled = true;
+        try { await useCard(card); } catch (err) { toast(err.message); fbMini.disabled = false; }
+      };
+    } catch (err) { console.warn('card art', err); }
+  }
+
   async function prepareOffer() {
     pendingOffer = null;
-    const gameId = HASH_GAMES[selectedGame];
+    const gameId = HASH_GAMES[selectedGame], key = selectedKey();
     demoOffer.hidden = true;
     offerCard.hidden = true;
-    if (!gameId || !me) return;
+    // 上一款遊戲的卡面、標題、解除鈕、小卡
+    modalArt.classList.remove('gd-fb-art'); modalArt.onclick = null; modalArt.title = '';
+    modalHead.textContent = HEAD; fbButton.hidden = true; fbMini.hidden = true;
+    if (!key || !me) return;
     try {
-      const locked = (await myPromotions()).find((p) => p.provider === HASH_PROVIDER && p.gameId === gameId);
+      // 每款遊戲只能用一個優惠：鎖了卡片就只顯示卡片；鎖了優惠就不提示卡片
+      const [deck, promos] = await Promise.all([api.call('/me/cards'), gameId ? myPromotions() : []]);
+      const mine = deck.cards.filter((c) => c.owned && c.gameKey === key);
+      const card = mine.find((c) => c.inUse);
+      if (card) return showFreeBet(card, deck.meta);
+      const locked = gameId && promos.find((p) => p.provider === HASH_PROVIDER && p.gameId === gameId);
+      const usable = !locked && mine.filter((c) => c.powerLeft > 0).sort((a, b) => b.powerLeft - a.powerLeft)[0];
+      if (usable) showCardOffer(usable, deck.meta);
+      if (!gameId) return;
       if (locked) {
         offerCard.innerHTML = `<b>${esc(locked.promotion)}</b><small>鎖定錢包・${PROMO_STATUS[locked.status]}</small><strong>${coins(locked.balance.total)}</strong><div class="modal-progress"><span></span></div><em>${progressText(locked)}</em>`;
         offerCard.hidden = false;
@@ -995,7 +1312,7 @@
       const pick = options.map(({ o, tiers }) => ({ o, tier: tiers.find((t) => t.principal <= me.mainAvailable) })).find((x) => x.tier);
       if (pick) {
         pendingOffer = { promotionId: pick.o.id, tierIdx: pick.tier.idx };
-        offerCard.innerHTML = `${offerHead(pick.o, pick.tier)}<label><input type="checkbox" checked> 使用此優惠（主錢包扣 ${coins(pick.tier.principal)}）</label><em>下注先扣優惠金幣；開始下注後不可退回，完成流水才能領回主錢包。</em>`;
+        offerCard.innerHTML = `${offerHead(pick.o, pick.tier)}<label><input type="checkbox" checked> 使用此優惠（主錢包扣 ${coins(pick.tier.principal)}）</label><em>下注先扣優惠G幣；開始下注後不可退回，完成流水才能領回主錢包。</em>`;
         offerCard.hidden = false;
         return;
       }
@@ -1019,7 +1336,7 @@
     let list;
     try { list = await myPromotions(); } catch (err) { console.warn('promotions', err); return; }
     $$('.unlock-row', walletLayer).forEach((row) => row.remove());
-    walletNote.textContent = list.length ? '優惠金幣只能在指定遊戲使用；下注先扣優惠金幣，完成流水後可領回主錢包。' : '目前沒有進行中的優惠。進入有優惠的遊戲時可以領取。';
+    walletNote.textContent = list.length ? '優惠G幣只能在指定遊戲使用；下注先扣優惠G幣，完成流水後可領回主錢包。' : '目前沒有進行中的優惠。進入有優惠的遊戲時可以領取。';
     walletNote.insertAdjacentHTML('beforebegin', list.map((p) => `<article class="unlock-row gd-promo" data-promo="${esc(p.id)}"><div><b>${esc(GAME_NAMES[p.gameId] || p.gameId)}</b><small>${esc(p.promotion)}・${PROMO_STATUS[p.status]}</small></div><strong>${coins(p.balance.total)}</strong><div class="progress"><span></span></div><em>${progressText(p)}</em><div class="wallet-config"><span>本金 ${coins(p.balance.cash)}</span><span>優惠 ${coins(p.balance.bonus)}</span><span>派彩 ${coins(p.balance.winnings)}</span></div>${
       p.status === 'CLAIMABLE' ? `<button class="gd-claim">領取 ${coins(p.balance.total)} G幣</button>` : p.activationDeadline ? `<small>${time(p.activationDeadline)} 前未下注，將退回本金並收回優惠</small>` : ''}</article>`).join(''));
     list.forEach((p) => {
@@ -1028,6 +1345,35 @@
       lastPercent.set(p.id, p.percent);
       const claim = $('.gd-claim', row);
       if (claim) claim.onclick = () => claimPromotion(p, claim);
+    });
+    renderCardWallets().catch((err) => console.warn('card wallets', err));
+  }
+  /** 免費投注卡也列在錢包：每款遊戲一列，額度（原本戰鬥力）、剩餘、使用中與否；遊戲未開放的標示未開通。 */
+  async function renderCardWallets() {
+    const { cards, chargeBalance = 0 } = await api.call('/me/cards');
+    const rows = cards.filter((c) => c.owned && c.gameKey).sort((a, b) => b.inUse - a.inUse || b.powerLeft - a.powerLeft);
+    $$('.gd-card-wallet', walletLayer).forEach((row) => row.remove());
+    // 免費投注贏分先進限制點數，之後真錢投注依流水倍數解鎖到主錢包
+    const lockedRow = me && me.cardLocked > 0
+      ? `<article class="unlock-row gd-card-wallet"><div><b>免費投注贏分</b><small>限制點數・投注解鎖</small></div><strong>${coins(me.cardLocked)}</strong><em>再投注 ${coins(me.cardUnlockWager)} G幣全部解鎖到主錢包</em></article>`
+      : '';
+    // 充能池：抽到的符號、播完的單曲、真錢 Spin 累積在這裡，按卡片的「充能」補到卡上（不超過額度）
+    const bankRow = rows.length || chargeBalance > 0
+      ? `<article class="unlock-row gd-card-wallet"><div><b>充能池</b><small>符號・單曲・Spin 累積</small></div><strong>${coins(chargeBalance)}</strong><em>按卡片的「充能」補到卡上，不會超過卡片額度</em></article>`
+      : '';
+    walletNote.insertAdjacentHTML('beforebegin', lockedRow + bankRow + rows.map((c) => {
+      const name = GAME_BY_KEY[c.gameKey], state = !name ? '未開通' : c.inUse ? '使用中' : c.powerLeft > 0 ? '未使用' : '回復中';
+      const room = c.power - c.powerLeft, canCharge = chargeBalance > 0 && room > 0;
+      return `<article class="unlock-row gd-card-wallet"><div><b>${esc(name || c.name)}</b><small>免費投注卡 ${esc(c.rarity)}・${state}</small></div><strong>${coins(c.powerLeft)}</strong><div class="progress"><span style="width:${c.power ? Math.min(100, c.powerLeft / c.power * 100) : 0}%"></span></div><em>剩餘 ${coins(c.powerLeft)} / 額度 ${coins(c.power)}</em>${canCharge ? `<button type="button" class="gd-claim gd-charge" data-charge="${c.id}">充能 +${coins(Math.min(room, chargeBalance))}</button>` : ''}</article>`;
+    }).join(''));
+    $$('[data-charge]', walletLayer).forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await api.call(`/me/cards/${b.dataset.charge}/charge`, { method: 'POST', body: {} });
+        toast(`已充能 +${coins(r.charged)}`);
+        if (me) me.chargeBalance = r.chargeBalance;
+        renderCardWallets().catch(() => {});
+      } catch (err) { toast(err.message); b.disabled = false; }
     });
   }
 
@@ -1045,8 +1391,9 @@
     } catch (err) { toast(err.message); button.disabled = false; }
   }
 
-  /** 金幣從領取按鈕飛到右上角錢包，每顆落地有音效。 */
+  /** G幣從領取按鈕飛到右上角錢包，每顆落地有音效。 */
   function coinBurst(fromEl, toEl, count = 12) {
+    window.GDWallet.show('G');
     const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
     const start = { x: a.left + a.width / 2, y: a.top + a.height / 2 }, end = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
     const flights = Array.from({ length: count }, (_, i) => {
@@ -1230,7 +1577,7 @@
       try {
         const r = await api.call(`/families/invites/${b.dataset.invite}/${b.dataset.to}`, { method: 'POST' });
         await refresh();
-        toast(b.dataset.to === 'decline' ? '已拒絕邀請' : r.bonus ? `已加入家族並獲得 ${coins(r.bonus)} 金幣（${day(r.lockedUntil)} 前不可退出）` : '已加入家族');
+        toast(b.dataset.to === 'decline' ? '已拒絕邀請' : r.bonus ? `已加入家族並獲得 ${coins(r.bonus)} G幣（${day(r.lockedUntil)} 前不可退出）` : '已加入家族');
       } catch (err) { toast(err.message); loadMail().catch(() => {}); }
     }));
     $('.tool-back', page).onclick = () => showTool('');
@@ -1294,18 +1641,49 @@
     .gd-ms-card small{color:#8d97c7;font-size:11px}
     .gd-ms-reward{text-align:center;border-left:1px solid #2b3566;padding-left:8px}
     .gd-ms-reward strong{display:block;color:#ffd166;font-size:17px;margin:2px 0 6px}
-    .gd-ms-reward .coin{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7b0,#ffd23f 45%,#d48a0b);color:#7a4300;font-weight:1000;font-style:normal}
+    .gd-ms-reward .gd-ic{font-size:26px}
     .gd-ms-btn{width:100%;border:0;border-radius:999px;padding:7px 0;font:inherit;font-weight:900;cursor:pointer;background:#2e3a78;color:#d6dcff}
     .gd-ms-btn.claim{background:linear-gradient(180deg,#ffd166,#f2a516);color:#3a1d05;animation:gdPulse 1.4s ease-in-out infinite}
     .gd-ms-btn:disabled{opacity:.5;cursor:default;animation:none}
     .gd-ms-all{justify-self:center;min-width:150px;border:0;border-radius:999px;padding:11px 28px;font:inherit;font-weight:900;cursor:pointer;background:linear-gradient(180deg,#ff6ec7,#ff3d9e);color:#fff}
     .gd-ms-all:disabled{background:#3b4472;color:#9aa3cf;cursor:default}
-    .gd-ms-empty{text-align:center;color:#8d97c7;padding:24px 0}`;
+    .gd-ms-empty{text-align:center;color:#8d97c7;padding:24px 0}
+    .gd-seg.three{grid-template-columns:1fr 1fr 1fr}
+    .gd-seg button.nb{position:relative}.gd-seg button.nb i{position:absolute;top:4px;right:8px;width:8px;height:8px;border-radius:50%;background:#ff3d9e;box-shadow:0 0 6px #ff3d9e}
+    .gd-nb-head{border:1px solid #6a4b16;border-radius:16px;padding:12px;background:linear-gradient(135deg,#3a2608,#1a1430);display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .gd-nb-head b{color:#ffd166;font-size:17px}.gd-nb-head small{display:block;color:#d9c79a;font-size:12px;margin-top:2px}
+    .gd-nb-head strong{color:#ffd166;font-size:15px;white-space:nowrap}
+    .gd-nb-day{font-size:13px;font-weight:900;color:#aeb8e8;margin:4px 2px -4px}.gd-nb-day.today{color:#ff6ec7}
+    .gd-ms-card.locked{opacity:.5}`;
   document.head.appendChild(msStyle);
 
   const missionPanel = $('[data-activity-panel="missions"]');
   const familyPanel = $('[data-activity-panel="family"]');
-  let msData = null, msTab = 'daily';
+  let msData = null, msTab = 'daily', msTabPicked = false;
+  // 新手 7 天任務（GD_BO newbie.ts）：註冊當天第 1 天，逐日解鎖
+  const NB_ICON = { PHONE: '📱', ROUNDS: '🎰', WAGER: '💰', GAMES: '🎮', CHECKINS: '📅', FAMILY: '👨‍👩‍👧', DEPOSIT: '💎', ALL_DONE: '🏆' };
+  const nbCard = (t, today) => {
+    const pct = Math.min(100, Math.floor((t.progress / t.target) * 100));
+    const unit = t.kind === 'WAGER' ? coins : num;
+    const go = t.kind === 'ROUNDS' || t.kind === 'WAGER' || t.kind === 'GAMES';
+    const button = t.state === 'CLAIMABLE' ? `<button class="gd-ms-btn claim" data-nb-claim="${esc(t.id)}">領取</button>`
+      : t.state === 'CLAIMED' ? '<button class="gd-ms-btn" disabled>已領取</button>'
+      : t.state === 'LOCKED' ? `<button class="gd-ms-btn" disabled>第${t.day}天</button>`
+      : go ? '<button class="gd-ms-btn" data-ms-go="">前往</button>' : '<button class="gd-ms-btn" disabled>進行中</button>';
+    const note = t.state === 'LOCKED' ? `第 ${t.day} 天解鎖${t.progress >= t.target ? '・已達成' : ''}` : t.day < today && t.state !== 'CLAIMED' ? '活動結束前都可以領' : '進度從註冊起算';
+    return `<article class="gd-ms-card ${t.state === 'LOCKED' ? 'locked' : ''}"><span>${NB_ICON[t.kind] || '🎯'}</span><div><b>${esc(t.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(t.progress)}/${unit(t.target)}</em></div><small>${note}</small></div><div class="gd-ms-reward"><i class="gd-ic g"></i><strong>${coins(t.reward)}</strong>${button}</div></article>`;
+  };
+  const nbList = (nb) => {
+    const left = Math.max(0, Date.parse(nb.endsAt) - Date.now());
+    const d = Math.floor(left / 86_400_000), h = Math.floor((left % 86_400_000) / 3_600_000);
+    let html = `<section class="gd-nb-head"><div><b>新手 7 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
+    let lastDay = 0;
+    for (const t of nb.tasks) {
+      if (t.day !== lastDay) { lastDay = t.day; html += `<div class="gd-nb-day ${t.day === nb.day ? 'today' : ''}">第 ${t.day} 天${t.day === nb.day ? '・今天' : ''}</div>`; }
+      html += nbCard(t, nb.day);
+    }
+    return html;
+  };
   const day = (iso) => { const d = new Date(iso); return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`; };
   /** 任務圖示：後台上傳的圖 → 大廳遊戲圖示 → 預設。 */
   const missionIcon = (m) => {
@@ -1317,7 +1695,7 @@
     const unit = m.metric === 'WAGER' ? coins : num;
     const button = m.state === 'CLAIMABLE' ? `<button class="gd-ms-btn claim" data-ms-claim="${esc(m.id)}">領取</button>`
       : m.state === 'CLAIMED' ? '<button class="gd-ms-btn" disabled>已領取</button>' : `<button class="gd-ms-btn" data-ms-go="${esc(m.gameName || '')}">前往</button>`;
-    return `<article class="gd-ms-card">${missionIcon(m)}<div><b>${esc(m.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(m.progress)}/${unit(m.target)}</em></div><small>${m.period === 'DAILY' ? '每日 24:00 重置' : '每週一 00:00 重置'}${m.endsAt ? `・活動至 ${day(new Date(Date.parse(m.endsAt) - 1).toISOString())}` : ''}</small></div><div class="gd-ms-reward"><i class="coin">G</i><strong>${coins(m.reward)}</strong>${button}</div></article>`;
+    return `<article class="gd-ms-card">${missionIcon(m)}<div><b>${esc(m.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(m.progress)}/${unit(m.target)}</em></div><small>${m.period === 'DAILY' ? '每日 24:00 重置' : '每週一 00:00 重置'}${m.endsAt ? `・活動至 ${day(new Date(Date.parse(m.endsAt) - 1).toISOString())}` : ''}</small></div><div class="gd-ms-reward"><i class="gd-ic g"></i><strong>${coins(m.reward)}</strong>${button}</div></article>`;
   };
   const missionList = (list, tab) => `${list.length ? list.map(missionCard).join('') : '<div class="gd-ms-empty">目前沒有任務</div>'}<button class="gd-ms-all" data-ms-all="${tab}" ${list.some((m) => m.state === 'CLAIMABLE') ? '' : 'disabled'}>全領取</button>`;
 
@@ -1331,9 +1709,15 @@
 
   function renderMissions() {
     if (!msData) return;
-    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<div class="gd-seg"><button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${missionList(msData[msTab], msTab)}</div>`;
+    const nb = msData.newbie && msData.newbie.active ? msData.newbie : null;
+    if (!nb && msTab === 'newbie') msTab = 'daily';
+    if (nb && !msTabPicked) msTab = 'newbie';
+    const nbDot = nb && nb.tasks.some((t) => t.state === 'CLAIMABLE') ? '<i></i>' : '';
+    const nbTab = nb ? `<button data-ms-tab="newbie" class="nb ${msTab === 'newbie' ? 'on' : ''}">新手任務${nbDot}</button>` : '';
+    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab)}</div>`;
     familyPanel.innerHTML = msData.family ? `<div class="gd-ms">${missionList(msData.family, 'family')}</div>` : '<div class="gd-ms-empty">加入家族後即可參加家族任務</div>';
-    $$('[data-ms-tab]', missionPanel).forEach((b) => (b.onclick = () => { msTab = b.dataset.msTab; renderMissions(); }));
+    $$('[data-ms-tab]', missionPanel).forEach((b) => (b.onclick = () => { msTab = b.dataset.msTab; msTabPicked = true; renderMissions(); }));
+    $$('[data-nb-claim]', missionPanel).forEach((b) => (b.onclick = () => claimMissions(b, `/missions/newbie/${b.dataset.nbClaim}/claim`)));
     $$('[data-ms-claim]').forEach((b) => (b.onclick = () => claimMissions(b, `/missions/${b.dataset.msClaim}/claim`)));
     $$('[data-ms-all]').forEach((b) => (b.onclick = () => claimMissions(b, '/missions/claim-all', { tab: b.dataset.msAll })));
     $$('[data-ms-go]').forEach((b) => (b.onclick = () => goToGame(b.dataset.msGo)));
@@ -1360,7 +1744,7 @@
     }, msToMidnight);
   }
 
-  /** 領取任務、全領取、簽到共用：入帳後金幣飛到錢包並重新整理。 */
+  /** 領取任務、全領取、簽到共用：入帳後G幣飛到錢包並重新整理。 */
   async function claimMissions(button, path, body) {
     button.disabled = true;
     try {
@@ -1386,48 +1770,96 @@
   $('[data-activity-tab="missions"]').addEventListener('click', () => { if (requireLogin()) loadMissions().catch((err) => toast(err.message)); });
 
   // ---------- 會員中心：遊戲紀錄 ----------
+  // 版面：卡片清單（遊戲一張、投注一張），期間按鈕與「返回」固定在上面；細單一次 50 筆，「載入更多」接在後面。
+  // 換期間／換頁時用序號丟掉慢回來的舊回應（不會兩頁疊在一起），切換畫面時捲回最上面。
   const RECORD_PERIODS = ['today', 'yesterday', 'week', 'lastweek'];
   const PERIOD_NAMES = { today: '今日', yesterday: '昨日', week: '本週', lastweek: '上週' };
   const recordStyle = document.createElement('style');
   recordStyle.textContent = `
-    #recordRows tr[data-rec]{cursor:pointer}
-    #recordRows tr[data-rec]:hover td{background:#ffffff0d}
-    #recordRows td small{color:#aeb8e8}
-    #recordRows .win{color:#2fe39a}#recordRows .lose{color:#ff7a8a}
-    #recordRows .rec-go{color:#ffd166;font-size:12px;white-space:nowrap}
-    #recordRows .rec-head td{text-align:left;background:#1b2350;color:#ffd166;font-weight:900}
-    #recordRows .rec-head button,#recordRows .rec-more{border:0;border-radius:999px;padding:4px 12px;font:inherit;font-weight:900;background:#2b3566;color:#ffd166;cursor:pointer}
-    #recordRows .rec-cancel{color:#8a93bd;text-decoration:line-through}`;
+    [data-panel="records"].active{display:flex;flex-direction:column}
+    [data-panel="records"] .periods{flex:none}
+    #recordScroll{flex:1;max-height:min(64vh,620px);overflow:auto;margin:0 -6px;padding:0 6px 44px;overscroll-behavior:contain}
+    .rec-list{display:flex;flex-direction:column;gap:8px}
+    .rec-empty{padding:40px 0;text-align:center;color:#8e98c7}
+    .rec-total{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px;border-radius:12px;background:#111838;border:1px solid #3d477a;text-align:center}
+    .rec-total small{display:block;color:#8e98c7;font-size:11px;margin-bottom:2px}
+    .rec-total b{font-size:15px;color:#f8faff}
+    .rec-card{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;width:100%;padding:10px 12px;border-radius:12px;background:#151d42;border:1px solid #333d6e;color:#dce2ff;text-align:left;font:inherit}
+    button.rec-card{cursor:pointer}
+    button.rec-card:active,button.rec-card:hover{background:#1c2654;border-color:#5a6598}
+    .rec-card .t{font-weight:900;color:#f8faff;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .rec-card .wl{font-size:16px;font-weight:900;text-align:right;white-space:nowrap}
+    .rec-card .sub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 12px;color:#9fa9d4;font-size:12px}
+    .rec-card .sub span{white-space:nowrap}
+    .rec-card .sub{align-items:center}.rec-card .go{margin-left:auto;border:1px solid #6a5a1e;border-radius:999px;background:#2a2410;color:#ffd166;font:inherit;font-size:12px;font-weight:900;padding:3px 12px;cursor:pointer}
+    .rec-card.cancel{opacity:.6}.rec-card.cancel .t{text-decoration:line-through}
+    .rec-list .win{color:#2fe39a}.rec-list .lose{color:#ff7a8a}
+    .rec-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:8px 0;background:#0d1430;border-bottom:1px solid #2c3563}
+    .rec-bar button{flex:none;border:0;border-radius:999px;padding:5px 12px;font:inherit;font-weight:900;background:#2b3566;color:#ffd166;cursor:pointer}
+    .rec-bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffd166;font-weight:900}
+    .rec-more{display:block;width:100%;border:1px dashed #4e578c;border-radius:12px;padding:10px;background:none;color:#ffd166;font:inherit;font-weight:900;cursor:pointer}
+    .rec-more[disabled]{color:#8e98c7;cursor:default}
+    .rec-count{text-align:center;color:#8e98c7;font-size:12px}`;
   document.head.appendChild(recordStyle);
   const winLose = (v) => `<b class="${v > 0 ? 'win' : v < 0 ? 'lose' : ''}">${v > 0 ? '+' : ''}${coins(v)}</b>`;
   let recordPeriod = 'today';
+  /** 每次換畫面加一：慢回來的舊回應直接丟掉 */
+  let recordSeq = 0;
+  const recordBox = () => $('#recordRows');
+  const recordTop = () => { const sc = $('#recordScroll'); if (sc) sc.scrollTop = 0; };
   async function loadRecords(period = 'today') {
     if (!me) return;
     recordPeriod = period;
-    const { records } = await api.call('/me/game-records?period=' + period);
-    $('#recordRows').innerHTML = records.map((r, i) => `<tr data-rec="${i}"><td>${esc(r.gameName)}<br><small>${num(r.rounds)} 局</small> <span class="rec-go">細單 ›</span></td><td>${coins(r.wager)}<br><small>有效 ${coins(r.validWager ?? r.wager)}</small></td><td>${winLose(r.payout - r.wager)}</td></tr>`).join('') || '<tr><td colspan="3">這段期間沒有遊戲紀錄</td></tr>';
-    $$('[data-rec]', $('#recordRows')).forEach((tr) => (tr.onclick = () => loadBets(records[Number(tr.dataset.rec)]).catch((err) => toast(err.message))));
+    const seq = ++recordSeq;
+    recordBox().innerHTML = '<div class="rec-empty">載入中…</div>';
+    recordTop();
+    let records;
+    try { ({ records } = await api.call('/me/game-records?period=' + period)); }
+    catch (err) { if (seq === recordSeq) recordBox().innerHTML = `<div class="rec-empty">${esc(err.message)}</div>`; throw err; }
+    if (seq !== recordSeq) return;
+    if (!records.length) { recordBox().innerHTML = `<div class="rec-empty">${PERIOD_NAMES[period]}沒有遊戲紀錄</div>`; return; }
+    const sum = records.reduce((t, r) => ({ w: t.w + r.wager, p: t.p + r.payout, n: t.n + r.rounds }), { w: 0, p: 0, n: 0 });
+    recordBox().innerHTML = `<div class="rec-total"><div><small>${PERIOD_NAMES[period]}總投注</small><b>${coins(sum.w)}</b></div><div><small>總派彩</small><b>${coins(sum.p)}</b></div><div><small>輸贏</small>${winLose(sum.p - sum.w)}</div></div>`
+      + records.map((r, i) => `<button type="button" class="rec-card" data-rec="${i}"><span class="t">${esc(r.gameName)}</span><span class="wl">${winLose(r.payout - r.wager)}</span><span class="sub"><span>${num(r.rounds)} 局</span><span>投注 ${coins(r.wager)}</span><span>有效 ${coins(r.validWager ?? r.wager)}</span><span>派彩 ${coins(r.payout)}</span><span style="margin-left:auto;color:#ffd166">細單 ›</span></span></button>`).join('');
+    $$('[data-rec]', recordBox()).forEach((el) => (el.onclick = () => loadBets(records[Number(el.dataset.rec)]).catch((err) => toast(err.message))));
   }
   /** 投注細單：該遊戲在同一期間的每一筆投注，新到舊，一次 50 筆。 */
-  async function loadBets(r, before) {
-    const q = `/me/bets?period=${recordPeriod}&provider=${encodeURIComponent(r.provider)}&gameId=${encodeURIComponent(r.gameId)}${before ? '&before=' + encodeURIComponent(before) : ''}`;
-    const { bets, next } = await api.call(q);
-    const rows = bets.map((b) => {
-      const cancelled = b.status === 'CANCELLED';
-      const detail = b.hasDetail ? ` <span class="rec-go" data-round="${esc(b.roundId)}">盤面 ›</span>` : '';
-      return `<tr class="${cancelled ? 'rec-cancel' : ''}"><td>${time(b.createdAt)}<br><small>局號 ${esc(String(b.roundId).slice(-10))}${b.wallet === 'PROMO' ? '・優惠' : ''}</small>${detail}</td><td>${coins(b.amount)}<br><small>${cancelled ? '已取消' : '有效 ' + coins(b.validWager)}</small></td><td>${cancelled ? '—' : winLose(b.payout - b.amount)}<br><small>派彩 ${coins(b.payout)}</small></td></tr>`;
-    }).join('');
-    const body = $('#recordRows');
-    body.querySelector('.rec-more-row')?.remove();
+  async function loadBets(r, before, seq = ++recordSeq, shown = 0) {
+    const box = recordBox();
     if (!before) {
-      body.innerHTML = `<tr class="rec-head"><td colspan="3"><button type="button" data-rec-back>‹ 返回</button>　${esc(r.gameName)}・${PERIOD_NAMES[recordPeriod]}投注細單</td></tr>` + (rows || '<tr><td colspan="3">這段期間沒有投注</td></tr>');
-      $('[data-rec-back]', body).onclick = () => loadRecords(recordPeriod).catch(() => {});
-    } else body.insertAdjacentHTML('beforeend', rows);
-    $$('[data-round]', body).forEach((el) => (el.onclick = (e) => { e.stopPropagation(); openRound(el.dataset.round).catch((err) => toast(err.message)); }));
-    if (next) {
-      body.insertAdjacentHTML('beforeend', '<tr class="rec-more-row"><td colspan="3" style="text-align:center"><button type="button" class="rec-more">載入更多</button></td></tr>');
-      $('.rec-more', body).onclick = () => loadBets(r, next).catch((err) => toast(err.message));
+      box.innerHTML = `<div class="rec-bar"><button type="button" data-rec-back>‹ 返回</button><span>${esc(r.gameName)}・${PERIOD_NAMES[recordPeriod]}投注細單</span></div><div class="rec-empty">載入中…</div>`;
+      $('[data-rec-back]', box).onclick = () => loadRecords(recordPeriod).catch(() => {});
+      recordTop();
     }
+    const more = $('.rec-more', box);
+    if (more) { more.disabled = true; more.textContent = '載入中…'; }
+    const q = `/me/bets?period=${recordPeriod}&provider=${encodeURIComponent(r.provider)}&gameId=${encodeURIComponent(r.gameId)}${before ? '&before=' + encodeURIComponent(before) : ''}`;
+    let res;
+    try { res = await api.call(q); }
+    catch (err) { if (more && seq === recordSeq) { more.disabled = false; more.textContent = '載入失敗，再試一次'; } throw err; }
+    if (seq !== recordSeq) return;
+    const { bets, next } = res;
+    $('.rec-empty', box)?.remove();
+    box.querySelector('.rec-more')?.remove();
+    box.querySelector('.rec-count')?.remove();
+    const html = bets.map((b) => {
+      const cancelled = b.status === 'CANCELLED';
+      return `<div class="rec-card${cancelled ? ' cancel' : ''}"><span class="t">${time(b.createdAt)}</span><span class="wl">${cancelled ? '已取消' : winLose(b.payout - b.amount)}</span><span class="sub"><span>${esc(roundLabel(b.roundId))}${b.wallet === 'PROMO' ? '・優惠' : ''}</span><span>投注 ${coins(b.amount)}</span><span>派彩 ${coins(b.payout)}</span>${b.hasDetail ? `<button type="button" class="go" data-round="${esc(b.roundId)}">${r.gameId === '92001' ? '每轉細單' : '盤面'} ›</button>` : ''}</span></div>`;
+    }).join('');
+    box.insertAdjacentHTML('beforeend', html || '<div class="rec-empty">這段期間沒有投注</div>');
+    $$('[data-round]', box).forEach((el) => (el.onclick = (e) => { e.stopPropagation(); openRound(el.dataset.round).catch((err) => toast(err.message)); }));
+    shown += bets.length;
+    if (shown) box.insertAdjacentHTML('beforeend', `<div class="rec-count">已顯示 ${num(shown)} 筆${next ? '' : '・沒有更多了'}</div>`);
+    if (next) {
+      box.insertAdjacentHTML('beforeend', '<button type="button" class="rec-more">載入更多</button>');
+      $('.rec-more', box).onclick = () => loadBets(r, next, seq, shown).catch((err) => toast(err.message));
+    }
+  }
+  /** 局號顯示：柏青斯洛的批次回合「座位:s段:第一轉-最後一轉」→「第 1024–1056 轉」；其他取最後 10 碼 */
+  function roundLabel(id) {
+    const m = /:(\d+)-(\d+)$/.exec(String(id));
+    if (m) return m[1] === m[2] ? `第 ${m[1]} 轉` : `第 ${m[1]}–${m[2]} 轉`;
+    return '局號 ' + String(id).slice(-10);
   }
   // ---------- SLOTS 每局盤面（GDBO /me/rounds；符號圖取自 SLOTS 的 skin） ----------
   // gdclub.cc：SLOTS 與大廳同網址；舊網址（GitHub Pages）讀 lks Worker
@@ -1457,11 +1889,106 @@
   roundLayer.hidden = true;
   roundLayer.addEventListener('click', (e) => { if (e.target === roundLayer || e.target.closest('[data-round-close]')) roundLayer.hidden = true; });
   document.body.appendChild(roundLayer);
+  // ---------- 柏青斯洛（龍与虎）每轉細單：GDBO slot_rounds detail v2（一個回合 = 一段時間的多轉） ----------
+  const PACHI_FLAG = { hazure: '未中', replay: '再遊戲', pushBell: '押順鈴', commonBell: '共通鈴', weakCherry: '弱櫻', strongCherry: '強櫻', suika: '西瓜', chance: '機會目', big: 'BIG', reg: 'REG', ryuko: '龍虎相搏' };
+  const PACHI_ENTRY = { cz: '前哨戰', ceiling: '天井', bonus: '出陣', gungi: '軍議', ryuko: '龍虎相搏', gunshin: '軍神降臨' };
+  const PACHI_STAGE = ['', '第一次', '第二次', '第三次', '第四次', '第五次'];
+  const PACHI_MODE = { base: '通常', cz: '前哨戰', bonus: 'BONUS', at: '川中島' };
+  // 中線停出的組合（細單的 display）→ 左中右三個圖案；null＝不是固定圖案（ハズレ、弱櫻與軍配的右兩格）
+  const PACHI_LINE = {
+    ryuko: ['B7', 'R7', 'B7'], bigBlue: ['B7', 'B7', 'B7'], bigRed: ['R7', 'R7', 'R7'], regBi: ['BI', 'BI', 'BI'], regFu: ['FU', 'FU', 'FU'],
+    bell: ['GB', 'GB', 'GB'], suika: ['TC', 'TC', 'TC'], strongCherry: ['SK', 'SK', 'SK'], chance: ['BI', 'FU', 'BI'], replay: ['JG', 'JG', 'JG'],
+    weakCherry: ['SK', null, null], bellMiss: ['GB', null, null], hazure: [null, null, null],
+  };
+  const PACHI_SYM = { B7: '龍7', R7: '虎7', BI: '毘', FU: '菱', GB: '軍配', TC: '太刀', SK: '櫻', JG: '陣笠' };
+  // 圖案圖檔：gdclub.cc 與大廳同網域；其他網址（本機、舊 GitHub Pages）讀開發站
+  const PACHI_ART = (/(^|\.)gdclub\.cc$/.test(location.hostname) ? '' : 'https://dev.gdclub.cc') + '/GD_Pachislot/ryuko/art/symbol/';
+  // 細單有 line（伺服器存的中線三格）就照它畫；舊資料只有 display，就畫組合的固定圖案（其餘空格）
+  const pachiLine = (display, stored) => {
+    const fixed = PACHI_LINE[display];
+    const line = Array.isArray(stored) && stored.length === 3 ? stored : fixed;
+    if (!line) return '';
+    const win = !!fixed && fixed.every(Boolean);
+    return `<span class="ln${win ? ' win' : ''}" title="${esc(line.map((x) => PACHI_SYM[x] || '─').join(' '))}">${line.map((x) => (x ? `<img src="${PACHI_ART}${x}.webp" alt="${esc(PACHI_SYM[x])}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:this.alt}))">` : '<i></i>')).join('')}</span>`;
+  };
+  /** 一轉的事件 → 小標籤（hot＝金色、bad＝灰色） */
+  function pachiTags(x) {
+    const tags = [];
+    const add = (t, k = '') => tags.push(`<i class="${k}">${esc(t)}</i>`);
+    for (const e of x.events || []) {
+      const [a, b, c] = String(e).split(':');
+      if (a === 'bonus') add(b === 'big' ? 'BIG 出陣' : b === 'reg' ? '軍議 BONUS' : '龍虎 BIG', 'hot');
+      else if (a === 'cz') add(b === 'start' ? '前哨戰' : b === 'win' ? '前哨戰成功' : '前哨戰結束', b === 'win' ? 'hot' : b === 'fail' ? 'bad' : '');
+      else if (a === 'at' && b === 'start') add(`川中島開始（${PACHI_ENTRY[c] || c}）`, 'hot');
+      else if (a === 'at' && b === 'end') add(c === 'cap' ? '完全決着（上限）' : '川中島結束', 'hot');
+      else if (a === 'set') add(PACHI_STAGE[Number(b)] || `第${b}次`);
+      else if (a === 'uwanose') add(`上乘 ${b}G`, Number(String(b).replace('+', '')) >= 30 ? 'hot' : '');
+      else if (a === 'stock') add(`續戰 ${b}`);
+      else if (a === 'ikkiuchi') add(b === 'win' ? '決戰勝利' : b === 'zan' ? '山之陣' : x.atEnd?.retreat ? '敵軍撤退' : '決戰敗北', b === 'lose' && !x.atEnd?.retreat ? 'bad' : 'hot');
+      else if (a === 'gunbai') add('軍配擋下', 'hot');
+      else if (a === 'bishamon') add('軍神降臨', 'hot');
+      else if (a === 'engun') add('援軍');
+      else if (a === 'hachimanbara') add('八幡原', 'hot');
+      else if (a === 'kirigakure') add('霧中奇襲');
+      else if (a === 'ceiling') add('天井');
+      else if (a === 'gungi') add(`軍議 ${b} 回目`);
+      else if (a === 'chase' && b === 'start') add('追擊戰');
+    }
+    if (x.atEnd) add(`${Math.round((x.atEnd.net || 0) / 3).toLocaleString()} 倍・${(x.atEnd.games || 0).toLocaleString()} 局`, 'hot');
+    if (x.tokuri) add(`戰場得利 +${x.tokuri.medals} 枚`, 'hot');
+    if (x.buy) add(`購買 ${String(x.buy).toUpperCase()}`);
+    if (x.force) add('強制小役（開發）', 'bad');
+    return tags.join('');
+  }
+  function pachiSpins(d) {
+    const list = d.spins;
+    const w = list.reduce((t, x) => t + x.w, 0) / 100, p = list.reduce((t, x) => t + x.p, 0) / 100;
+    const sides = [...new Set(list.map((x) => x.side || x.route))].map((s) => (s === 'takeda' ? '武田（虎）' : '上杉（龍）')).join('・');
+    const rows = list.map((x) => {
+      const ev = (x.events || []).length || x.atEnd || x.tokuri;
+      const side = (x.side || x.route) === 'takeda' ? '虎' : '龍';
+      const mode = PACHI_MODE[x.before?.mode] || '';
+      return `<li class="${ev ? 'ev' : 'plain'}"><span class="n">#${x.n}<small>${side}${mode ? '・' + mode : ''}</small></span><span class="f">${esc(PACHI_FLAG[x.flag] || x.flag || '')}</span>${pachiLine(x.display, x.line)}<span class="m">${x.p ? '<b class="win">+' + coins(x.p / 100) + '</b>' : '<b>0</b>'}<small>押 ${coins(x.w / 100)}</small></span>${ev ? `<span class="tags">${pachiTags(x)}</span>` : ''}</li>`;
+    }).join('');
+    const evs = list.filter((x) => (x.events || []).length || x.atEnd || x.tokuri).length;
+    return `<div class="pachi-sum"><span>${list.length} 轉・${sides}</span><span>投注 ${coins(w)}</span><span>派彩 ${coins(p)}</span><span>${winLose(p - w)}</span></div>
+      <label class="pachi-only"><input type="checkbox" data-pachi-only ${evs && evs < list.length ? '' : 'disabled'}> 只看有事件的轉（${evs}）</label>
+      ${d.trimmed ? '<small style="color:#8e98c7">這段太長，只保留結果（沒有重播資料）</small>' : ''}
+      <ol class="pachi-list">${rows}</ol>`;
+  }
+  function bindPachi() {
+    const cb = $('[data-pachi-only]', roundLayer);
+    if (cb) cb.onchange = () => $('.pachi-list', roundLayer).classList.toggle('only', cb.checked);
+  }
+  const pachiStyle = document.createElement('style');
+  pachiStyle.textContent = `
+    .gd-round article.wide{width:min(96vw,520px);max-height:90vh;display:flex;flex-direction:column}
+    .pachi-sum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 6px;font-size:13px;color:#d7dcff}
+    .pachi-sum .win{color:#2fe39a}.pachi-sum .lose{color:#ff7a8a}
+    .pachi-only{display:flex;align-items:center;gap:6px;font-size:13px;color:#aeb8e8;margin-bottom:6px}
+    .pachi-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:0;border-top:1px solid #2c3563}
+    .pachi-list li{display:grid;grid-template-columns:58px 1fr auto auto;gap:4px 8px;align-items:center;padding:6px 10px 6px 2px;border-bottom:1px solid #ffffff12;font-size:13px}
+    .pachi-list li.ev{background:#ffd16608}
+    .pachi-list.only li.plain{display:none}
+    .pachi-list .n{font-weight:900;color:#f8faff}.pachi-list small{display:block;color:#8e98c7;font-size:11px;font-weight:400}
+    .pachi-list .f{min-width:0;color:#dce2ff}
+    .pachi-list .n{grid-row:span 2;align-self:start}.pachi-list .tags{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:3px;margin-top:-2px}
+    .pachi-list .tags i{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;background:#26305e;color:#cfd6ff}
+    .pachi-list .tags i.hot{background:#3a2e08;color:#ffd166}.pachi-list .tags i.bad{background:#2a2d40;color:#8e98c7}
+    .pachi-list .ln{display:flex;gap:2px;padding:2px;border-radius:6px;background:#0a0f2a;border:1px solid #2c3563;align-self:start}
+    .pachi-list .ln.win{border-color:#ffd16699;box-shadow:0 0 6px #ffd16644}
+    .pachi-list .ln img,.pachi-list .ln i,.pachi-list .ln b{width:30px;height:20px;border-radius:3px;background:#f3ead2;object-fit:contain;display:block}
+    .pachi-list .ln i{background:#1b2350}
+    .pachi-list .ln b{font-size:10px;line-height:20px;text-align:center;color:#3a2a10}
+    .pachi-list .m{text-align:right;white-space:nowrap;min-width:52px}.pachi-list .m .win{color:#2fe39a}`;
+  document.head.appendChild(pachiStyle);
+
   async function openRound(roundId) {
     const r = await api.call('/me/rounds/' + encodeURIComponent(roundId));
     const d = r.detail;
-    const head = `<header><span>${esc(r.gameName)}・本局明細</span><button type="button" data-round-close aria-label="關閉">×</button></header>
+    const head = `<header><span>${esc(r.gameName)}・${d && d.v === 2 ? esc(roundLabel(r.roundId)) : '本局明細'}</span><button type="button" data-round-close aria-label="關閉">×</button></header>
       <div class="sum">${time(r.createdAt)}・局號 ${esc(String(r.roundId).slice(-12))}<br>投注 ${coins(r.wager ?? 0)}　派彩 ${coins(r.payout ?? 0)}　${winLose((r.payout ?? 0) - (r.wager ?? 0))}</div>`;
+    if (d && d.v === 2 && Array.isArray(d.spins)) { roundLayer.innerHTML = `<article class="wide">${head}${pachiSpins(d)}</article>`; bindPachi(); roundLayer.hidden = false; return; }
     const game = SLOT_SKINS[r.gameId];
     if (!game || !d || d.v !== 1) {
       // 戰神賽特等其他格式：只顯示金額
@@ -1489,12 +2016,12 @@
 
   // ---------- 會員選單：登出 ----------
   // ---------- 推薦與分享 ----------
-  // 分享連結 ?ref=<UID>&family=<家族ID>：先記下來，登入後綁定推薦人並開啟家族邀請頁
+  // 分享連結 ?ref=<UID>&family=<家族ID>、推廣員連結 ?p=<推廣碼>：先記下來，登入後綁定推薦人／推廣員並開啟家族邀請頁
   const SHARE_KEY = 'gd-share';
   (() => {
     const q = new URLSearchParams(location.search);
-    if (!q.get('ref') && !q.get('family')) return;
-    try { localStorage.setItem(SHARE_KEY, JSON.stringify({ ref: q.get('ref') || '', family: q.get('family') || '' })); } catch {}
+    if (!q.get('ref') && !q.get('family') && !q.get('p')) return;
+    try { localStorage.setItem(SHARE_KEY, JSON.stringify({ ref: q.get('ref') || '', family: q.get('family') || '', p: q.get('p') || '' })); } catch {}
     history.replaceState(null, '', location.pathname);
   })();
   const shareLink = (family) => `${location.origin}${location.pathname}?ref=${encodeURIComponent(me.profile.aid)}${family ? '&family=' + encodeURIComponent(family) : ''}`;
@@ -1503,6 +2030,7 @@
     let share = null;
     try { share = JSON.parse(localStorage.getItem(SHARE_KEY) || 'null'); localStorage.removeItem(SHARE_KEY); } catch {}
     if (!share) return;
+    if (share.p) await api.call('/referrals/promoter', { method: 'POST', body: { code: share.p } }).catch(() => {});
     if (share.ref && share.ref !== me.profile.aid) await api.call('/referrals/bind', { method: 'POST', body: { code: share.ref } }).then(() => loadReferral()).catch(() => {});
     if (share.family) familyInviteSheet(share.family, share.ref).catch(() => {});
   }
@@ -1588,7 +2116,7 @@
     if (!f) return $('#openClan').click();
     const lone = f.myRole === 'LEADER' && f.members.length === 1;
     const locked = f.lockedUntil && f.lockedUntil > new Date().toISOString();
-    const s = openSheet(`<h3>${esc(f.name)}</h3><small>我的身分：${ROLE[f.myRole]}${locked ? `・${day(f.lockedUntil)} 前不可退出（入會金幣）` : ''}</small>
+    const s = openSheet(`<h3>${esc(f.name)}</h3><small>我的身分：${ROLE[f.myRole]}${locked ? `・${day(f.lockedUntil)} 前不可退出（入會G幣）` : ''}</small>
       <button class="fam-btn" data-open>開啟家族</button><button class="fam-btn danger" data-leave>${lone ? '解散家族' : '退出家族'}</button>`);
     $('[data-open]', s).onclick = () => { s.hidden = true; $('#openClan').click(); };
     $('[data-leave]', s).onclick = () => { if (confirm(f.myRole === 'LEADER' && !lone ? '家族長需先移交職位才能退出。仍要繼續？' : lone ? '確定解散家族？' : '確定退出家族？')) familyAction('/families/me/leave', { method: 'POST' }, lone ? '已解散家族' : '已退出家族'); };
@@ -1603,7 +2131,13 @@
   ['#openProfile', '#openProfileAvatar', '#openWallet', '#openShop'].forEach((s) => $(s).addEventListener('click', () => { if (!me) showLogin(); }));
 
   // 先取得會員資料，公告才有已讀狀態
-  if (api.isLoggedIn()) refresh().then(loadContent); else { loadContent(); showLogin(); }
+  // LINE 授權回來時先完成登入／綁定，再照常啟動；沒成功一定要告訴玩家（不要默默回到登入畫面）
+  finishLine().catch((err) => 'LINE 登入失敗：' + err.message).then((msg) => {
+    if (api.isLoggedIn()) { refresh().then(loadContent); if (msg) toast(msg); return; }
+    loadContent();
+    showLogin();
+    if (msg) { const e = $('.error', loginForm); e.textContent = msg; e.hidden = false; }
+  });
 
   // 從遊戲返回大廳（瀏覽器返回鍵會還原快取頁面）或切回此分頁時，重新取得餘額
   window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(); });

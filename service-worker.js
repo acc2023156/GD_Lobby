@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gd-lobby-v34';
+const CACHE_NAME = 'gd-lobby-v61';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const APP_SHELL = [
   './icons/nav/slots.png',
   './icons/nav/poker.png',
   './icons/nav/fishing.png',
+  './icons/nav/pachislot.png',
   './icons/nav/rewards.png',
   './icons/nav/glory.png',
   './icons/nav/shop.png',
@@ -16,7 +17,9 @@ const APP_SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon-180.png'
+  './icons/apple-touch-icon-180.png',
+  './icons/G_COIN.svg',
+  './icons/D_DIAMOND.svg'
 ];
 
 self.addEventListener('install', event => {
@@ -39,7 +42,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   // gdclub.cc 上大廳在根目錄，遊戲（SLOTS、SHA 遊戲）也在同網址：遊戲的檔案與 API 不經過大廳的 service worker
-  if (/^\/(slots|seth-slot|Plinko|MINES|Crash|Dice|PaiGowTiles|HomeRun|MJW|mahjong-fortune-slot)(\/|$)/.test(url.pathname)) return;
+  // （GD_Pachislot 的 GET /api/state、/api/config 沒副檔名，以前會掉進下面的「快取優先」，一直拿到第一次的舊回應）
+  if (/^\/(slots|seth-slot|Plinko|MINES|Crash|Dice|PaiGowTiles|HomeRun|LittleMary|MJW|mahjong-fortune-slot|Nobunaga|GD_Fishing|GD_Pachislot)(\/|$)/.test(url.pathname)) return;
+  // 音效與音樂（mp3 等）不經過 service worker：瀏覽器播放時用分段（Range）請求，手機（iPhone）拿到快取的整檔回應會播不出來
+  if (request.destination === 'audio' || request.destination === 'video' || request.headers.has('range') || /\.(mp3|m4a|wav|ogg|aac)$/i.test(url.pathname)) return;
 
   // 頁面與程式檔一律跳過瀏覽器 HTTP 快取（GitHub Pages 預設快取 10 分鐘），部署後立即拿到新版
   if (request.mode === 'navigate') {

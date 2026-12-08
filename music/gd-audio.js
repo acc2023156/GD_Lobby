@@ -3,14 +3,14 @@
    - 音效：遊戲內音效音量 靜音／25%／50%／75%／100%（遊戲的 sound.js 讀 GDAudio.sfx）
    - 設定存在 localStorage 的 gd-music（大廳與遊戲在同一個網址：gdclub.cc，或舊的 acc2023156.github.io，同一份設定）
    使用方式：頁面載入這支檔案；右上喇叭按鈕加 data-gd-audio（舊遊戲的 #soundBtn、#sound 也會自動接上）。
-   歌單與曲名：music/playlist.json（albums → tracks 的 title 就是前端顯示的曲名）。 */
+   歌單與曲名：GDBO 的 /songs（登入 /me/songs），後台「D鑽商城 → 單曲」管理；未解鎖的歌是試聽（只播前 30 秒就換下一首），沒有試聽網址的顯示 🔒。 */
 (function () {
   'use strict';
   if (window.GDAudio) return;
 
   const SCRIPT = document.currentScript && document.currentScript.src;
   const LOBBY = new URL('../', SCRIPT || 'https://acc2023156.github.io/GD_Lobby/music/gd-audio.js').href;
-  const IN_LOBBY = location.href.startsWith(LOBBY) && !/\/(Plinko|MINES|Crash|Dice|PaiGowTiles|HomeRun|MJW|mahjong-fortune-slot|slots|seth-slot)\//.test(location.pathname);
+  const IN_LOBBY = location.href.startsWith(LOBBY) && !/\/(Plinko|MINES|Crash|Dice|PaiGowTiles|HomeRun|MJW|mahjong-fortune-slot|Nobunaga|slots|seth-slot)\//.test(location.pathname);
   const KEY = 'gd-music';
   const LEVELS = [0, 25, 50, 75, 100];
 
@@ -28,6 +28,8 @@
   let album = null;
   let tracks = [];
   let current = 0;
+  /** 試聽中的歌（未解鎖）曲名後加「（試聽）」 */
+  const titleOf = (t) => (t.preview ? `${t.title}（試聽）` : t.title);
   const findAlbum = (id) => albums.find((a) => a.id === id) || albums[0] || null;
   function useAlbum(id) {
     album = findAlbum(id);
@@ -71,6 +73,7 @@
     prefs.pos = from || 0;
     save();
     player.src = tracks[current].src;
+    if (tracks[current].preview && from >= tracks[current].preview) from = 0;
     if (from) player.addEventListener('loadedmetadata', () => { player.currentTime = Math.min(from, Math.max(0, player.duration - 1)); }, { once: true });
     upcoming = pickNext();
     preloaded = false;
@@ -86,6 +89,9 @@
   const nextTrack = () => playTrack(upcoming);
   player.addEventListener('ended', nextTrack);
   player.addEventListener('timeupdate', () => {
+    // 試聽：播滿秒數就換下一首
+    const t = tracks[current];
+    if (t && t.preview && player.src === t.src && player.currentTime >= t.preview) { nextTrack(); return; }
     if (!preloaded && tracks[upcoming] && player.duration - player.currentTime < 30) {
       preloaded = true;
       preloader.src = tracks[upcoming].src;
@@ -122,6 +128,7 @@
     if (name === 'prev') playTrack(current - 1);
     else if (name === 'next') nextTrack();
     else if (name === 'shuffle') { prefs.shuffle = !prefs.shuffle; upcoming = pickNext(); preloaded = false; save(); changed(); }
+    else if (name === 'shop') { close(); if (window.GDShop) window.GDShop.openDiamond(); return; }
     else if (name === 'carry') { prefs.carry = prefs.carry === false; save(); changed(); }
     else if (player.paused) { prefs.userPaused = false; save(); if (player.src) startPlaying(); else playTrack(current); }
     else { prefs.userPaused = true; save(); player.pause(); }
@@ -163,26 +170,78 @@
     }, true);
   }
 
-  fetch(new URL('music/playlist.json', LOBBY), { cache: 'no-store' })
-    .then((r) => (r.ok ? r.json() : {}))
-    .then((data) => {
-      // 新格式 { albums: [{ id, title, cover, tracks }] }；舊格式 { cover, tracks } 視為一張專輯
-      const list = data.albums || [{ id: 'default', title: data.title || '歌單', cover: data.cover, tracks: data.tracks }];
-      albums = list.map((a) => ({
-        id: String(a.id),
-        title: a.title || '歌單',
-        cover: a.cover ? new URL(a.cover, LOBBY).href : '',
-        tracks: (a.tracks || []).filter((t) => t && t.title && t.src).map((t) => ({ ...t, cover: t.cover ? new URL(t.cover, LOBBY).href : '' })),
-      })).filter((a) => a.tracks.length);
-      useAlbum(prefs.album);
-      current = Math.min(Number(prefs.track) || 0, Math.max(0, tracks.length - 1));
-      if (shouldAutoplay()) {
-        load(current, prefs.playing ? prefs.pos || 0 : 0);
-        startPlaying();
-      }
-      changed();
-    })
-    .catch(() => changed());
+  // 歌單由 GDBO 提供（後台「D鑽商城 → 單曲」管理）：登入後只回傳已解鎖歌曲的音檔，未解鎖的歌顯示 🔒，到D鑽商城抽到才能聽
+  const API = location.hostname === 'dev.gdclub.cc' ? 'https://api-dev.gdclub.cc'
+    : /(^|\.)gdclub\.cc$/.test(location.hostname) ? 'https://api.gdclub.cc'
+    : 'https://gdbo-api.sha-platform.workers.dev';
+  let locked = 0;
+  function loadSongs() {
+    let token = null;
+    try { token = localStorage.getItem('gd-member-token'); } catch (e) { /* storage unavailable */ }
+    const get = (path, auth) => fetch(API + path, { cache: 'no-store', headers: auth ? { Authorization: 'Bearer ' + auth } : {} })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+    return (token ? get('/me/songs', token).catch(() => get('/songs')) : get('/songs'))
+      .then((data) => {
+        const wasSrc = tracks[current] && tracks[current].src;
+        albums = (data.albums || []).map((a) => ({
+          id: String(a.id),
+          title: a.title || '歌單',
+          cover: a.cover ? new URL(a.cover, LOBBY).href : '',
+          all: (a.tracks || []).map((t) => ({ id: t.id, title: t.title, src: t.unlocked ? t.src : t.preview || null, preview: t.unlocked || !t.preview ? 0 : t.previewSec || 30, cover: t.cover ? new URL(t.cover, LOBBY).href : '', tickets: t.tickets || 0, ticketCharge: t.ticketCharge || 0, durationSec: t.durationSec || 180 })),
+        })).filter((a) => a.all.length);
+        albums.forEach((a) => { a.tracks = a.all.filter((t) => t.src); });
+        locked = albums.reduce((n, a) => n + a.all.filter((t) => !t.src || t.preview).length, 0);
+        albums = albums.filter((a) => a.tracks.length || a.all.length);
+        useAlbum(prefs.album);
+        current = Math.min(Number(prefs.track) || 0, Math.max(0, tracks.length - 1));
+        // 換帳號後目前這首已不能聽：停止播放
+        if (wasSrc && !tracks.some((t) => t.src === wasSrc)) { player.pause(); player.removeAttribute('src'); }
+        if (shouldAutoplay() && player.paused && !player.src) {
+          load(current, prefs.playing ? prefs.pos || 0 : 0);
+          startPlaying();
+        }
+        changed();
+      })
+      .catch(() => changed());
+  }
+  loadSongs();
+
+  // ---------- 單曲充能券：玩家手動點歌播放時開始計時，滿歌曲長度後（後端計時，靜音、跳過都一樣）充進充能池 ----------
+  const memberToken = () => { try { return localStorage.getItem('gd-member-token'); } catch (e) { return null; } };
+  const post = (path, body) => fetch(API + path, { method: 'POST', headers: { Authorization: 'Bearer ' + memberToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+    .then((r) => r.json().then((d) => (r.ok ? d : Promise.reject(d))));
+  let ticketTimer = 0;
+  function note(text) {
+    let el = document.querySelector('.gda-toast');
+    if (!el) { el = document.createElement('div'); el.className = 'gda-toast'; document.body.appendChild(el); }
+    el.textContent = text; el.classList.add('show'); clearTimeout(note.t); note.t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+  function scheduleFinish(ticket) {
+    clearTimeout(ticketTimer);
+    const wait = Math.max(0, Date.parse(ticket.readyAt) - Date.now()) + 800;
+    ticketTimer = setTimeout(() => {
+      post(`/me/song-tickets/${ticket.id}/finish`).then((r) => {
+        if (r.charged > 0) note(`🎵 單曲充能 +${Math.round(r.charged).toLocaleString()}（充能池 ${Math.round(r.chargeBalance).toLocaleString()}）`);
+        loadSongs();
+        window.dispatchEvent(new CustomEvent('gd-charge-change', { detail: r }));
+      }).catch(() => {});
+    }, wait);
+  }
+  function startTicketFor(t) {
+    if (!t || !t.tickets || !memberToken()) return;
+    post('/me/song-tickets/start', { songId: t.id }).then((ticket) => {
+      if (ticket.songId !== t.id) note('另一首歌的充能券還在計時，播完後再開始這一首');
+      else note(`充能券計時中：${Math.round(ticket.durationSec / 60 * 10) / 10} 分鐘後 +${Math.round(ticket.charge).toLocaleString()}`);
+      scheduleFinish(ticket);
+    }).catch(() => {});
+  }
+  // 重新整理或換頁回來時，接著等播放中的充能券
+  if (memberToken()) {
+    fetch(API + '/me/charge', { headers: { Authorization: 'Bearer ' + memberToken() }, cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { const p = d && d.tickets.find((x) => x.status === 'PLAYING'); if (p) scheduleFinish(p); })
+      .catch(() => {});
+  }
 
   // ---------- 彈窗 ----------
   const style = document.createElement('style');
@@ -192,6 +251,12 @@
     .gda-card{width:min(100%,440px);max-height:100%;display:flex;flex-direction:column;border:2px solid #783dff;border-radius:22px;background:linear-gradient(155deg,#171f49,#0d1430);color:#f8faff;box-shadow:0 18px 70px #000c,0 0 20px #783dff55;overflow:hidden}
     .gda-head{flex:none;position:relative;padding:12px 44px;text-align:center;font-size:18px;font-weight:900;background:linear-gradient(100deg,#783dff,#ff3d9e 60%,#ff8a3d)}
     .gda-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:50%;background:#0003;color:#fff;font-size:18px;cursor:pointer}
+    .gda-cd{flex:none;height:220px;border-bottom:1px solid #35406d;background:radial-gradient(circle at 50% 45%,#2a2f66,#0d1430 75%)}
+    .gda-cd[hidden]{display:none}
+    .gda-cap{flex:none;padding:10px 14px 0;text-align:center}
+    .gda-cap[hidden]{display:none}
+    .gda-cap small{color:#aeb8e8;font-size:12px}
+    .gda-cap b{display:block;color:#ffd166;font-size:17px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .gda-body{flex:1;min-height:0;overflow:auto;padding:14px;display:grid;gap:12px;align-content:start;overscroll-behavior:contain}
     .gda-sec{display:grid;gap:8px}
     .gda-sec>b{font-size:14px;color:#ffd166}
@@ -214,6 +279,12 @@
     .gda-list{display:grid;gap:6px}
     .gda-list button{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid #35406d;border-radius:12px;padding:9px 12px;background:#121a40;color:#f8faff;font:inherit;font-size:14px;cursor:pointer}
     .gda-list button.on{border-color:#ffd166;box-shadow:0 0 8px #ffd16666}
+    .gda-list button.locked{opacity:.5;cursor:default}
+    .gda-toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:#000d;color:#fff;border:1px solid #fff3;padding:9px 16px;border-radius:99px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:10001;max-width:86vw;text-align:center}
+    .gda-toast.show{opacity:1;transform:translate(-50%,0)}
+    .gda-tix{margin-left:auto;font-style:normal;font-size:11px;font-weight:900;color:#032a3a;background:#7ad8ff;border-radius:6px;padding:1px 6px;flex:none}
+    .gda-try{margin-left:auto;font-style:normal;font-size:11px;font-weight:900;color:#4a2b00;background:#ffd166;border-radius:6px;padding:1px 6px;flex:none}
+    .gda-go{margin-left:6px;border:0;border-radius:99px;background:linear-gradient(100deg,#783dff,#ff3d9e);color:#fff;font:inherit;font-size:11px;font-weight:800;padding:3px 10px;cursor:pointer}
     .gda-list i{font-style:normal;color:#8993bd;width:22px;text-align:right;flex:none}
     .gda-empty{color:#8993bd;text-align:center;padding:16px 8px}
     .gda-note{color:#8993bd;font-size:11px;line-height:1.5}
@@ -226,20 +297,57 @@
   const seg = (kind, value) => `<div class="gda-seg">${LEVELS.map((v) => `<button type="button" data-${kind}="${v}" class="${v === value ? 'on' : ''}">${levelName(v)}</button>`).join('')}</div>`;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+  // ---------- CD 盒（只在大廳）：打開音源才載入 gd-cd.js（3D 版再載 Three.js），關掉音源就釋放 ----------
+  let cdScript = null, cdOn = false;
+  const cdState = () => ({ cover: album ? album.cover : '', title: album ? album.title : '', playing: !player.paused });
+  function cdSync() {
+    if (!IN_LOBBY || !layer || layer.hidden || !album) return;
+    if (cdOn) { if (window.GDCD) window.GDCD.update(cdState()); return; }
+    const stage = layer.querySelector('.gda-cd');
+    cdOn = true;
+    stage.hidden = false;
+    cdScript = cdScript || new Promise((ok, fail) => {
+      if (window.GDCD) return ok();
+      const s = document.createElement('script');
+      s.src = new URL('music/gd-cd.js?v=1', LOBBY).href;
+      s.onload = ok;
+      s.onerror = fail;
+      document.head.appendChild(s);
+    });
+    cdScript.then(() => { if (cdOn) window.GDCD.mount(stage, cdState(), { toggle: () => action('play') }); })
+      .catch(() => { cdScript = null; cdOn = false; stage.hidden = true; render(); });
+  }
+  function cdOff() {
+    if (!cdOn) return;
+    cdOn = false;
+    if (window.GDCD) window.GDCD.unmount();
+    const stage = layer && layer.querySelector('.gda-cd');
+    if (stage) stage.hidden = true;
+    const cap = layer && layer.querySelector('.gda-cap');
+    if (cap) cap.hidden = true;
+  }
+
   function render() {
     if (!layer || layer.hidden) return;
+    cdSync();
     const t = tracks[current];
     const cover = (t && t.cover) || (album && album.cover) || '';
     const playing = !player.paused;
+    // 大廳有 CD 盒：封面、專輯名、曲名整合在 CD 盒下方，專輯只有一張時不另外列出、下面不再重複封面
+    const cd = cdOn;
+    const cap = layer.querySelector('.gda-cap');
+    cap.hidden = !(cd && t);
+    if (cd && t) cap.innerHTML = `<small>${playing ? '正在播放' : '目前選擇'}・${esc(album.title)}</small><b>${esc(titleOf(t))}</b>`;
+    const showAlbums = albums.length > (cd ? 1 : 0);
     $body().innerHTML = `
-      ${albums.length ? `<div class="gda-sec"><b>專輯</b><div class="gda-albums">${albums.map((a) => `<button type="button" class="gda-album ${album && a.id === album.id ? 'on' : ''}" data-album="${esc(a.id)}">${a.cover ? `<img src="${esc(a.cover)}" alt="">` : ''}<span>${esc(a.title)}</span></button>`).join('')}</div></div>` : ''}
-      ${t ? `<div class="gda-now"><div class="gda-now-head">${cover ? `<img src="${esc(cover)}" alt="">` : ''}<div><small>${playing ? '正在播放' : '目前選擇'}・${esc(album.title)}</small><b>${esc(t.title)}</b></div></div>
+      ${showAlbums ? `<div class="gda-sec"><b>專輯</b><div class="gda-albums">${albums.map((a) => `<button type="button" class="gda-album ${album && a.id === album.id ? 'on' : ''}" data-album="${esc(a.id)}">${a.cover && !cd ? `<img src="${esc(a.cover)}" alt="">` : ''}<span>${esc(a.title)}</span></button>`).join('')}</div></div>` : ''}
+      ${t ? `<div class="gda-now">${cd ? '' : `<div class="gda-now-head">${cover ? `<img src="${esc(cover)}" alt="">` : ''}<div><small>${playing ? '正在播放' : '目前選擇'}・${esc(album.title)}</small><b>${esc(titleOf(t))}</b></div></div>`}
         <div class="gda-ctrl"><button type="button" data-act="prev">⏮ 上一首</button><button type="button" data-act="next">⏭ 下一首</button><button type="button" data-act="play">${playing ? '⏸ 暫停' : '▶ 播放'}</button><button type="button" data-act="shuffle" class="${prefs.shuffle ? 'on' : ''}">🔀 隨機：${prefs.shuffle ? '開' : '關'}</button></div>
-        <label class="gda-carry">進入遊戲後繼續播放<button type="button" class="gda-switch ${prefs.carry === false ? '' : 'on'}" data-act="carry" aria-label="進入遊戲後繼續播放"></button></label></div>` : '<div class="gda-empty">歌曲即將上架，敬請期待。</div>'}
+        <label class="gda-carry">進入遊戲後繼續播放<button type="button" class="gda-switch ${prefs.carry === false ? '' : 'on'}" data-act="carry" aria-label="進入遊戲後繼續播放"></button></label></div>` : (album && album.all.length ? '<div class="gda-empty">還沒有解鎖的歌曲，到D鑽商城抽單曲吧！</div>' : '<div class="gda-empty">歌曲即將上架，敬請期待。</div>')}
       <div class="gda-sec"><b>🎵 音樂音量</b>${seg('music', prefs.music)}</div>
       <div class="gda-sec"><b>🔊 音效音量（遊戲內）</b>${seg('sfx', prefs.sfx)}</div>
       ${isIOS ? '<p class="gda-note">iPhone／iPad 的音樂只能用靜音或手機音量鍵調整大小聲；音效音量可在這裡調整。</p>' : ''}
-      ${tracks.length ? `<div class="gda-sec"><b>歌單</b><div class="gda-list">${tracks.map((x, i) => `<button type="button" data-track="${i}" class="${i === current ? 'on' : ''}"><i>${i === current && playing ? '♪' : i + 1}</i><span>${esc(x.title)}</span></button>`).join('')}</div></div>` : ''}`;
+      ${album && album.all.length ? `<div class="gda-sec"><b>歌單${locked ? `（已解鎖 ${album.all.filter((x) => x.src && !x.preview).length}／${album.all.length}）` : ''}</b><div class="gda-list">${album.all.map((x, n) => { const i = tracks.indexOf(x); return i < 0 ? `<button type="button" class="locked" data-locked="1"><i>🔒</i><span>${esc(x.title)}</span></button>` : `<button type="button" data-track="${i}" class="${i === current ? 'on' : ''}"><i>${i === current && playing ? '♪' : n + 1}</i><span>${esc(x.title)}</span>${x.preview ? '<em class="gda-try">試聽</em>' : ''}${x.tickets ? `<em class="gda-tix">充能券 ×${x.tickets}</em>` : ''}</button>`; }).join('')}</div>${locked ? `<p class="gda-note">「試聽」的歌曲只播 30 秒，在「GD 禮物 → D鑽商城」抽到後就能完整收聽。${IN_LOBBY ? '<button type="button" class="gda-go" data-act="shop">前往D鑽商城</button>' : ''}</p>` : ''}</div>` : ''}`;
   }
   const $body = () => layer.querySelector('.gda-body');
 
@@ -248,14 +356,14 @@
       layer = document.createElement('div');
       layer.className = 'gda-layer';
       layer.hidden = true;
-      layer.innerHTML = '<div class="gda-card" role="dialog" aria-label="音源"><div class="gda-head">音源<button type="button" class="gda-x" aria-label="關閉">✕</button></div><div class="gda-body"></div></div>';
+      layer.innerHTML = '<div class="gda-card" role="dialog" aria-label="音源"><div class="gda-head">音源<button type="button" class="gda-x" aria-label="關閉">✕</button></div><div class="gda-cd" hidden></div><div class="gda-cap" hidden></div><div class="gda-body"></div></div>';
       document.body.appendChild(layer);
       layer.addEventListener('click', (e) => {
         if (e.target === layer || e.target.closest('.gda-x')) return close();
         const b = e.target.closest('button');
         if (!b) return;
         if (b.dataset.act) action(b.dataset.act);
-        else if (b.dataset.track) playTrack(Number(b.dataset.track));
+        else if (b.dataset.track) { playTrack(Number(b.dataset.track)); startTicketFor(tracks[Number(b.dataset.track)]); }
         else if (b.dataset.album) setAlbum(b.dataset.album);
         else if (b.dataset.music !== undefined) setMusic(Number(b.dataset.music));
         else if (b.dataset.sfx !== undefined) setSfx(Number(b.dataset.sfx));
@@ -264,7 +372,7 @@
     layer.hidden = false;
     render();
   }
-  function close() { if (layer) layer.hidden = true; }
+  function close() { cdOff(); if (layer) layer.hidden = true; }
 
   // ---------- 喇叭按鈕：data-gd-audio，或舊遊戲的 #soundBtn／#sound ----------
   const BUTTONS = '[data-gd-audio], #soundBtn, button#sound';
@@ -305,9 +413,13 @@
     status() {
       if (!tracks.length) return '歌曲即將上架';
       if (!prefs.music) return '音樂已靜音';
-      return `${player.paused ? '暫停' : '播放中'}：${tracks[current].title}`;
+      return `${player.paused ? '暫停' : '播放中'}：${titleOf(tracks[current])}`;
     },
+    /** 登入、登出或抽到新歌後重新讀取歌單 */
+    reload: loadSongs,
     state: () => ({ music: prefs.music, sfx: prefs.sfx, playing: !player.paused, album: album && album.id, track: current }),
+    /** 大廳設定列顯示用：目前專輯封面、專輯名、曲名、是否播放中 */
+    now: () => ({ cover: (tracks[current] && tracks[current].cover) || (album && album.cover) || '', album: album ? album.title : '', title: tracks[current] ? titleOf(tracks[current]) : '', playing: !player.paused, muted: !prefs.music }),
   };
   window.GDAudio = api;
   window.GDMusic = { fadeOut: api.fadeOut };
