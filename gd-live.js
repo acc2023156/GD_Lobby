@@ -1558,12 +1558,43 @@
     .gd-ms-btn:disabled{opacity:.5;cursor:default;animation:none}
     .gd-ms-all{justify-self:center;min-width:150px;border:0;border-radius:999px;padding:11px 28px;font:inherit;font-weight:900;cursor:pointer;background:linear-gradient(180deg,#ff6ec7,#ff3d9e);color:#fff}
     .gd-ms-all:disabled{background:#3b4472;color:#9aa3cf;cursor:default}
-    .gd-ms-empty{text-align:center;color:#8d97c7;padding:24px 0}`;
+    .gd-ms-empty{text-align:center;color:#8d97c7;padding:24px 0}
+    .gd-seg.three{grid-template-columns:1fr 1fr 1fr}
+    .gd-seg button.nb{position:relative}.gd-seg button.nb i{position:absolute;top:4px;right:8px;width:8px;height:8px;border-radius:50%;background:#ff3d9e;box-shadow:0 0 6px #ff3d9e}
+    .gd-nb-head{border:1px solid #6a4b16;border-radius:16px;padding:12px;background:linear-gradient(135deg,#3a2608,#1a1430);display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .gd-nb-head b{color:#ffd166;font-size:17px}.gd-nb-head small{display:block;color:#d9c79a;font-size:12px;margin-top:2px}
+    .gd-nb-head strong{color:#ffd166;font-size:15px;white-space:nowrap}
+    .gd-nb-day{font-size:13px;font-weight:900;color:#aeb8e8;margin:4px 2px -4px}.gd-nb-day.today{color:#ff6ec7}
+    .gd-ms-card.locked{opacity:.5}`;
   document.head.appendChild(msStyle);
 
   const missionPanel = $('[data-activity-panel="missions"]');
   const familyPanel = $('[data-activity-panel="family"]');
-  let msData = null, msTab = 'daily';
+  let msData = null, msTab = 'daily', msTabPicked = false;
+  // 新手 7 天任務（GD_BO newbie.ts）：註冊當天第 1 天，逐日解鎖
+  const NB_ICON = { PHONE: '📱', ROUNDS: '🎰', WAGER: '💰', GAMES: '🎮', CHECKINS: '📅', FAMILY: '👨‍👩‍👧', DEPOSIT: '💎', ALL_DONE: '🏆' };
+  const nbCard = (t, today) => {
+    const pct = Math.min(100, Math.floor((t.progress / t.target) * 100));
+    const unit = t.kind === 'WAGER' ? coins : num;
+    const go = t.kind === 'ROUNDS' || t.kind === 'WAGER' || t.kind === 'GAMES';
+    const button = t.state === 'CLAIMABLE' ? `<button class="gd-ms-btn claim" data-nb-claim="${esc(t.id)}">領取</button>`
+      : t.state === 'CLAIMED' ? '<button class="gd-ms-btn" disabled>已領取</button>'
+      : t.state === 'LOCKED' ? `<button class="gd-ms-btn" disabled>第${t.day}天</button>`
+      : go ? '<button class="gd-ms-btn" data-ms-go="">前往</button>' : '<button class="gd-ms-btn" disabled>進行中</button>';
+    const note = t.state === 'LOCKED' ? `第 ${t.day} 天解鎖${t.progress >= t.target ? '・已達成' : ''}` : t.day < today && t.state !== 'CLAIMED' ? '活動結束前都可以領' : '進度從註冊起算';
+    return `<article class="gd-ms-card ${t.state === 'LOCKED' ? 'locked' : ''}"><span>${NB_ICON[t.kind] || '🎯'}</span><div><b>${esc(t.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(t.progress)}/${unit(t.target)}</em></div><small>${note}</small></div><div class="gd-ms-reward"><i class="gd-ic g"></i><strong>${coins(t.reward)}</strong>${button}</div></article>`;
+  };
+  const nbList = (nb) => {
+    const left = Math.max(0, Date.parse(nb.endsAt) - Date.now());
+    const d = Math.floor(left / 86_400_000), h = Math.floor((left % 86_400_000) / 3_600_000);
+    let html = `<section class="gd-nb-head"><div><b>新手 7 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
+    let lastDay = 0;
+    for (const t of nb.tasks) {
+      if (t.day !== lastDay) { lastDay = t.day; html += `<div class="gd-nb-day ${t.day === nb.day ? 'today' : ''}">第 ${t.day} 天${t.day === nb.day ? '・今天' : ''}</div>`; }
+      html += nbCard(t, nb.day);
+    }
+    return html;
+  };
   const day = (iso) => { const d = new Date(iso); return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`; };
   /** 任務圖示：後台上傳的圖 → 大廳遊戲圖示 → 預設。 */
   const missionIcon = (m) => {
@@ -1589,9 +1620,15 @@
 
   function renderMissions() {
     if (!msData) return;
-    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<div class="gd-seg"><button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${missionList(msData[msTab], msTab)}</div>`;
+    const nb = msData.newbie && msData.newbie.active ? msData.newbie : null;
+    if (!nb && msTab === 'newbie') msTab = 'daily';
+    if (nb && !msTabPicked) msTab = 'newbie';
+    const nbDot = nb && nb.tasks.some((t) => t.state === 'CLAIMABLE') ? '<i></i>' : '';
+    const nbTab = nb ? `<button data-ms-tab="newbie" class="nb ${msTab === 'newbie' ? 'on' : ''}">新手任務${nbDot}</button>` : '';
+    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab)}</div>`;
     familyPanel.innerHTML = msData.family ? `<div class="gd-ms">${missionList(msData.family, 'family')}</div>` : '<div class="gd-ms-empty">加入家族後即可參加家族任務</div>';
-    $$('[data-ms-tab]', missionPanel).forEach((b) => (b.onclick = () => { msTab = b.dataset.msTab; renderMissions(); }));
+    $$('[data-ms-tab]', missionPanel).forEach((b) => (b.onclick = () => { msTab = b.dataset.msTab; msTabPicked = true; renderMissions(); }));
+    $$('[data-nb-claim]', missionPanel).forEach((b) => (b.onclick = () => claimMissions(b, `/missions/newbie/${b.dataset.nbClaim}/claim`)));
     $$('[data-ms-claim]').forEach((b) => (b.onclick = () => claimMissions(b, `/missions/${b.dataset.msClaim}/claim`)));
     $$('[data-ms-all]').forEach((b) => (b.onclick = () => claimMissions(b, '/missions/claim-all', { tab: b.dataset.msAll })));
     $$('[data-ms-go]').forEach((b) => (b.onclick = () => goToGame(b.dataset.msGo)));
