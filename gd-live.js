@@ -53,6 +53,8 @@
       .gd-send button,.gd-act{font:inherit;font-weight:800;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;background:linear-gradient(180deg,var(--gold),#e39b16);color:#4b251b}
       .gd-act{padding:4px 8px;margin:2px}
       .gd-act.gray{background:#ddd;color:#333}
+      .line-login{font:inherit;font-weight:900;border:0;border-radius:12px;padding:12px;cursor:pointer;background:#06c755;color:#fff}
+      .line-login:before{content:"LINE";font-size:11px;font-weight:1000;background:#fff;color:#06c755;border-radius:5px;padding:1px 5px;margin-right:8px;vertical-align:1px}
     </style>
     <form>
       <h2>GD 會員登入</h2>
@@ -60,6 +62,7 @@
       <input name="code" inputmode="numeric" placeholder="驗證碼" autocomplete="one-time-code" hidden>
       <div class="error" hidden></div>
       <button class="primary" type="submit">取得驗證碼</button>
+      <button class="line-login" type="button" data-line hidden>使用 LINE 登入</button>
       <button class="ghost" type="button" data-skip>先逛逛</button>
       <small>測試階段不會發送簡訊，驗證碼會自動填入。</small>
     </form>`;
@@ -68,6 +71,70 @@
   let challengeId = null;
   const showLogin = () => { challengeId = null; loginForm.code.hidden = true; loginForm.code.value = ''; $('.primary', loginForm).textContent = '取得驗證碼'; $('.error', loginForm).hidden = true; loginLayer.hidden = false; };
   $('[data-skip]', loginForm).onclick = () => (loginLayer.hidden = true);
+
+  // ---------- LINE 登入（授權碼＋PKCE；回到大廳網址後由 GDBO 驗證） ----------
+  const LINE_KEY = 'gd-line-auth';
+  let lineCfg = null;
+  const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const lineRedirect = () => location.origin + '/';
+  api.call('/auth/line/config').then((c) => { lineCfg = c; $('[data-line]', loginForm).hidden = !c.enabled; }).catch(() => {});
+  /** 導到 LINE 授權頁；mode = 'login'（登入／註冊）或 'link'（綁到目前帳號）。 */
+  async function startLine(mode) {
+    if (!lineCfg?.enabled) return toast('LINE 登入暫時無法使用');
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    sessionStorage.setItem(LINE_KEY, JSON.stringify({ state, verifier, mode }));
+    const q = new URLSearchParams({ response_type: 'code', client_id: lineCfg.channelId, redirect_uri: lineRedirect(), state, scope: 'profile openid', code_challenge: challenge, code_challenge_method: 'S256', bot_prompt: 'aggressive' });
+    location.href = 'https://access.line.me/oauth2/v2.1/authorize?' + q;
+  }
+  $('[data-line]', loginForm).onclick = () => startLine('login');
+  /** LINE 授權回來（?code=&state=）：比對 state 後登入或綁定。 */
+  async function finishLine() {
+    const q = new URLSearchParams(location.search);
+    if (!q.get('state') || (!q.get('code') && !q.get('error'))) return;
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(LINE_KEY) || 'null'); sessionStorage.removeItem(LINE_KEY); } catch {}
+    const rest = new URLSearchParams(location.search);
+    ['code', 'state', 'error', 'error_description', 'friendship_status_changed', 'liffClientId', 'liffRedirectUri'].forEach((k) => rest.delete(k));
+    history.replaceState(null, '', location.pathname + (rest.toString() ? '?' + rest : ''));
+    if (!saved || saved.state !== q.get('state')) return;
+    if (q.get('error')) return toast('已取消 LINE 登入');
+    try {
+      if (saved.mode === 'link') {
+        await api.call('/me/line/link', { method: 'POST', body: { code: q.get('code'), redirectUri: lineRedirect(), codeVerifier: saved.verifier } });
+        toast('已綁定 LINE，之後可以用 LINE 登入');
+        await refresh();
+      } else {
+        // 登入後的 refresh 由啟動流程接著做
+        const r = await api.lineLogin(q.get('code'), lineRedirect(), saved.verifier);
+        loginLayer.hidden = true;
+        if (r.isNew) toast('歡迎加入 GD！綁定手機後就能儲值與送禮');
+      }
+    } catch (err) { toast(err.message); }
+  }
+
+  /** 綁定手機（LINE 註冊的帳號）：手機號碼 → 驗證碼。 */
+  function phoneBindSheet() {
+    const s = openSheet(`<h3>綁定手機</h3><p class="fam-note">綁定後才能儲值、送禮與私訊；之後也可以用手機登入同一個帳號。</p><input name="phone" type="tel" inputmode="numeric" placeholder="手機號碼"><input name="code" inputmode="numeric" placeholder="驗證碼" hidden><button class="fam-btn" data-go>取得驗證碼</button>`);
+    let cid = null;
+    $('[data-go]', s).onclick = async () => {
+      try {
+        if (!cid) {
+          const otp = await api.call('/me/phone/otp', { method: 'POST', body: { phone: $('[name=phone]', s).value.trim() } });
+          cid = otp.challengeId;
+          $('[name=code]', s).hidden = false;
+          $('[name=code]', s).value = otp.devCode || '';
+          $('[data-go]', s).textContent = '確認綁定';
+        } else {
+          await api.call('/me/phone/verify', { method: 'POST', body: { challengeId: cid, code: $('[name=code]', s).value.trim() } });
+          toast('已綁定手機');
+          sheet.hidden = true;
+          await refresh();
+        }
+      } catch (err) { toast(err.message); }
+    };
+  }
   loginForm.onsubmit = async (e) => {
     e.preventDefault();
     const error = $('.error', loginForm);
@@ -301,7 +368,21 @@
     const rows = $$('.profile-list li strong');
     rows[0].textContent = me.profile.aid;
     rows[1].textContent = coins(me.mainAvailable);
-    rows[2].textContent = me.profile.phone;
+    rows[2].textContent = me.profile.phoneVerified ? me.profile.phone : '未綁定';
+    const phoneBtn = $$('.profile-list li button')[2];
+    phoneBtn.hidden = me.profile.phoneVerified;
+    phoneBtn.onclick = () => phoneBindSheet();
+    // LINE 列（個人頁最後一列）：未綁定時可以綁
+    let lineRow = $('.profile-list [data-line-row]');
+    if (!lineRow) {
+      lineRow = document.createElement('li');
+      lineRow.dataset.lineRow = '';
+      lineRow.innerHTML = '<span>LINE</span><strong></strong><button class="mini-action">綁定</button>';
+      $('.profile-list').appendChild(lineRow);
+      $('button', lineRow).onclick = () => startLine('link');
+    }
+    $('strong', lineRow).textContent = me.profile.lineLinked ? (me.profile.lineFriend ? '已綁定・官方好友' : '已綁定') : '未綁定';
+    $('button', lineRow).hidden = me.profile.lineLinked || !lineCfg?.enabled;
     // VIP 列：左邊目前等級，右邊與首頁相同的進度條（近 60 日投注）
     $('.vip-row > span').textContent = 'VIP ' + level;
     const vipBar = $('.vip-row .vip-progress');
@@ -2062,7 +2143,8 @@
   ['#openProfile', '#openProfileAvatar', '#openWallet', '#openShop'].forEach((s) => $(s).addEventListener('click', () => { if (!me) showLogin(); }));
 
   // 先取得會員資料，公告才有已讀狀態
-  if (api.isLoggedIn()) refresh().then(loadContent); else { loadContent(); showLogin(); }
+  // LINE 授權回來時先完成登入／綁定，再照常啟動
+  finishLine().catch(() => {}).then(() => { if (api.isLoggedIn()) refresh().then(loadContent); else { loadContent(); showLogin(); } });
 
   // 從遊戲返回大廳（瀏覽器返回鍵會還原快取頁面）或切回此分頁時，重新取得餘額
   window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(); });
