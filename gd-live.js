@@ -139,7 +139,7 @@
         loginLayer.hidden = true;
         await refresh();
         loadNotices().catch(() => {});
-        // 登入後重讀歌單（已解鎖的單曲）、商城方案（首購）與D鑽商城
+        // 登入後重讀歌單（已解鎖的單曲）、商城方案（首購）與Club抽卡
         window.GDAudio?.reload?.();
         window.GDShop?.loadProducts();
       }
@@ -222,7 +222,7 @@
   }
 
   // ---------- 設定 → 音源：共用彈窗 music/gd-audio.js（遊戲內右上喇叭也是同一個） ----------
-  // 專輯與曲名由 GDBO 提供（後台「D鑽商城 → 單曲」）：未解鎖的歌顯示 🔒，到D鑽商城抽到才能聽
+  // 專輯與曲名由 GDBO 提供（後台「D鑽商城 → 單曲」）：未解鎖的歌顯示 🔒，到Club抽卡抽到才能聽
   const musicStyle = document.createElement('style');
   musicStyle.textContent = `
     .tool-music .music-open{all:unset;cursor:pointer;flex:1;display:grid;gap:2px;min-width:0}
@@ -383,7 +383,7 @@
     // 錢包與商城
     $('.wallet-summary [data-g]').textContent = coins(me.mainAvailable);
     const walletNote = $('.wallet-summary > span');
-    if (walletNote) walletNote.textContent = me.inGame ? `另有遊戲中 ${coins(me.inGame)} G幣：離開遊戲後回到主錢包` : 'G幣可自由下注與贈禮・D鑽可在 D鑽商城抽卡';
+    if (walletNote) walletNote.textContent = me.inGame ? `另有遊戲中 ${coins(me.inGame)} G幣：離開遊戲後回到主錢包` : 'G幣可自由下注與贈禮・D鑽可到 Club抽卡使用';
     $('.wallet-summary [data-dia]').textContent = num(me.diamonds || 0);
     $('.shop-balance>span').textContent = 'VIP ' + level;
     $('.shop-balance [data-g]').textContent = coins(me.mainAvailable);
@@ -398,7 +398,7 @@
     loadReferral().catch(() => {});
     handleShareLink();
   }
-  // 商城、D鑽商城（shop/gd-shop.js）購買或抽獎後更新餘額
+  // 商城、Club抽卡（shop/gd-shop.js）購買或抽獎後更新餘額
   window.GDRefresh = refresh;
 
   // ---------- 商城：方案、訂單、付款在 shop/gd-shop.js（方案由後台設定），這裡只放付款結果的樣式 ----------
