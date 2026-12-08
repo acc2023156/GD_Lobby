@@ -1660,7 +1660,7 @@
   const missionPanel = $('[data-activity-panel="missions"]');
   const familyPanel = $('[data-activity-panel="family"]');
   let msData = null, msTab = 'daily', msTabPicked = false;
-  // 新手 7 天任務（GD_BO newbie.ts）：註冊當天第 1 天，逐日解鎖
+  // 新手任務（GD_BO newbie.ts，最多 14 天）：註冊當天第 1 天，逐日解鎖
   const NB_ICON = { PHONE: '📱', ROUNDS: '🎰', WAGER: '💰', GAMES: '🎮', CHECKINS: '📅', FAMILY: '👨‍👩‍👧', DEPOSIT: '💎', ALL_DONE: '🏆' };
   const nbCard = (t, today) => {
     const pct = Math.min(100, Math.floor((t.progress / t.target) * 100));
@@ -1676,7 +1676,7 @@
   const nbList = (nb) => {
     const left = Math.max(0, Date.parse(nb.endsAt) - Date.now());
     const d = Math.floor(left / 86_400_000), h = Math.floor((left % 86_400_000) / 3_600_000);
-    let html = `<section class="gd-nb-head"><div><b>新手 7 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
+    let html = `<section class="gd-nb-head"><div><b>新手 ${nb.lastDay || 7} 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
     let lastDay = 0;
     for (const t of nb.tasks) {
       if (t.day !== lastDay) { lastDay = t.day; html += `<div class="gd-nb-day ${t.day === nb.day ? 'today' : ''}">第 ${t.day} 天${t.day === nb.day ? '・今天' : ''}</div>`; }
