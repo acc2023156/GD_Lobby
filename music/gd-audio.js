@@ -170,7 +170,7 @@
     }, true);
   }
 
-  // 歌單由 GDBO 提供（後台「D鑽商城 → 單曲」管理）：登入後只回傳已解鎖歌曲的音檔，未解鎖的歌顯示 🔒，到D鑽商城抽到才能聽
+  // 歌單由 GDBO 提供（後台「D鑽商城 → 單曲」管理）：登入後只回傳已解鎖歌曲的音檔，未解鎖的歌顯示 🔒，到Club抽卡抽到才能聽
   const API = location.hostname === 'dev.gdclub.cc' ? 'https://api-dev.gdclub.cc'
     : /(^|\.)gdclub\.cc$/.test(location.hostname) ? 'https://api.gdclub.cc'
     : 'https://gdbo-api.sha-platform.workers.dev';
@@ -347,7 +347,7 @@
       <div class="gda-sec"><b>🎵 音樂音量</b>${seg('music', prefs.music)}</div>
       <div class="gda-sec"><b>🔊 音效音量（遊戲內）</b>${seg('sfx', prefs.sfx)}</div>
       ${isIOS ? '<p class="gda-note">iPhone／iPad 的音樂只能用靜音或手機音量鍵調整大小聲；音效音量可在這裡調整。</p>' : ''}
-      ${album && album.all.length ? `<div class="gda-sec"><b>歌單${locked ? `（已解鎖 ${album.all.filter((x) => x.src && !x.preview).length}／${album.all.length}）` : ''}</b><div class="gda-list">${album.all.map((x, n) => { const i = tracks.indexOf(x); return i < 0 ? `<button type="button" class="locked" data-locked="1"><i>🔒</i><span>${esc(x.title)}</span></button>` : `<button type="button" data-track="${i}" class="${i === current ? 'on' : ''}"><i>${i === current && playing ? '♪' : n + 1}</i><span>${esc(x.title)}</span>${x.preview ? '<em class="gda-try">試聽</em>' : ''}${x.tickets ? `<em class="gda-tix">充能券 ×${x.tickets}</em>` : ''}</button>`; }).join('')}</div>${locked ? `<p class="gda-note">「試聽」的歌曲只播 30 秒，在「GD 禮物 → D鑽商城」抽到後就能完整收聽。${IN_LOBBY ? '<button type="button" class="gda-go" data-act="shop">前往D鑽商城</button>' : ''}</p>` : ''}</div>` : ''}`;
+      ${album && album.all.length ? `<div class="gda-sec"><b>歌單${locked ? `（已解鎖 ${album.all.filter((x) => x.src && !x.preview).length}／${album.all.length}）` : ''}</b><div class="gda-list">${album.all.map((x, n) => { const i = tracks.indexOf(x); return i < 0 ? `<button type="button" class="locked" data-locked="1"><i>🔒</i><span>${esc(x.title)}</span></button>` : `<button type="button" data-track="${i}" class="${i === current ? 'on' : ''}"><i>${i === current && playing ? '♪' : n + 1}</i><span>${esc(x.title)}</span>${x.preview ? '<em class="gda-try">試聽</em>' : ''}${x.tickets ? `<em class="gda-tix">充能券 ×${x.tickets}</em>` : ''}</button>`; }).join('')}</div>${locked ? `<p class="gda-note">「試聽」的歌曲只播 30 秒，在「商城 → Club抽卡」抽到後就能完整收聽。${IN_LOBBY ? '<button type="button" class="gda-go" data-act="shop">前往Club抽卡</button>' : ''}</p>` : ''}</div>` : ''}`;
   }
   const $body = () => layer.querySelector('.gda-body');
 

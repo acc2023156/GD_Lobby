@@ -139,7 +139,7 @@
         loginLayer.hidden = true;
         await refresh();
         loadNotices().catch(() => {});
-        // 登入後重讀歌單（已解鎖的單曲）、商城方案（首購）與D鑽商城
+        // 登入後重讀歌單（已解鎖的單曲）、商城方案（首購）與Club抽卡
         window.GDAudio?.reload?.();
         window.GDShop?.loadProducts();
       }
@@ -222,7 +222,7 @@
   }
 
   // ---------- 設定 → 音源：共用彈窗 music/gd-audio.js（遊戲內右上喇叭也是同一個） ----------
-  // 專輯與曲名由 GDBO 提供（後台「D鑽商城 → 單曲」）：未解鎖的歌顯示 🔒，到D鑽商城抽到才能聽
+  // 專輯與曲名由 GDBO 提供（後台「D鑽商城 → 單曲」）：未解鎖的歌顯示 🔒，到Club抽卡抽到才能聽
   const musicStyle = document.createElement('style');
   musicStyle.textContent = `
     .tool-music .music-open{all:unset;cursor:pointer;flex:1;display:grid;gap:2px;min-width:0}
@@ -383,7 +383,7 @@
     // 錢包與商城
     $('.wallet-summary [data-g]').textContent = coins(me.mainAvailable);
     const walletNote = $('.wallet-summary > span');
-    if (walletNote) walletNote.textContent = me.inGame ? `另有遊戲中 ${coins(me.inGame)} G幣：離開遊戲後回到主錢包` : 'G幣可自由下注與贈禮・D鑽可在 D鑽商城抽卡';
+    if (walletNote) walletNote.textContent = me.inGame ? `另有遊戲中 ${coins(me.inGame)} G幣：離開遊戲後回到主錢包` : 'G幣可自由下注與贈禮・D鑽可到 Club抽卡使用';
     $('.wallet-summary [data-dia]').textContent = num(me.diamonds || 0);
     $('.shop-balance>span').textContent = 'VIP ' + level;
     $('.shop-balance [data-g]').textContent = coins(me.mainAvailable);
@@ -398,7 +398,7 @@
     loadReferral().catch(() => {});
     handleShareLink();
   }
-  // 商城、D鑽商城（shop/gd-shop.js）購買或抽獎後更新餘額
+  // 商城、Club抽卡（shop/gd-shop.js）購買或抽獎後更新餘額
   window.GDRefresh = refresh;
 
   // ---------- 商城：方案、訂單、付款在 shop/gd-shop.js（方案由後台設定），這裡只放付款結果的樣式 ----------
@@ -629,22 +629,24 @@
     $('.gift-info', page).textContent = '含家族入會G幣；合計只計已完成（對方已接受）的紀錄，時間以台灣時間計算。';
   }
 
-  async function renderGiftWallet() {
+  /** 上方錢包的限制點數、待收禮物（原本禮物頁的「錢包」分頁）。 */
+  async function renderWalletMetrics() {
     if (!me) return;
-    const page = $('[data-gift-page="wallet"]');
-    $('.gift-status b', page).innerHTML = window.GDIcon('G') + ' ' + coins(me.mainAvailable);
+    const page = $('#walletLayer');
     const [promos, received] = await Promise.all([myPromotions().catch(() => null), api.call('/gifts?direction=receive').catch(() => null)]);
     // 限制點數：優惠鎖定錢包＋卡片免費投注贏分（真錢投注依流水倍數解鎖）
-    if (promos) $('[data-m="locked"]', page).textContent = coins(promos.reduce((n, p) => n + p.balance.total, 0) + (me.cardLocked || 0));
+    if (promos) $('[data-w="locked"]', page).textContent = coins(promos.reduce((n, p) => n + p.balance.total, 0) + (me.cardLocked || 0));
     if (received) {
       const pending = received.gifts.filter((g) => g.status === 'PENDING');
-      $('[data-m="pending"]', page).textContent = pending.length ? `${coins(pending.reduce((n, g) => n + g.receive_amount, 0))}（${pending.length} 筆）` : '0';
+      $('[data-w="pending"]', page).textContent = pending.length ? `${coins(pending.reduce((n, g) => n + g.receive_amount, 0))}（${pending.length} 筆）` : '0';
     }
   }
 
   /** 禮物頁資料：開啟時、登入後與每次更新會員資料時預先讀好，打開就不會先看到舊畫面。 */
   const giftLayerEl = $('#giftLayer');
-  const loadGift = () => { renderGiftRules().catch((err) => console.warn('gift', err)); renderGiftWallet().catch((err) => console.warn('gift wallet', err)); };
+  const loadGift = () => { renderGiftRules().catch((err) => console.warn('gift', err)); };
+  // 待收禮物 → 禮物中心
+  $('[data-w-pending]', $('#walletLayer')).onclick = () => { $('#walletLayer').hidden = true; $('#openGift').click(); $('[data-gift-sub="center"]')?.click(); };
   $('#openGift').addEventListener('click', () => { if (!requireLogin()) return; loadGift(); });
   $$('.gift-subtab').forEach((tab) => tab.addEventListener('click', () => { if (tab.dataset.giftSub === 'history') renderGiftHistory(); }));
 
@@ -1446,7 +1448,7 @@
     requestAnimationFrame(step);
   }
 
-  $('#openWallet').addEventListener('click', () => renderWallet());
+  $('#openWallet').addEventListener('click', () => { renderWallet(); renderWalletMetrics().catch((err) => console.warn('wallet metrics', err)); });
 
   // ---------- 活動輪播、獎勵活動、公告（後台有資料才取代展示內容） ----------
   async function loadBanners() {
@@ -1660,7 +1662,7 @@
   const missionPanel = $('[data-activity-panel="missions"]');
   const familyPanel = $('[data-activity-panel="family"]');
   let msData = null, msTab = 'daily', msTabPicked = false;
-  // 新手 7 天任務（GD_BO newbie.ts）：註冊當天第 1 天，逐日解鎖
+  // 新手任務（GD_BO newbie.ts，最多 14 天）：註冊當天第 1 天，逐日解鎖
   const NB_ICON = { PHONE: '📱', ROUNDS: '🎰', WAGER: '💰', GAMES: '🎮', CHECKINS: '📅', FAMILY: '👨‍👩‍👧', DEPOSIT: '💎', ALL_DONE: '🏆' };
   const nbCard = (t, today) => {
     const pct = Math.min(100, Math.floor((t.progress / t.target) * 100));
@@ -1676,7 +1678,7 @@
   const nbList = (nb) => {
     const left = Math.max(0, Date.parse(nb.endsAt) - Date.now());
     const d = Math.floor(left / 86_400_000), h = Math.floor((left % 86_400_000) / 3_600_000);
-    let html = `<section class="gd-nb-head"><div><b>新手 7 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
+    let html = `<section class="gd-nb-head"><div><b>新手 ${nb.lastDay || 7} 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
     let lastDay = 0;
     for (const t of nb.tasks) {
       if (t.day !== lastDay) { lastDay = t.day; html += `<div class="gd-nb-day ${t.day === nb.day ? 'today' : ''}">第 ${t.day} 天${t.day === nb.day ? '・今天' : ''}</div>`; }

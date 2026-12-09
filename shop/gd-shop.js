@@ -1,7 +1,8 @@
 /* GD 商城與D鑽商城（大廳）：只負責顯示，方案、獎池、機率、單曲、分享規則都由後台（GDBO）提供。
- * - GD 商城：方案改讀 GET /shop/products（登入：/me/shop/products，含首購倍數）；分 G幣、D鑽兩頁。
+ * - GD 商城：方案改讀 GET /shop/products（登入：/me/shop/products，含首購倍數）；分 G幣、D鑽、Club抽卡三頁。
+ *   G幣頁最上面是月卡（金卡、龍卡；GET /me/month-cards）：購買走一般訂單，生效中每天按「領取」（POST /me/month-cards/:type/claim），沒領作廢。
  *   點方案 → 選付款方式時建立訂單（POST /me/shop/orders）→ 付款。金流還沒接：DEV 用「確認付款（測試）」呼叫 /dev/shop/orders/:id/pay。
- * - D鑽商城（GD 禮物 → 原「轉點」分頁）：獎池、公開機率、保底進度、單抽／十連、結果（卡片用卡冊閃卡觀看器、單曲可試聽）、分享到家族。
+ * - Club抽卡（原 D鑽商城，商城第 3 分頁）：獎池、公開機率、保底進度、單抽／十連、結果（卡片用卡冊閃卡觀看器、單曲可試聽）、分享到家族。
  * - 家族聊天室的分享訊息：點開 → POST /me/shares/:id/open（看卡面或聽歌，符合條件領 G幣紅利）。
  * 需要 gd-api.js（window.GD_API）；gd-live.js 提供 window.GDRefresh（更新餘額）。
  */
@@ -34,7 +35,7 @@
 
   const css = `
 .shop-balance>b:first-of-type{margin-left:auto}.shop-balance>b+b{color:#7ad8ff;margin-left:14px}
-.gds-tabs{display:flex;gap:6px;margin:0 0 10px}.gds-tabs button{flex:1;border:1px solid #4e578c;background:#111838;color:#aeb8e8;border-radius:999px;padding:8px;font:inherit;font-weight:900;cursor:pointer}
+.gds-tabs{display:flex;gap:6px;margin:12px 16px 0}.shop-card:has([data-shop-page="methods"].active) .gds-tabs,.shop-card:has([data-shop-page="payment"].active) .gds-tabs{display:none}.gds-tabs button{flex:1;min-width:0;border:1px solid #4e578c;background:#111838;color:#aeb8e8;border-radius:999px;padding:8px 4px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}
 .gds-tabs button.on{background:linear-gradient(100deg,#783dff,#ff3d9e);color:#fff;border-color:#ff6ec7}
 .credit-option .gds-badge{position:absolute;top:8px;right:8px;font-size:11px;font-weight:900;color:#4a2b00;background:linear-gradient(#ffe9a0,#ffb63c);border-radius:6px;padding:2px 6px}
 .credit-option{position:relative}.gds-tabs .gd-ic{margin-right:4px}
@@ -81,7 +82,30 @@
 @keyframes gds-in{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
 .gds-close{margin-top:14px;border:0;border-radius:999px;padding:10px 26px;font:inherit;font-weight:900;background:linear-gradient(180deg,#ffd166,#f4a51c);color:#4a2b00;cursor:pointer}
 .msg.share{display:block;text-align:left;cursor:pointer;border:1px solid #ff70c8;background:linear-gradient(135deg,#2a1450,#14183a);color:#f8faff;border-radius:12px;padding:8px 10px;margin:6px 0;font:inherit;width:100%}
-.msg.share small{display:block;color:#aeb8e8}.msg.share em{font-style:normal;color:#ffd166;font-weight:900}`;
+.msg.share small{display:block;color:#aeb8e8}.msg.share em{font-style:normal;color:#ffd166;font-weight:900}
+.gds-ftd{position:fixed;z-index:24;right:max(10px,calc(50% - 260px));bottom:calc(var(--bottom,64px) + env(safe-area-inset-bottom) + 62px);display:flex;flex-direction:column;align-items:center;gap:1px;min-width:74px;padding:7px 9px 6px;border:2px solid #ffe08a;border-radius:16px;background:linear-gradient(160deg,#ff5a3c,#c3121f 60%,#7d0a1d);color:#fff;font:inherit;line-height:1.1;cursor:pointer;box-shadow:0 6px 16px #5a000077,0 0 0 3px #ff9e2244;animation:gds-ftd 2.4s ease-in-out infinite}
+.gds-ftd[hidden]{display:none}
+.gds-mc{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
+.gds-mc-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:12px 11px 11px;border-radius:14px;color:#fff;overflow:hidden;box-shadow:0 4px 12px #0007}
+.gds-mc-card.gold{background:linear-gradient(150deg,#7a4b00,#c98a12 45%,#5a3300);border:2px solid #ffd76a}
+.gds-mc-card.dragon{background:linear-gradient(150deg,#4a0710,#b3122a 45%,#2c0410);border:2px solid #ff8a5c}
+.gds-mc-card::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,#fff3 48%,transparent 62%);background-size:300% 100%;animation:gds-sweep 4s ease-in-out infinite}
+.gds-mc-card h4{margin:0;display:flex;align-items:center;justify-content:space-between;font-size:18px;text-shadow:0 2px 0 #0006}
+.gds-mc-card h4 em{font-style:normal;font-size:11px;font-weight:900;color:#4a2b00;background:linear-gradient(#ffe9a0,#ffb63c);border-radius:6px;padding:2px 6px}
+.gds-mc-total{font-size:13px;color:#fff3c4}.gds-mc-total b{font-size:19px;color:#fff;display:block;line-height:1.1}
+.gds-mc-card ul{margin:2px 0;padding:0;list-style:none;font-size:12px;line-height:1.55;color:#ffeccc}.gds-mc-card li b{color:#fff}
+.gds-mc-st{font-size:12px;font-weight:900;color:#ffe9a8;min-height:16px}.gds-mc-st.on{color:#7dffc4}
+.gds-mc-card button{position:relative;z-index:1;border:0;border-radius:10px;padding:8px 4px;font:inherit;font-weight:900;font-size:14px;cursor:pointer;color:#4a2b00;background:linear-gradient(180deg,#fff1a8,#ffbf3c);box-shadow:0 3px 0 #9a5a00}
+.gds-mc-card button.claim{color:#fff;background:linear-gradient(180deg,#3ee89c,#0f9d63);box-shadow:0 3px 0 #06603b;animation:gds-ftd 1.6s ease-in-out infinite}
+.gds-mc-card button:disabled{opacity:.55;animation:none;cursor:default}
+.gds-mc-card .renew{white-space:nowrap;background:#0005;color:#ffe9a8;box-shadow:none;border:1px solid #ffe9a866;font-size:12px;padding:5px 4px}
+@media (max-width:420px){.gds-tabs button{font-size:14px;padding-left:2px;padding-right:2px}.gds-tabs .gd-ic{margin-right:2px}}
+.gds-mc-note{grid-column:1/-1;margin:0;font-size:11px;line-height:1.5;color:#aeb8e8}.gds-mc-note b{color:#ffd166}
+@media (prefers-reduced-motion:reduce){.gds-mc-card::after,.gds-mc-card button.claim{animation:none}}
+.gds-ftd small{font-size:11px;font-weight:800;color:#ffe9a8}.gds-ftd b{font-size:17px;font-weight:900;color:#fff3b0;text-shadow:0 2px 0 #7a0010}.gds-ftd time{font-size:11px;font-variant-numeric:tabular-nums;background:#0006;border-radius:999px;padding:1px 7px;margin-top:2px}
+@keyframes gds-ftd{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.gds-ftd{animation:none}}
+.gds-ftd-tag{display:block;margin-top:4px;font-size:12px;font-weight:800;color:#ffd166}`;
   const style = document.createElement('style'); style.textContent = css; document.head.append(style);
 
   // ---------- GD 商城 ----------
@@ -93,28 +117,39 @@
   const grid = $('#creditGrid');
   const plansPage = $('[data-shop-page="plans"]');
   const tabs = document.createElement('div'); tabs.className = 'gds-tabs';
-  tabs.innerHTML = `<button type="button" data-kind="GCOIN">${IC('G')}G幣</button><button type="button" data-kind="DIAMOND">${IC('D')}D鑽</button>`;
+  // 商城三個分頁：G幣方案、D鑽方案、Club抽卡（原 D鑽商城；原本在禮物頁）
+  tabs.innerHTML = `<button type="button" data-kind="GCOIN">${IC('G')}G幣</button><button type="button" data-kind="DIAMOND">${IC('D')}D鑽</button><button type="button" data-kind="GACHA">${IC('D')}Club抽卡</button>`;
+  let shopView = 'plans';
   if (plansPage && grid) {
-    plansPage.insertBefore(tabs, plansPage.firstChild);
+    plansPage.parentNode.insertBefore(tabs, plansPage);
     const title = $('.shop-section-title', plansPage); if (title) title.remove();
   }
-  tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-kind]'); if (b) { kind = b.dataset.kind; renderProducts(); } });
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kind]');
+    if (!b) return;
+    if (b.dataset.kind === 'GACHA') { showGacha(); return; }
+    kind = b.dataset.kind; shopView = 'plans';
+    window.showShop && window.showShop('plans');
+    renderProducts();
+  });
   const unit = (k) => (k === 'DIAMOND' ? 'D鑽' : 'G幣');
   function renderProducts() {
-    $$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.kind === kind));
+    $$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.kind === (shopView === 'gacha' ? 'GACHA' : kind)));
     if (!grid) return;
-    const list = products.filter((p) => p.kind === kind);
+    const list = products.filter((p) => p.kind === kind && !p.cardType);
     list.sort((a, b) => a.priceNtd - b.priceNtd);
-    grid.innerHTML = list.length ? list.map((p, i) => {
+    grid.innerHTML = (kind === 'GCOIN' ? monthCardsHtml() : '') + (list.length ? list.map((p, i) => {
       const badge = p.badge && p.firstAvailable !== false ? `<em class="gds-badge">${esc(p.badge)}</em>` : '';
       const amount = `${IC(kind === 'DIAMOND' ? 'D' : 'G')}${num(p.credit)}${p.credit !== p.amount + p.bonus ? `<span class="gds-old">${num(p.amount + p.bonus)}</span>` : ''}`;
       const price = `NT$ ${num(p.priceNtd)}${p.soldOut ? '・已達限購' : ''}`;
       const [back, tier] = tierOf(p, list.length - 1 - i);
       return `<button class="credit-option gds-tier" data-product="${p.id}" style="--back:url(shop/card-backs/card_back_${back}.svg)"${p.soldOut ? ' disabled' : ''}>${badge}<span class="gds-tier-info"><small>${tier}</small><b>${amount}</b><span>${price}</span></span></button>`;
     }).join('')
-      : '<p class="shop-note">目前沒有上架的方案</p>';
+      : '<p class="shop-note">目前沒有上架的方案</p>');
+    $$('[data-mc-claim]', grid).forEach((b) => b.onclick = () => claimMonthCard(b));
     $$('[data-product]', grid).forEach((b) => b.onclick = () => {
       selected = products.find((p) => String(p.id) === b.dataset.product); order = null;
+      if (!selected) return;
       $('#selectedCredit').textContent = num(selected.credit);
       const u = $('#selectedCredit')?.nextElementSibling; if (u) u.textContent = unit(selected.kind);
       $('#paymentAmount').textContent = num(selected.priceNtd);
@@ -127,9 +162,60 @@
       products = r.products || [];
       renderProducts();
     } catch (e) { /* 留著原本畫面 */ }
+    loadMonthCards();
+  }
+
+  // ---------- 月卡（金卡、龍卡）：G幣頁最上面 ----------
+  let monthCards = null; // { cards, giftLocked }；未登入時用公開方案組出來
+  function monthCardsHtml() {
+    const list = monthCards ? monthCards.cards : products.filter((p) => p.cardType).map((p) => ({
+      type: p.cardType, productId: p.id, name: p.name, badge: p.badge, priceNtd: p.priceNtd, instant: p.amount, daily: p.cardDaily, days: p.cardDays,
+      total: p.amount + p.cardDaily * p.cardDays, active: false, daysLeft: 0, claimedToday: false,
+    }));
+    if (!list.length) return '';
+    const cls = (t) => (t === 'GOLD' ? 'gold' : 'dragon');
+    const card = (c) => {
+      const buy = `<button type="button" data-product="${c.productId}"${c.active ? ' class="renew"' : ''}>${c.active ? `續購 NT$${num(c.priceNtd)}` : `NT$ ${num(c.priceNtd)} 購買`}</button>`;
+      const claim = c.active ? `<button type="button" class="claim" data-mc-claim="${esc(c.type)}"${c.claimedToday ? ' disabled' : ''}>${c.claimedToday ? '今日已領' : `領取 ${num(c.daily)}`}</button>` : '';
+      return `<div class="gds-mc-card ${cls(c.type)}"><h4>${esc(c.name)}<em>${esc(c.badge || '月卡')}</em></h4>
+        <div class="gds-mc-total">${c.days} 天共可得<b>${IC('G')}${num(c.total)}</b></div>
+        <ul><li>立即獲得 <b>${num(c.instant)}</b></li><li>每天登入領 <b>${num(c.daily)}</b></li></ul>
+        <div class="gds-mc-st${c.active ? ' on' : ''}">${c.active ? `生效中・剩 ${c.daysLeft} 天` : '每天要登入領，沒領作廢'}</div>${claim}${buy}</div>`;
+    };
+    const locked = monthCards && monthCards.giftLocked > 0 ? `尚需投注 <b>${num(monthCards.giftLocked)}</b> G幣才能送出。` : '';
+    return `<div class="gds-mc">${list.map(card).join('')}<p class="gds-mc-note">同一種月卡只有一張生效，再買延長天數。月卡 G幣可以直接下注，投注同額後才能贈送或在卡片市集使用。${locked}</p></div>`;
+  }
+  async function loadMonthCards() {
+    if (!logged()) { monthCards = null; return; }
+    try { monthCards = await call('/me/month-cards'); } catch (e) { return; }
+    if (kind === 'GCOIN' && shopView === 'plans') renderProducts();
+    return monthCards;
+  }
+  async function claimMonthCard(b) {
+    if (!logged()) return toast('請先登入');
+    b.disabled = true;
+    try {
+      const r = await call(`/me/month-cards/${encodeURIComponent(b.dataset.mcClaim)}/claim`, { method: 'POST' });
+      toast(`領取成功 +${num(r.coins)} G幣`);
+      refreshWallet();
+    } catch (e) {
+      toast(e.code === 'ERR_MONTH_CARD_CLAIMED' ? '今天已經領過了' : e.code === 'ERR_MONTH_CARD_NOT_ACTIVE' ? '月卡已到期' : e.message);
+    }
+    loadMonthCards();
+  }
+  // 登入後提醒：有生效中的月卡今天還沒領
+  {
+    let tries = 0;
+    const wait = async () => {
+      if (!logged()) { if (++tries < 40) setTimeout(wait, 500); return; }
+      const st = await loadMonthCards();
+      const todo = st && st.cards.filter((c) => c.active && !c.claimedToday);
+      if (todo && todo.length) toast(`${todo.map((c) => c.name).join('、')}今天的 G幣還沒領，到商城 G幣頁領取`);
+    };
+    wait();
   }
   const openShopBtn = $('#openShop');
-  if (openShopBtn) openShopBtn.addEventListener('click', () => { kind = 'DIAMOND'; loadProducts(); });
+  if (openShopBtn) openShopBtn.addEventListener('click', () => { kind = 'DIAMOND'; shopView = 'plans'; loadProducts(); });
   // 從遊戲「餘額不足 → 前往儲值」回來：網址帶 ?shop=gcoin（或 diamond）就直接打開商城的那一頁
   {
     const q = new URLSearchParams(location.search);
@@ -159,11 +245,16 @@
     if (!selected) { window.showShop && window.showShop('plans'); return; }
     if (!logged()) { toast('請先登入'); window.showShop && window.showShop('plans'); return; }
     try {
-      order = await call('/me/shop/orders', { method: 'POST', body: { productId: selected.id } });
+      order = selected.ftdPopupId
+        ? await call('/me/shop/first-offer/orders', { method: 'POST', body: { popupId: selected.ftdPopupId } })
+        : await call('/me/shop/orders', { method: 'POST', body: { productId: selected.id } });
       if (rows[1]) rows[1].textContent = order.id.slice(0, 8).toUpperCase();
       if (rows[0]) rows[0].textContent = 'NT$ ' + num(order.priceNtd);
       if (payButton) payButton.disabled = false;
-    } catch (e) { toast(e.code === 'ERR_PRODUCT_LIMIT' ? '這個方案已達購買上限' : e.message); }
+    } catch (e) {
+      if (e.code === 'ERR_FIRST_DEPOSIT_UNAVAILABLE') { toast('首儲優惠已結束'); loadFirstOffer(); window.showShop && window.showShop('plans'); return; }
+      toast(e.code === 'ERR_PRODUCT_LIMIT' ? '這個方案已達購買上限' : e.message);
+    }
   }));
   if (payButton) payButton.onclick = async () => {
     if (!logged()) return toast('請先登入');
@@ -171,14 +262,19 @@
     payButton.disabled = true; payButton.textContent = '處理中…';
     try {
       const r = await call(`/dev/shop/orders/${order.id}/pay`, { method: 'POST' });
+      const ftdPaid = !!(selected && selected.ftdPopupId);
+      // 任何一筆儲值完成，首儲優惠就消失
+      firstOffer = null; renderFirstOffer();
       const rows = $$('.pay-detail .pay-row b');
       if (rows[2]) { rows[2].textContent = '付款成功 ✓'; rows[2].style.color = '#2fe39a'; }
       payButton.textContent = '已完成付款';
       refreshWallet();
+      const boughtCard = selected && selected.cardType;
+      if (boughtCard) loadMonthCards();
       $('.pay-result')?.remove();
-      $('.pay-detail').insertAdjacentHTML('beforeend', `<div class="pay-result"><b>購買成功 +${num(r.credit)} ${r.kind === 'DIAMOND' ? 'D鑽' : 'G幣'}</b><small>${r.firstPurchase ? '首購加倍已套用' : ''}</small><div><button type="button" data-pay-again>再買一筆</button>${r.kind === 'DIAMOND' ? '<button type="button" class="ghost" data-go-gacha>前往D鑽商城</button>' : ''}</div></div>`);
+      $('.pay-detail').insertAdjacentHTML('beforeend', `<div class="pay-result"><b>購買成功 +${num(r.credit)} ${r.kind === 'DIAMOND' ? 'D鑽' : 'G幣'}</b><small>${boughtCard ? `${esc(selected.name)}已生效，記得每天登入領取` : ftdPaid ? '首儲優惠已套用' : r.firstPurchase ? '首購加倍已套用' : ''}</small><div><button type="button" data-pay-again>再買一筆</button>${r.kind === 'DIAMOND' ? '<button type="button" class="ghost" data-go-gacha>前往Club抽卡</button>' : ''}</div></div>`);
       $('[data-pay-again]').onclick = () => { $('.pay-result')?.remove(); loadProducts(); window.showShop && window.showShop('plans'); };
-      const go = $('[data-go-gacha]'); if (go) go.onclick = () => { $('#shopLayer').hidden = true; openGacha(); };
+      const go = $('[data-go-gacha]'); if (go) go.onclick = () => { $('.pay-result')?.remove(); showGacha(); };
       order = null;
     } catch (e) {
       toast(e.code === 'ERR_NOT_FOUND' ? '金流尚未開放，請稍後再試' : e.message);
@@ -186,10 +282,72 @@
     }
   };
 
-  // ---------- D鑽商城 ----------
-  const gTab = $('[data-gift-main="transfer"]');
-  const gPage = $('[data-gift-page="transfer"]');
-  if (gTab) gTab.textContent = 'D鑽商城';
+  // ---------- 首儲優惠（GDBO 商城訂單彈窗 FIRST_DEPOSIT）：還沒儲值過的會員，大廳右下常駐入口＋倒數 ----------
+  let firstOffer = null, ftdChecked = false, ftdTimer = 0;
+  const ftdBtn = document.createElement('button');
+  ftdBtn.type = 'button'; ftdBtn.className = 'gds-ftd'; ftdBtn.hidden = true;
+  document.body.append(ftdBtn);
+  const left = (iso) => {
+    const ms = Date.parse(iso) - Date.now();
+    if (ms <= 0) return '';
+    const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000), s = Math.floor((ms % 60_000) / 1000);
+    const two = (n) => String(n).padStart(2, '0');
+    return d ? `${d}天 ${two(h)}:${two(m)}` : `${two(h)}:${two(m)}:${two(s)}`;
+  };
+  function renderFirstOffer() {
+    clearInterval(ftdTimer);
+    const o = firstOffer;
+    if (!o || (o.expiresAt && !left(o.expiresAt))) { ftdBtn.hidden = true; return; }
+    const head = o.bonusPct ? `+${o.bonusPct}%` : 'NT$' + num(o.priceNtd);
+    const tick = () => {
+      if (o.expiresAt && !left(o.expiresAt)) { firstOffer = null; ftdBtn.hidden = true; clearInterval(ftdTimer); return; }
+      ftdBtn.innerHTML = `<small>${esc(o.title || '首儲優惠')}</small><b>${head}</b>${o.expiresAt ? `<time>${left(o.expiresAt)}</time>` : '<time>限首次儲值</time>'}`;
+    };
+    tick();
+    ftdBtn.hidden = false;
+    if (o.expiresAt) ftdTimer = setInterval(tick, 1000);
+  }
+  async function loadFirstOffer() {
+    if (!logged()) { firstOffer = null; renderFirstOffer(); return; }
+    ftdChecked = true;
+    try { firstOffer = (await call('/me/shop/first-offer')).offer || null; } catch (e) { firstOffer = null; }
+    renderFirstOffer();
+  }
+  const dropFtdTag = () => { const t = $('.gds-ftd-tag'); if (t) t.parentNode.removeChild(t); };
+  ftdBtn.onclick = () => {
+    const o = firstOffer;
+    if (!o || !openShopBtn) return;
+    openShopBtn.click();
+    selected = { id: o.productId, kind: o.kind, priceNtd: o.priceNtd, credit: o.credit, ftdPopupId: o.popupId };
+    order = null;
+    kind = o.kind; renderProducts();
+    $('#selectedCredit').textContent = num(o.credit);
+    const u = $('#selectedCredit')?.nextElementSibling; if (u) u.textContent = unit(o.kind);
+    $('#paymentAmount').textContent = num(o.priceNtd);
+    const box = $('#selectedCredit')?.parentElement;
+    if (box) {
+      dropFtdTag();
+      box.insertAdjacentHTML('beforeend', `<small class="gds-ftd-tag">${esc(o.title || '首儲優惠')}：NT$${num(o.priceNtd)} 原本 ${num(o.baseCredit)}，多送 ${o.bonusPct}%</small>`);
+    }
+    window.showShop && window.showShop('methods');
+  };
+  // 一般方案的「選擇方案」不顯示首儲字樣
+  if (grid) grid.addEventListener('click', dropFtdTag, true);
+  // 登入後第一次檢查；有優惠時每分鐘重查一次（在別處儲值完就消失）
+  setInterval(() => { if (logged() && (!ftdChecked || firstOffer)) loadFirstOffer(); }, 60_000);
+  { let tries = 0; const wait = () => (logged() ? loadFirstOffer() : ++tries < 40 && setTimeout(wait, 500)); wait(); }
+  addEventListener('visibilitychange', () => { if (!document.hidden && logged()) loadFirstOffer(); });
+
+  // ---------- Club抽卡（原 D鑽商城） ----------
+  const gPage = $('[data-shop-page="gacha"]');
+  /** 商城切到「Club抽卡」分頁（不顯示上一頁按鈕）。 */
+  function showGacha() {
+    shopView = 'gacha';
+    window.showShop && window.showShop('gacha');
+    $('.shop-back')?.classList.remove('show');
+    $$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.kind === 'GACHA'));
+    loadGacha();
+  }
   let pools = [], diamonds = 0, busy = false, currency = null;
   async function loadGacha() {
     if (!gPage) return;
@@ -212,7 +370,7 @@
           ${p.pityCount ? `<p>保底：${p.pityCount} 抽內必出 ${esc(p.pityRarity)} 以上卡片（還差 ${left} 抽）</p><div class="gds-pity"><i style="width:${Math.min(100, (p.pitySince / p.pityCount) * 100)}%"></i></div>` : ''}
           <div class="gds-draw"><button type="button" data-draw="${p.id}" data-n="1">單抽<small>${IC('D')} ${num(p.priceSingle)}</small></button><button type="button" data-draw="${p.id}" data-n="10">十連<small>${IC('D')} ${num(p.priceTen)}</small></button></div>
           <button type="button" class="gds-link" data-odds="${p.id}">查看機率</button><div class="gds-odds-box" data-odds-box="${p.id}" hidden></div></div>`;
-      }).join('') : '<div class="gift-blank"><div><strong>D鑽商城</strong><p>獎池準備中，敬請期待。</p></div></div>') +
+      }).join('') : '<div class="gift-blank"><div><strong>Club抽卡</strong><p>獎池準備中，敬請期待。</p></div></div>') +
       '<button type="button" class="gds-link" data-history>我的抽獎紀錄</button><div data-history-box hidden></div>';
     const exBtn = $('[data-ex-dia]', gPage);
     if (exBtn) {
@@ -232,7 +390,7 @@
         } catch (err) { toast(err.message); go.disabled = false; }
       };
     }
-    $('[data-buy-dia]', gPage).onclick = () => { $('#giftLayer').hidden = true; $('#openShop')?.click(); kind = 'DIAMOND'; renderProducts(); };
+    $('[data-buy-dia]', gPage).onclick = () => { kind = 'DIAMOND'; shopView = 'plans'; window.showShop && window.showShop('plans'); renderProducts(); loadProducts(); };
     $$('[data-draw]', gPage).forEach((b) => b.onclick = () => doDraw(Number(b.dataset.draw), Number(b.dataset.n)));
     $$('[data-odds]', gPage).forEach((b) => b.onclick = () => {
       const p = pools.find((x) => String(x.id) === b.dataset.odds), box = $(`[data-odds-box="${b.dataset.odds}"]`, gPage);
@@ -468,12 +626,11 @@
       } catch (e) { toast(e.code === 'ERR_SHARE_NO_FAMILY' ? '加入家族後才能分享' : e.code === 'ERR_SHARE_DAILY_LIMIT' ? '今天的分享次數已用完' : e.message); }
     });
   }
+  /** 從其他地方（音樂播放器、付款完成）打開 Club抽卡：開商城再切到第 3 分頁。 */
   function openGacha() {
-    const g = $('#giftLayer'); if (!g) return;
-    g.hidden = false; gTab?.click();
+    if (openShopBtn) openShopBtn.click();
+    showGacha();
   }
-  if (gTab) gTab.addEventListener('click', loadGacha);
-  $('#openGift')?.addEventListener('click', () => { if (gTab?.classList.contains('active')) loadGacha(); });
 
   // ---------- 家族分享 ----------
   const REWARD = { PAID: (a) => `獲得分享紅利 ${num(a)} G幣！`, CLAIMED: () => '這則分享的紅利已經領過了', OWN_SHARE: () => '這是你自己的分享', VIP_TOO_LOW: () => 'VIP 2 以上才能領分享紅利',
