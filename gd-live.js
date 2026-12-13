@@ -1777,11 +1777,11 @@
   // 「任務中心」（左下）是原本的任務頁；這裡只整理、帶路，領取共用 claimMissions。
   const hubStyle = document.createElement('style');
   hubStyle.textContent = `
-    .gd-hub-fab{position:fixed;z-index:30;right:max(calc((100vw - 540px)/2 + 10px),10px);bottom:calc(var(--bottom) + 14px);width:62px;height:62px;border:2px solid #ffd166;border-radius:20px;padding:0;background:radial-gradient(circle at 50% 30%,#3b2a7a,#141a46 70%);box-shadow:0 4px 0 #0a0f2b,0 0 14px #ff3d9e66;display:grid;place-items:center;cursor:pointer;color:#fff}
-    .gd-hub-fab svg{margin-top:-6px;filter:drop-shadow(0 2px 2px #0007)}
-    .gd-hub-fab b{position:absolute;bottom:3px;left:0;right:0;font-size:11px;font-weight:900;color:#ffd166;text-shadow:0 1px 2px #000}
+    .gd-hub-fab{position:fixed;z-index:30;right:max(calc((100vw - 540px)/2 + 8px),8px);bottom:calc(var(--bottom) + 10px);width:68px;height:74px;border:0;padding:0;background:none;display:grid;place-items:start center;cursor:pointer;color:#fff}
+    .gd-hub-fab img{position:relative;width:64px;height:64px;filter:drop-shadow(0 3px 3px #0009)}
+    .gd-hub-fab b{position:absolute;bottom:0;left:-4px;right:-4px;font-size:12px;font-weight:900;color:#ffd166;text-shadow:0 0 3px #000,0 1px 2px #000}
     .gd-hub-badge{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#ff3d9e;color:#fff;font-style:normal;font-size:12px;font-weight:900;line-height:22px;box-shadow:0 0 8px #ff3d9e}
-    .gd-hub-fab.hot{animation:gdHubWiggle 2.4s ease-in-out infinite}.gd-hub-fab.hot svg{animation:gdHubGlow 1.2s ease-in-out infinite alternate}
+    .gd-hub-fab.hot img{animation:gdHubWiggle 2.4s ease-in-out infinite}
     @keyframes gdHubWiggle{0%,70%,100%{transform:rotate(0)}74%{transform:rotate(-12deg) scale(1.08)}80%{transform:rotate(10deg) scale(1.08)}86%{transform:rotate(-6deg)}92%{transform:rotate(4deg)}}
     @keyframes gdHubGlow{from{filter:drop-shadow(0 0 2px #ffd16688)}to{filter:drop-shadow(0 0 10px #ffd166)}}
     .gd-hub-layer .activity-card{display:flex;flex-direction:column}
@@ -1809,7 +1809,7 @@
     @keyframes gdHubReady{0%,100%{box-shadow:0 0 0 #ffd16600}50%{box-shadow:0 0 14px #ffd166aa}}
     @keyframes gdHubShine{0%{left:-60%}60%,100%{left:120%}}
     .gd-hub-empty{color:#8d97c7;text-align:center;padding:8px;font-size:13px}
-    @media (prefers-reduced-motion: reduce){.gd-hub-fab.hot,.gd-hub-fab.hot svg,.gd-hub-row.ready,.gd-hub-row.ready:after,.gd-hub-row.ready button{animation:none}}`;
+    @media (prefers-reduced-motion: reduce){.gd-hub-fab.hot img,.gd-hub-row.ready,.gd-hub-row.ready:after,.gd-hub-row.ready button{animation:none}}`;
   document.head.appendChild(hubStyle);
 
   const hubFab = $('#openRewardHub');
@@ -1827,8 +1827,10 @@
   // 每 30 天一張卡（財神→羅馬→海盜→農場→惡魔→雷神 輪兩輪），30 片碎片合成；碎片來自挖寶與任務第 5／10 次。
   const DR_GAMES = { 91009: '財神', 91006: '羅馬競技場', 91005: '金銀島', 91007: '開心農場', 91008: '惡魔偵探', 91004: '雷神索爾' };
   const TERRAIN = { SAND: '砂岩', GRASS: '草地', ICE: '冰原', VOLCANO: '火山' };
-  // 金幣、石頭用 CSS 畫（部分手機字型沒有 🪙／🪨）
-  const DIG_ICON = { COINS: '<b class="gd-dig-coin">G</b>', DIAMONDS: '💎', FRAGMENT: '🧩', CHEST: '🎁', EMPTY: '<b class="gd-dig-rock"></b>' };
+  // 挖寶美術圖（icons/dig/）：1,000 G 一枚金幣、3,000 G 一疊、大獎金幣山、綁定D鑽、碎片、開箱、石頭
+  const DIG_IMG = { COINS: 'coin', DIAMONDS: 'diamond', FRAGMENT: 'fragment', CHEST: 'chest-open', EMPTY: 'rock' };
+  const digIcon = (c) => `<img src="icons/dig/${c.big ? 'jackpot' : c.kind === 'COINS' && c.amount >= 3000 ? 'coins' : DIG_IMG[c.kind] || 'rock'}.webp" alt="">`;
+  const FRAG_ICO = '<img class="gd-dig-ico" src="icons/dig/fragment.webp" alt="碎片">';
   const drStyle = document.createElement('style');
   drStyle.textContent = `
     .gd-dr-wallet{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -1842,11 +1844,13 @@
     .gd-dr-art em{position:absolute;inset:auto 0 0;padding:2px;text-align:center;font-style:normal;font-weight:900;font-size:12px;background:#000a;color:#ffd166}
     .gd-dr-art i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:34px;color:#ffd166;text-shadow:0 0 8px #000}
     .gd-dr-info h5{margin:0;font-size:16px;color:#fff}.gd-dr-info small{display:block;color:#c7cdf5;font-size:12px;margin-top:3px}
-    .gd-dr-frag{position:relative;height:22px;border-radius:11px;background:#0b1026;border:2px solid #ffd166;margin-top:8px;overflow:hidden}
+    .gd-dr-frag{position:relative;height:34px;margin-top:6px;background:url(icons/dig/bar.webp) center/100% 100% no-repeat}
+    .gd-dr-frag>div{position:absolute;left:10%;right:11.5%;top:31%;bottom:25%;border-radius:6px;overflow:hidden}
     .gd-dr-frag span{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ffb703,#ffd166,#fff3b0);transition:width .8s cubic-bezier(.2,.9,.3,1.2)}
-    .gd-dr-frag em{position:relative;display:block;text-align:center;font-style:normal;font-weight:900;font-size:13px;line-height:18px;color:#3a1d05;text-shadow:0 0 3px #fff}
+    .gd-dr-frag em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px;font-style:normal;font-weight:900;font-size:13px;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000}
+    .gd-dig-ico{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
     .gd-dr-dig{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;width:100%;padding:10px 12px;border-radius:16px;border:2px solid #7a5a2a;background:linear-gradient(135deg,#4a3218,#2a1c10);color:#fff;font:inherit;text-align:left;cursor:pointer}
-    .gd-dr-dig i{font-style:normal;font-size:34px;text-align:center}.gd-dr-dig b{display:block;font-size:15px}.gd-dr-dig small{display:block;font-size:12px;color:#e8d2a8}
+    .gd-dr-dig i{display:block;height:48px;background:url(icons/dig/shovel.webp) center/contain no-repeat}.gd-dr-dig b{display:block;font-size:15px}.gd-dr-dig small{display:block;font-size:12px;color:#e8d2a8}
     .gd-dr-dig em{font-style:normal;font-weight:900;border-radius:999px;padding:6px 14px;background:#5a4630;color:#d8c4a0}
     .gd-dr-dig.hot{border-color:#ffd166;animation:gdHubReady 1.6s ease-in-out infinite}.gd-dr-dig.hot em{background:linear-gradient(180deg,#ffd166,#f2a516);color:#3a1d05;animation:gdPulse 1.4s ease-in-out infinite}
     .gd-dr-dig.hot i{animation:gdDigSwing .9s ease-in-out infinite;transform-origin:70% 70%}
@@ -1865,17 +1869,20 @@
     .gd-dig-layer{z-index:60}
     .gd-dig-card{width:min(94vw,440px);border-radius:22px;padding:14px 14px 64px;background:#1a1230;border:3px solid #7a5a2a;color:#fff;position:relative}
     .gd-dig-card h3{margin:0 0 4px;text-align:center;color:#ffd166}.gd-dig-head{display:flex;justify-content:space-between;font-size:13px;color:#e8d2a8;margin-bottom:8px}
-    .gd-dig-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px;border-radius:12px;background:#2a1c10;image-rendering:pixelated}
-    .gd-dig-cell{position:relative;aspect-ratio:1;border:0;border-radius:4px;padding:0;cursor:pointer;font:inherit;color:#fff;box-shadow:inset -3px -3px 0 #0004,inset 3px 3px 0 #fff3}
-    .t-SAND .gd-dig-cell{background:linear-gradient(135deg,transparent 60%,#c79a52 60% 70%,transparent 70%),radial-gradient(circle at 30% 30%,#f0cf8a 20%,transparent 21%),#dcb26a}
-    .t-GRASS .gd-dig-cell{background:linear-gradient(#5fbf3a 0 32%,#3f8a26 32% 40%,#8a5a2b 40%),#8a5a2b}
-    .t-ICE .gd-dig-cell{background:linear-gradient(135deg,#ffffffcc 0 18%,transparent 18% 60%,#ffffff55 60% 66%,transparent 66%),#9edcf2}
-    .t-VOLCANO .gd-dig-cell{background:linear-gradient(120deg,transparent 45%,#ff7a1a 45% 50%,transparent 50%),linear-gradient(30deg,transparent 62%,#ffb703 62% 66%,transparent 66%),#4a2a22}
-    .gd-dig-cell.dug{cursor:default;background:#1b120a!important;box-shadow:inset 3px 3px 0 #0008;display:grid;place-items:center;align-content:center}
-    .gd-dig-cell.dug i{font-style:normal;font-size:22px;line-height:1}.gd-dig-cell.dug small{display:block;font-size:9px;color:#ffd166;font-weight:900;line-height:1.1}
-    .gd-dig-coin{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffd166 45%,#d18a06);border:2px solid #8a5a06;color:#7a4300;font-size:12px;font-weight:900;font-style:normal}
-    .gd-dig-rock{display:inline-block;width:22px;height:16px;border-radius:45% 55% 40% 50%;background:linear-gradient(135deg,#9a9a9a,#555);box-shadow:inset -3px -3px 0 #0005}
-    .gd-dig-cell.big{background:radial-gradient(#ffd16688,#1b120a 70%)!important}
+    .gd-dig-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border-radius:12px;overflow:hidden;border:3px solid #5a3a1a;box-shadow:0 4px 0 #2a1a0c,0 6px 14px #0008}
+    /* 整片地面：一張地面圖鋪 3×3 格，每格顯示自己那一塊，格子之間不留縫 */
+    .gd-dig-cell{position:relative;aspect-ratio:1;border:0;padding:0;cursor:pointer;font:inherit;color:#fff;background:0 0/300% 300% repeat;box-shadow:inset 1px 1px 0 #ffffff30,inset -1px -1px 0 #00000038}
+    .t-SAND .gd-dig-cell,.t-VOLCANO .gd-dig-cell{background-image:url(icons/dig/ground-sand.webp)}
+    .t-GRASS .gd-dig-cell{background-image:url(icons/dig/ground-grass.webp)}
+    .t-ICE .gd-dig-cell{background-image:url(icons/dig/ground-ice.webp)}
+    .t-VOLCANO .gd-dig-cell:not(.dug){filter:sepia(1) saturate(5) hue-rotate(-35deg) brightness(.42) contrast(1.4)}
+    .gd-dig-cell:not(.dug):active{filter:brightness(.85)}
+    /* 挖開：比地面低一層的土，上緣有陰影，相鄰的坑連成一片 */
+    .gd-dig-cell.dug{cursor:default;background:#9c6a35;box-shadow:inset 0 9px 8px -5px #0009,inset 6px 0 6px -5px #0006;display:grid;place-items:center;align-content:center}
+    .t-GRASS .gd-dig-cell.dug{background:#7a4a24}.t-ICE .gd-dig-cell.dug{background:#4f7ea6}.t-VOLCANO .gd-dig-cell.dug{background:#3a1f1a}
+    .gd-dig-cell.dug i{display:block;width:72%;line-height:0}.gd-dig-cell.dug i img{width:100%;height:auto;filter:drop-shadow(0 2px 2px #0008)}
+    .gd-dig-cell.dug small{position:absolute;left:0;right:0;bottom:1px;font-size:10px;color:#ffd166;font-weight:900;line-height:1.1;text-shadow:0 0 3px #000,0 1px 2px #000}
+    .gd-dig-cell.dug.big{background-image:radial-gradient(#ffd16688,transparent 70%)}
     .gd-dig-cell.hit{animation:gdDigHit .32s steps(4)}
     .gd-dig-cell.pop i{animation:gdDigPop .5s cubic-bezier(.2,1.6,.4,1)}
     @keyframes gdDigHit{0%{transform:translate(0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-1px)}100%{transform:translate(0)}}
@@ -1883,7 +1890,9 @@
     .gd-dig-msg{margin-top:10px;text-align:center;min-height:22px;color:#ffd166;font-weight:900}
     .gd-dig-legend{margin-top:6px;text-align:center;font-size:11px;color:#a99a80}
     .gd-dig-banner{position:absolute;inset:0;display:grid;place-items:center;border-radius:20px;background:#000b;text-align:center;animation:gdDigPop .5s}
-    .gd-dig-banner b{display:block;font-size:24px;color:#ffd166}.gd-dig-banner small{display:block;margin-top:6px;color:#fff}
+    .gd-dig-banner b{display:block;font-size:24px;color:#ffd166}
+    .gd-dig-ribbon{position:relative;width:min(84vw,360px);aspect-ratio:640/260;margin:0 auto;background:url(icons/dig/banner.webp) center/contain no-repeat}
+    .gd-dig-ribbon b{position:absolute;left:0;right:0;top:51%;font-size:22px;color:#fff;text-shadow:0 2px 0 #7a1010,0 0 6px #000}.gd-dig-banner small{display:block;margin-top:6px;color:#fff}
     .gd-dig-banner .gd-dr-art{margin:10px auto;width:120px}
     @media (prefers-reduced-motion: reduce){.gd-dr-dig.hot,.gd-dr-dig.hot i,.gd-dr-dig.hot em,.gd-dr-task.ready .gd-dr-ring,.gd-dig-cell.hit,.gd-dig-cell.pop i{animation:none}}`;
   document.head.appendChild(drStyle);
@@ -1938,9 +1947,9 @@
     const c = dd.cycle, dg = dd.dig, frag = Math.min(c.fragments, c.need);
     return `<div class="gd-dr-wallet"><span>G幣<b>${coins(me?.mainAvailable || 0)}</b></span><span class="d">D鑽<b>${num(dd.diamonds.paid + dd.diamonds.bound)}${dd.diamonds.bound ? `<small>綁定 ${num(dd.diamonds.bound)}</small>` : ''}</b></span></div>`
       + `<section class="gd-dr-card">${drArt(c, c.granted)}<div class="gd-dr-info"><h5>第 ${c.no} 期・${esc(c.game.name)}卡片</h5><small>${c.startDay.slice(5).replace('-', '/')}–${c.endDay.slice(5).replace('-', '/')}・剩 ${c.daysLeft} 天</small>`
-      + `<div class="gd-dr-frag"><span style="width:${Math.floor((frag / c.need) * 100)}%"></span><em>🧩 ${frag} / ${c.need}</em></div>`
+      + `<div class="gd-dr-frag"><div><span style="width:${Math.floor((frag / c.need) * 100)}%"></span></div><em>${FRAG_ICO} ${frag} / ${c.need}</em></div>`
       + `<small>${c.granted ? '已合成！卡片已放進卡冊' : '碎片：每日挖寶、任務第 5／10 次・期末沒集滿作廢'}</small></div></section>`
-      + `<button class="gd-dr-dig ${dg.charges ? 'hot' : ''}" data-dr-dig><i>⛏️</i><span><b>每日挖寶</b><small>第 ${dg.mapNo} 張・${TERRAIN[dg.terrain]}・已挖 ${dg.cells.filter((x) => x.dug).length}/25・可挖 ${dg.charges} 次</small></span><em>${dg.charges ? '去挖' : '明天再來'}</em></button>`
+      + `<button class="gd-dr-dig ${dg.charges ? 'hot' : ''}" data-dr-dig><i></i><span><b>每日挖寶</b><small>第 ${dg.mapNo} 張・${TERRAIN[dg.terrain]}・已挖 ${dg.cells.filter((x) => x.dug).length}/25・可挖 ${dg.charges} 次</small></span><em>${dg.charges ? '去挖' : '明天再來'}</em></button>`
       + `<section class="gd-hub-sec"><h4>可重複任務<small>每個 10 次</small></h4><div class="gd-dr-tasks">${dd.tasks.map(drTask).join('')}</div></section>`;
   }
   /** 可領的任務次數＋可挖次數（給右下鈕紅點） */
@@ -1992,12 +2001,12 @@
   function closeDig() { digLayer.hidden = true; loadHub().catch(() => {}); }
   function renderDig(msg = '') {
     const d = digState.dig;
-    digLayer.innerHTML = `<div class="gd-dig-card t-${d.terrain}"><h3>⛏️ 每日挖寶・${TERRAIN[d.terrain]}</h3>`
+    digLayer.innerHTML = `<div class="gd-dig-card t-${d.terrain}"><h3>每日挖寶・${TERRAIN[d.terrain]}</h3>`
       + `<div class="gd-dig-head"><span>第 ${d.mapNo} 張・已挖 ${d.cells.filter((x) => x.dug).length}/25</span><span>可挖 <b style="color:#ffd166">${d.charges}</b> 次（最多存 ${d.maxCharges}）</span></div>`
       + `<div class="gd-dig-grid">${d.cells.map((c, i) => (c.dug
-        ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}"><i>${DIG_ICON[c.kind]}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
-        : `<button class="gd-dig-cell" data-cell="${i}" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
-      + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天登入 +1 次・挖完 25 格送 ${coins(d.clearReward.coins)} G＋🧩×${d.clearReward.fragments}，換下一張地圖</div>`
+        ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}"><i>${digIcon(c)}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
+        : `<button class="gd-dig-cell" data-cell="${i}" style="background-position:${(i % 5) * 50}% ${Math.floor(i / 5) * 50}%" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
+      + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天登入 +1 次・挖完 25 格送 ${coins(d.clearReward.coins)} G＋${FRAG_ICO}×${d.clearReward.fragments}，換下一張地圖</div>`
       + `<button class="activity-close" aria-label="關閉挖寶">×</button></div>`;
     $('.activity-close', digLayer).onclick = closeDig;
     $$('[data-cell]', digLayer).forEach((b) => (b.onclick = () => digCell(b, Number(b.dataset.cell))));
@@ -2016,7 +2025,7 @@
     try {
       const [r] = await Promise.all([api.call('/missions/daily/dig', { method: 'POST', body: { cell } }), new Promise((ok) => setTimeout(ok, 340))]);
       const k = r.reward.kind;
-      const label = k === 'COINS' || k === 'CHEST' ? `${k === 'CHEST' ? '寶箱開出' : '挖到'} ${coins(r.reward.amount)} G幣！` : k === 'DIAMONDS' ? `挖到 ${num(r.reward.amount)} 綁定D鑽！` : k === 'FRAGMENT' ? '挖到卡片碎片 🧩！' : '只有石頭…明天再試試';
+      const label = k === 'COINS' || k === 'CHEST' ? `${k === 'CHEST' ? '寶箱開出' : '挖到'} ${coins(r.reward.amount)} G幣！` : k === 'DIAMONDS' ? `挖到 ${num(r.reward.amount)} 綁定D鑽！` : k === 'FRAGMENT' ? '挖到卡片碎片！' : '只有石頭…明天再試試';
       // 清圖時先顯示這張圖挖完的樣子，再換圖
       digState = r.cleared ? { ...r.state, dig: { ...digState.dig, cells: digState.dig.cells.map((c, i) => (i === cell ? { dug: true, ...r.reward } : c)), charges: r.state.dig.charges } } : r.state;
       renderDig(label);
@@ -2028,7 +2037,7 @@
         drSound('done');
         const banner = document.createElement('div');
         banner.className = 'gd-dig-banner';
-        banner.innerHTML = `<div><b>🎉 地圖完成！</b><small>+${coins(r.cleared.coins)} G幣　🧩×${r.cleared.fragments}</small><small>下一張：${TERRAIN[r.cleared.nextTerrain]}</small></div>`;
+        banner.innerHTML = `<div><div class="gd-dig-ribbon"><b>地圖完成！</b></div><small>+${coins(r.cleared.coins)} G幣　${FRAG_ICO}×${r.cleared.fragments}</small><small>下一張：${TERRAIN[r.cleared.nextTerrain]}</small></div>`;
         $('.gd-dig-card', digLayer).appendChild(banner);
         await new Promise((ok) => setTimeout(ok, 2000));
         digState = r.state;
