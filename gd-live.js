@@ -384,10 +384,10 @@
     $('.wallet-summary [data-g]').textContent = coins(me.mainAvailable);
     const walletNote = $('.wallet-summary > span');
     if (walletNote) walletNote.textContent = me.inGame ? `另有遊戲中 ${coins(me.inGame)} G幣：離開遊戲後回到主錢包` : 'G幣可自由下注與贈禮・D鑽可到 Club抽卡使用';
-    $('.wallet-summary [data-dia]').textContent = num(me.diamonds || 0);
+    $('.wallet-summary [data-dia]').textContent = num((me.diamonds || 0) + (me.boundDiamonds || 0));
     $('.shop-balance>span').textContent = 'VIP ' + level;
     $('.shop-balance [data-g]').textContent = coins(me.mainAvailable);
-    $('.shop-balance [data-dia]').textContent = num(me.diamonds || 0);
+    $('.shop-balance [data-dia]').textContent = num((me.diamonds || 0) + (me.boundDiamonds || 0));
     if (!$('#walletLayer').hidden) renderWallet();
     if (!giftPrimed || !giftLayerEl.hidden) { giftPrimed = true; loadGift(); }
     syncLobby(level);
@@ -1823,16 +1823,249 @@
   $('.gd-hub-close', hubLayer).onclick = () => (hubLayer.hidden = true);
   hubLayer.addEventListener('click', (e) => { if (e.target === hubLayer) hubLayer.hidden = true; });
 
+  // ---------- 獎勵頁上半：本期卡片碎片、每日挖寶、可重複任務（GDBO /missions/daily） ----------
+  // 每 30 天一張卡（財神→羅馬→海盜→農場→惡魔→雷神 輪兩輪），30 片碎片合成；碎片來自挖寶與任務第 5／10 次。
+  const DR_GAMES = { 91009: '財神', 91006: '羅馬競技場', 91005: '金銀島', 91007: '開心農場', 91008: '惡魔偵探', 91004: '雷神索爾' };
+  const TERRAIN = { SAND: '砂岩', GRASS: '草地', ICE: '冰原', VOLCANO: '火山' };
+  // 金幣、石頭用 CSS 畫（部分手機字型沒有 🪙／🪨）
+  const DIG_ICON = { COINS: '<b class="gd-dig-coin">G</b>', DIAMONDS: '💎', FRAGMENT: '🧩', CHEST: '🎁', EMPTY: '<b class="gd-dig-rock"></b>' };
+  const drStyle = document.createElement('style');
+  drStyle.textContent = `
+    .gd-dr-wallet{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .gd-dr-wallet span{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:14px;background:#0b1026;border:1px solid #35406d;color:#cfd6ff;font-size:13px;min-width:0}
+    .gd-dr-wallet b{margin-left:auto;font-size:16px;color:#ffd166;white-space:nowrap}.gd-dr-wallet .d b{color:#7fe3ff}
+    .gd-dr-wallet small{display:block;font-size:10px;color:#8d97c7;text-align:right}
+    .gd-dr-card{position:relative;display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;padding:12px;border-radius:18px;background:radial-gradient(circle at 20% 0,#5b2ea8,#1a1446 60%);border:2px solid #ffd16688}
+    .gd-dr-art{position:relative;width:96px;aspect-ratio:3/4;border-radius:12px;overflow:hidden;border:3px solid #ffd166;background:#0b1026;box-shadow:0 0 18px #ffd16655}
+    .gd-dr-art img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) brightness(.35);transition:filter .6s}
+    .gd-dr-art.done img{filter:none}
+    .gd-dr-art em{position:absolute;inset:auto 0 0;padding:2px;text-align:center;font-style:normal;font-weight:900;font-size:12px;background:#000a;color:#ffd166}
+    .gd-dr-art i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:34px;color:#ffd166;text-shadow:0 0 8px #000}
+    .gd-dr-info h5{margin:0;font-size:16px;color:#fff}.gd-dr-info small{display:block;color:#c7cdf5;font-size:12px;margin-top:3px}
+    .gd-dr-frag{position:relative;height:22px;border-radius:11px;background:#0b1026;border:2px solid #ffd166;margin-top:8px;overflow:hidden}
+    .gd-dr-frag span{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ffb703,#ffd166,#fff3b0);transition:width .8s cubic-bezier(.2,.9,.3,1.2)}
+    .gd-dr-frag em{position:relative;display:block;text-align:center;font-style:normal;font-weight:900;font-size:13px;line-height:18px;color:#3a1d05;text-shadow:0 0 3px #fff}
+    .gd-dr-dig{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;width:100%;padding:10px 12px;border-radius:16px;border:2px solid #7a5a2a;background:linear-gradient(135deg,#4a3218,#2a1c10);color:#fff;font:inherit;text-align:left;cursor:pointer}
+    .gd-dr-dig i{font-style:normal;font-size:34px;text-align:center}.gd-dr-dig b{display:block;font-size:15px}.gd-dr-dig small{display:block;font-size:12px;color:#e8d2a8}
+    .gd-dr-dig em{font-style:normal;font-weight:900;border-radius:999px;padding:6px 14px;background:#5a4630;color:#d8c4a0}
+    .gd-dr-dig.hot{border-color:#ffd166;animation:gdHubReady 1.6s ease-in-out infinite}.gd-dr-dig.hot em{background:linear-gradient(180deg,#ffd166,#f2a516);color:#3a1d05;animation:gdPulse 1.4s ease-in-out infinite}
+    .gd-dr-dig.hot i{animation:gdDigSwing .9s ease-in-out infinite;transform-origin:70% 70%}
+    @keyframes gdDigSwing{0%,100%{transform:rotate(0)}50%{transform:rotate(-28deg)}}
+    .gd-dr-tasks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px}
+    .gd-dr-task{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none;color:#f8faff;font:inherit;cursor:pointer;min-width:0}
+    .gd-dr-ring{position:relative;width:78px;height:78px;border-radius:50%;padding:6px;background:conic-gradient(#ff3d9e var(--p),#2b3566 0)}
+    .gd-dr-ring>span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#151b3d;border:2px solid #0b1026}
+    .gd-dr-ring img{width:100%;height:100%;object-fit:cover}.gd-dr-ring>span>i{font-style:normal;font-size:28px}
+    .gd-dr-ring b{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);padding:0 7px;border-radius:9px;background:#0b1026;border:1px solid #ffd166;color:#ffd166;font-size:11px;white-space:nowrap}
+    .gd-dr-task small{font-size:11px;line-height:1.25;color:#c7cdf5;text-align:center;min-height:2.5em;margin-top:6px}
+    .gd-dr-task em{font-style:normal;font-size:11px;color:#8d97c7}
+    .gd-dr-task.ready .gd-dr-ring{background:conic-gradient(#ffd166 100%,#ffd166 0);animation:gdHubReady 1.4s ease-in-out infinite;box-shadow:0 0 14px #ffd166}
+    .gd-dr-task.ready em{color:#3a1d05;background:linear-gradient(180deg,#ffd166,#f2a516);border-radius:999px;padding:2px 8px;font-weight:900}
+    .gd-dr-task.max{opacity:.55}
+    .gd-dig-layer{z-index:60}
+    .gd-dig-card{width:min(94vw,440px);border-radius:22px;padding:14px 14px 64px;background:#1a1230;border:3px solid #7a5a2a;color:#fff;position:relative}
+    .gd-dig-card h3{margin:0 0 4px;text-align:center;color:#ffd166}.gd-dig-head{display:flex;justify-content:space-between;font-size:13px;color:#e8d2a8;margin-bottom:8px}
+    .gd-dig-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px;border-radius:12px;background:#2a1c10;image-rendering:pixelated}
+    .gd-dig-cell{position:relative;aspect-ratio:1;border:0;border-radius:4px;padding:0;cursor:pointer;font:inherit;color:#fff;box-shadow:inset -3px -3px 0 #0004,inset 3px 3px 0 #fff3}
+    .t-SAND .gd-dig-cell{background:linear-gradient(135deg,transparent 60%,#c79a52 60% 70%,transparent 70%),radial-gradient(circle at 30% 30%,#f0cf8a 20%,transparent 21%),#dcb26a}
+    .t-GRASS .gd-dig-cell{background:linear-gradient(#5fbf3a 0 32%,#3f8a26 32% 40%,#8a5a2b 40%),#8a5a2b}
+    .t-ICE .gd-dig-cell{background:linear-gradient(135deg,#ffffffcc 0 18%,transparent 18% 60%,#ffffff55 60% 66%,transparent 66%),#9edcf2}
+    .t-VOLCANO .gd-dig-cell{background:linear-gradient(120deg,transparent 45%,#ff7a1a 45% 50%,transparent 50%),linear-gradient(30deg,transparent 62%,#ffb703 62% 66%,transparent 66%),#4a2a22}
+    .gd-dig-cell.dug{cursor:default;background:#1b120a!important;box-shadow:inset 3px 3px 0 #0008;display:grid;place-items:center;align-content:center}
+    .gd-dig-cell.dug i{font-style:normal;font-size:22px;line-height:1}.gd-dig-cell.dug small{display:block;font-size:9px;color:#ffd166;font-weight:900;line-height:1.1}
+    .gd-dig-coin{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffd166 45%,#d18a06);border:2px solid #8a5a06;color:#7a4300;font-size:12px;font-weight:900;font-style:normal}
+    .gd-dig-rock{display:inline-block;width:22px;height:16px;border-radius:45% 55% 40% 50%;background:linear-gradient(135deg,#9a9a9a,#555);box-shadow:inset -3px -3px 0 #0005}
+    .gd-dig-cell.big{background:radial-gradient(#ffd16688,#1b120a 70%)!important}
+    .gd-dig-cell.hit{animation:gdDigHit .32s steps(4)}
+    .gd-dig-cell.pop i{animation:gdDigPop .5s cubic-bezier(.2,1.6,.4,1)}
+    @keyframes gdDigHit{0%{transform:translate(0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-1px)}100%{transform:translate(0)}}
+    @keyframes gdDigPop{0%{transform:scale(0) translateY(10px)}100%{transform:scale(1)}}
+    .gd-dig-msg{margin-top:10px;text-align:center;min-height:22px;color:#ffd166;font-weight:900}
+    .gd-dig-legend{margin-top:6px;text-align:center;font-size:11px;color:#a99a80}
+    .gd-dig-banner{position:absolute;inset:0;display:grid;place-items:center;border-radius:20px;background:#000b;text-align:center;animation:gdDigPop .5s}
+    .gd-dig-banner b{display:block;font-size:24px;color:#ffd166}.gd-dig-banner small{display:block;margin-top:6px;color:#fff}
+    .gd-dig-banner .gd-dr-art{margin:10px auto;width:120px}
+    @media (prefers-reduced-motion: reduce){.gd-dr-dig.hot,.gd-dr-dig.hot i,.gd-dr-dig.hot em,.gd-dr-task.ready .gd-dr-ring,.gd-dig-cell.hit,.gd-dig-cell.pop i{animation:none}}`;
+  document.head.appendChild(drStyle);
+
+  /** 獎勵頁音效（跟 GD 音源的音效音量）：挖掘、進度、完成、大獎、卡片合成。 */
+  let drAudio;
+  function drSound(kind) {
+    const level = window.GDAudio ? GDAudio.sfx : 1;
+    if (!level) return;
+    try {
+      drAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (drAudio.state === 'suspended') drAudio.resume();
+      const t = drAudio.currentTime;
+      const tone = (freq, at, dur, type = 'square', vol = 0.06, slide) => {
+        const o = drAudio.createOscillator(), g = drAudio.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t + at);
+        if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + at + dur);
+        g.gain.setValueAtTime(vol * level, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + dur);
+        o.connect(g).connect(drAudio.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
+      };
+      const noise = (at, dur, vol = 0.25, cutoff = 900) => {
+        const b = drAudio.createBuffer(1, Math.floor(drAudio.sampleRate * dur), drAudio.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+        const s = drAudio.createBufferSource(), f = drAudio.createBiquadFilter(), g = drAudio.createGain();
+        s.buffer = b; f.type = 'lowpass'; f.frequency.value = cutoff; g.gain.value = vol * level;
+        s.connect(f).connect(g).connect(drAudio.destination); s.start(t + at);
+      };
+      if (kind === 'dig') { noise(0, 0.16, 0.35, 1400); tone(140, 0, 0.12, 'triangle', 0.18, 60); }
+      else if (kind === 'rock') { noise(0, 0.25, 0.3, 500); tone(90, 0, 0.2, 'triangle', 0.15, 45); }
+      else if (kind === 'small') { tone(988, 0, 0.15); tone(1319, 0.07, 0.2); }
+      else if (kind === 'gem') { [1568, 2093, 2637].forEach((f, i) => tone(f, i * 0.06, 0.25, 'sine', 0.08)); }
+      else if (kind === 'frag') { tone(660, 0, 0.1, 'triangle', 0.1, 990); tone(1320, 0.1, 0.25, 'sine', 0.07); }
+      else if (kind === 'big') { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.07, 0.3, 'square', 0.06)); noise(0.42, 0.3, 0.12, 5000); }
+      else if (kind === 'progress') { tone(700, 0, 0.08, 'square', 0.04, 1100); }
+      else if (kind === 'done') { [523, 659, 784].forEach((f) => tone(f, 0, 0.5, 'triangle', 0.07)); tone(1047, 0.18, 0.5, 'square', 0.05); }
+      else if (kind === 'card') { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.45, 'square', 0.06)); [523, 659, 784, 1047].forEach((f) => tone(f, 0.66, 1.1, 'triangle', 0.06)); noise(0.66, 0.6, 0.1, 6000); }
+    } catch { /* 不支援音效時略過 */ }
+  }
+
+  const drArt = (c, done) => {
+    const img = catalog.find((g) => g[0] === DR_GAMES[c.game.gameId])?.[7];
+    return `<div class="gd-dr-art ${done ? 'done' : ''}">${img ? `<img src="${esc(img)}" alt="">` : ''}${done ? '' : '<i>?</i>'}<em>${esc(c.card?.rarity || '')} ${esc(c.game.name)}</em></div>`;
+  };
+  const drTask = (t, i) => {
+    const maxed = t.claimed >= t.times, ready = t.claimable > 0;
+    const pct = maxed ? 100 : Math.min(100, Math.floor((t.progress / t.target) * 100));
+    const img = catalog.find((g) => g[0] === DR_GAMES[t.game])?.[7];
+    const left = maxed ? '已完成' : ready ? `領 ${coins(t.claimable * t.reward)}` : `${t.metric === 'WAGER' ? coins(t.progress) : num(t.progress)}/${t.metric === 'WAGER' ? coins(t.target) : num(t.target)}`;
+    return `<button class="gd-dr-task ${ready ? 'ready' : ''} ${maxed ? 'max' : ''}" data-dr-task="${i}"><span class="gd-dr-ring" style="--p:${pct}%"><span>${img ? `<img src="${esc(img)}" alt="">` : `<i>${t.game === 'ALL' ? '🎰' : '🎯'}</i>`}</span><b>${Math.min(t.completions, t.times)}/${t.times}</b></span><small>${esc(t.title)}</small><em>${left}</em></button>`;
+  };
+  function dailyHtml(dd) {
+    const c = dd.cycle, dg = dd.dig, frag = Math.min(c.fragments, c.need);
+    return `<div class="gd-dr-wallet"><span>G幣<b>${coins(me?.mainAvailable || 0)}</b></span><span class="d">D鑽<b>${num(dd.diamonds.paid + dd.diamonds.bound)}${dd.diamonds.bound ? `<small>綁定 ${num(dd.diamonds.bound)}</small>` : ''}</b></span></div>`
+      + `<section class="gd-dr-card">${drArt(c, c.granted)}<div class="gd-dr-info"><h5>第 ${c.no} 期・${esc(c.game.name)}卡片</h5><small>${c.startDay.slice(5).replace('-', '/')}–${c.endDay.slice(5).replace('-', '/')}・剩 ${c.daysLeft} 天</small>`
+      + `<div class="gd-dr-frag"><span style="width:${Math.floor((frag / c.need) * 100)}%"></span><em>🧩 ${frag} / ${c.need}</em></div>`
+      + `<small>${c.granted ? '已合成！卡片已放進卡冊' : '碎片：每日挖寶、任務第 5／10 次・期末沒集滿作廢'}</small></div></section>`
+      + `<button class="gd-dr-dig ${dg.charges ? 'hot' : ''}" data-dr-dig><i>⛏️</i><span><b>每日挖寶</b><small>第 ${dg.mapNo} 張・${TERRAIN[dg.terrain]}・已挖 ${dg.cells.filter((x) => x.dug).length}/25・可挖 ${dg.charges} 次</small></span><em>${dg.charges ? '去挖' : '明天再來'}</em></button>`
+      + `<section class="gd-hub-sec"><h4>可重複任務<small>每個 10 次</small></h4><div class="gd-dr-tasks">${dd.tasks.map(drTask).join('')}</div></section>`;
+  }
+  /** 可領的任務次數＋可挖次數（給右下鈕紅點） */
+  const dailyReady = (dd) => (dd ? dd.tasks.filter((t) => t.claimable > 0).length + (dd.dig.charges > 0 ? 1 : 0) : 0);
+
+  function bindDaily(dd) {
+    // 碎片比上次看到的多：進度條從舊值長到新值，邊長邊響
+    const bar = $('.gd-dr-frag span', hubBody), key = `gd-dr-frag-${dd.cycle.no}`;
+    const prev = Number(localStorage.getItem(key) || 0), cur = Math.min(dd.cycle.fragments, dd.cycle.need);
+    if (bar && cur > prev) {
+      bar.style.width = `${Math.floor((prev / dd.cycle.need) * 100)}%`;
+      setTimeout(() => { bar.style.width = `${Math.floor((cur / dd.cycle.need) * 100)}%`; }, 120);
+      for (let i = 0; i < Math.min(cur - prev, 8); i++) setTimeout(() => drSound('progress'), 200 + i * 90);
+    }
+    try { localStorage.setItem(key, String(cur)); } catch { /* 無痕模式 */ }
+    const dig = $('[data-dr-dig]', hubBody);
+    if (dig) dig.onclick = () => openDig(dd);
+    $$('[data-dr-task]', hubBody).forEach((b) => (b.onclick = async () => {
+      const t = dd.tasks[Number(b.dataset.drTask)];
+      if (t.claimable > 0) {
+        b.disabled = true;
+        try {
+          const from = me.mainAvailable;
+          const r = await api.call(`/missions/daily/tasks/${encodeURIComponent(t.key)}/claim`, { method: 'POST' });
+          drSound(r.fragments ? 'done' : 'small');
+          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await Promise.race([coinBurst(b, $('#openWallet .coin')), new Promise((ok) => setTimeout(ok, 2500))]);
+          countUp($('#balance'), from, from + Number(r.coins));
+          if (r.card) await showCardWon(r.card, r.state.cycle);
+          await refresh();
+        } catch (err) { toast(err.message); }
+        loadHub().catch(() => {});
+        return;
+      }
+      if (t.claimed >= t.times) return;
+      hubLayer.hidden = true;
+      const name = DR_GAMES[t.game];
+      if (name) goToGame(name);
+    }));
+  }
+
+  // ----- 挖寶畫面 -----
+  const digLayer = document.createElement('section');
+  digLayer.className = 'activity-layer gd-dig-layer';
+  digLayer.hidden = true;
+  digLayer.setAttribute('aria-label', '每日挖寶');
+  document.body.appendChild(digLayer);
+  digLayer.addEventListener('click', (e) => { if (e.target === digLayer) closeDig(); });
+  let digState = null, digBusy = false;
+  function closeDig() { digLayer.hidden = true; loadHub().catch(() => {}); }
+  function renderDig(msg = '') {
+    const d = digState.dig;
+    digLayer.innerHTML = `<div class="gd-dig-card t-${d.terrain}"><h3>⛏️ 每日挖寶・${TERRAIN[d.terrain]}</h3>`
+      + `<div class="gd-dig-head"><span>第 ${d.mapNo} 張・已挖 ${d.cells.filter((x) => x.dug).length}/25</span><span>可挖 <b style="color:#ffd166">${d.charges}</b> 次（最多存 ${d.maxCharges}）</span></div>`
+      + `<div class="gd-dig-grid">${d.cells.map((c, i) => (c.dug
+        ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}"><i>${DIG_ICON[c.kind]}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
+        : `<button class="gd-dig-cell" data-cell="${i}" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
+      + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天登入 +1 次・挖完 25 格送 ${coins(d.clearReward.coins)} G＋🧩×${d.clearReward.fragments}，換下一張地圖</div>`
+      + `<button class="activity-close" aria-label="關閉挖寶">×</button></div>`;
+    $('.activity-close', digLayer).onclick = closeDig;
+    $$('[data-cell]', digLayer).forEach((b) => (b.onclick = () => digCell(b, Number(b.dataset.cell))));
+  }
+  function openDig(dd) {
+    digState = dd;
+    digLayer.hidden = false;
+    renderDig(dd.dig.charges ? '點一格開挖！' : '今天的次數用完了，明天登入再來');
+  }
+  async function digCell(btn, cell) {
+    if (digBusy) return;
+    if (!digState.dig.charges) { renderDig('今天的次數用完了，明天登入再來'); drSound('rock'); return; }
+    digBusy = true;
+    btn.classList.add('hit');
+    drSound('dig');
+    try {
+      const [r] = await Promise.all([api.call('/missions/daily/dig', { method: 'POST', body: { cell } }), new Promise((ok) => setTimeout(ok, 340))]);
+      const k = r.reward.kind;
+      const label = k === 'COINS' || k === 'CHEST' ? `${k === 'CHEST' ? '寶箱開出' : '挖到'} ${coins(r.reward.amount)} G幣！` : k === 'DIAMONDS' ? `挖到 ${num(r.reward.amount)} 綁定D鑽！` : k === 'FRAGMENT' ? '挖到卡片碎片 🧩！' : '只有石頭…明天再試試';
+      // 清圖時先顯示這張圖挖完的樣子，再換圖
+      digState = r.cleared ? { ...r.state, dig: { ...digState.dig, cells: digState.dig.cells.map((c, i) => (i === cell ? { dug: true, ...r.reward } : c)), charges: r.state.dig.charges } } : r.state;
+      renderDig(label);
+      const el = $$('.gd-dig-cell', digLayer)[cell];
+      el?.classList.add('pop');
+      drSound(r.reward.big ? 'big' : k === 'DIAMONDS' ? 'gem' : k === 'FRAGMENT' ? 'frag' : k === 'EMPTY' ? 'rock' : 'small');
+      if (r.cleared) {
+        await new Promise((ok) => setTimeout(ok, 900));
+        drSound('done');
+        const banner = document.createElement('div');
+        banner.className = 'gd-dig-banner';
+        banner.innerHTML = `<div><b>🎉 地圖完成！</b><small>+${coins(r.cleared.coins)} G幣　🧩×${r.cleared.fragments}</small><small>下一張：${TERRAIN[r.cleared.nextTerrain]}</small></div>`;
+        $('.gd-dig-card', digLayer).appendChild(banner);
+        await new Promise((ok) => setTimeout(ok, 2000));
+        digState = r.state;
+        renderDig('新地圖！');
+      }
+      if (r.card) await showCardWon(r.card, r.state.cycle);
+      refresh().catch(() => {});
+    } catch (err) {
+      renderDig(esc(err.message));
+    }
+    digBusy = false;
+  }
+  /** 集滿 30 片：卡片翻開＋大音效 */
+  function showCardWon(card, cycle) {
+    drSound('card');
+    return new Promise((done) => {
+      const layer = document.createElement('section');
+      layer.className = 'activity-layer gd-dig-layer';
+      layer.innerHTML = `<div class="gd-dig-card" style="text-align:center"><div class="gd-dig-banner" style="position:static;background:none"><div><b>🃏 碎片集滿！</b>${drArt({ ...cycle, card }, true)}<small>獲得「${esc(card.name)}」${esc(card.rarity)} 卡，已放進卡冊</small></div></div><button class="activity-close" aria-label="關閉">×</button></div>`;
+      document.body.appendChild(layer);
+      const close = () => { layer.remove(); done(); };
+      $('.activity-close', layer).onclick = close;
+      layer.addEventListener('click', (e) => { if (e.target === layer) close(); });
+    });
+  }
+
   const pctOf = (p, t) => (t > 0 ? Math.min(100, Math.floor((p / t) * 100)) : 0);
   const MISSION_SRC = { newbie: '新手任務', daily: '每日任務', weekly: '本週加碼', family: '家族任務' };
 
   /** 把任務、簽到、信件、月卡整理成 可領／進行中／已領 三堆。 */
   async function hubData() {
-    const [ms, mc, mailData, offerData] = await Promise.all([
+    const [ms, mc, mailData, offerData, daily] = await Promise.all([
       api.call('/missions').catch(() => null),
       api.call('/me/month-cards').catch(() => null),
       api.call('/mail').catch(() => null),
       api.call('/promotions/offers').catch(() => null),
+      api.call('/missions/daily').catch(() => null),
     ]);
     const ready = [], doing = [], done = [], offers = [];
     if (ms) {
@@ -1859,7 +2092,7 @@
     }
     for (const o of offerData?.offers || []) offers.push({ icon: '🎁', title: o.name, src: `${o.description || ''}${o.endsAt ? `${o.description ? '・' : ''}至 ${time(o.endsAt)}` : ''}` });
     doing.sort((a, b) => pctOf(b.progress, b.target) - pctOf(a.progress, a.target));
-    return { ready, doing, done, offers };
+    return { ready, doing, done, offers, daily };
   }
 
   /** 教練：有可領的先叫你領；沒有就挑最接近完成的，告訴你還差多少。 */
@@ -1903,10 +2136,10 @@
     const seq = ++hubSeq;
     const d = await hubData();
     if (seq !== hubSeq) return;
-    setBadge(d.ready.length);
+    setBadge(d.ready.length + dailyReady(d.daily));
     if (hubLayer.hidden) return;
     const tip = coachTip(d);
-    hubBody.innerHTML = `<div class="gd-hub-coach"><i>🧭</i><div><b>${esc(tip.title)}</b><small>${esc(tip.sub)}</small>${tip.item ? '<button data-hub-tip>帶我去</button>' : ''}</div></div>`
+    hubBody.innerHTML = (d.daily ? dailyHtml(d.daily) : '') + `<div class="gd-hub-coach"><i>🧭</i><div><b>${esc(tip.title)}</b><small>${esc(tip.sub)}</small>${tip.item ? '<button data-hub-tip>帶我去</button>' : ''}</div></div>`
       + hubSec('可領取', d.ready.length ? `${d.ready.length} 項` : '', d.ready.map((x, i) => hubRow(x, 'ready', i)).join('') || '<div class="gd-hub-empty">目前沒有可領取的獎勵</div>')
       + hubSec('進行中', '完成就能領', d.doing.map((x, i) => hubRow(x, 'doing', i)).join('') || '<div class="gd-hub-empty">今天的任務都完成了</div>')
       + (d.offers.length ? hubSec('固定優惠', '', d.offers.map((x) => hubRow(x, 'offer')).join('')) : '')
@@ -1919,6 +2152,7 @@
     $$('[data-hub-claim]', hubBody).forEach((b) => (b.onclick = async () => { await claimMissions(b, d.ready[Number(b.dataset.hubClaim)].path); loadHub().catch(() => {}); }));
     $$('[data-hub-go]', hubBody).forEach((b) => (b.onclick = () => go(d.doing[Number(b.dataset.hubGo)])));
     $$('[data-hub-shop]', hubBody).forEach((b) => (b.onclick = () => { hubLayer.hidden = true; window.GDShop?.openGcoin?.(); }));
+    if (d.daily) bindDaily(d.daily);
     const tipBtn = $('[data-hub-tip]', hubBody);
     if (tipBtn) tipBtn.onclick = () => go(tip.item);
   }
