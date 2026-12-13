@@ -348,12 +348,12 @@
     $$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.kind === 'GACHA'));
     loadGacha();
   }
-  let pools = [], diamonds = 0, busy = false, currency = null;
+  let pools = [], diamonds = 0, bound = 0, busy = false, currency = null;
   async function loadGacha() {
     if (!gPage) return;
     try {
       const r = await call(logged() ? '/me/gacha/pools' : '/gacha/pools');
-      pools = r.pools || []; diamonds = r.diamonds || 0;
+      pools = r.pools || []; diamonds = r.diamonds || 0; bound = r.boundDiamonds || 0;
     } catch (e) { pools = []; }
     if (!currency) currency = await call('/currency').catch(() => null);
     renderGacha();
@@ -361,7 +361,7 @@
   function renderGacha() {
     if (!gPage) return;
     const cur = currency;
-    gPage.innerHTML = `<div class="gds-dia"><span>我的D鑽 <b>${IC('D')} ${num(diamonds)}</b></span><span>${cur && logged() ? '<button type="button" data-ex-dia>換G幣</button>' : ''}<button type="button" data-buy-dia>購買D鑽</button></span></div>` +
+    gPage.innerHTML = `<div class="gds-dia"><span>我的D鑽 <b>${IC('D')} ${num(diamonds)}</b>${bound ? `<small style="display:block;font-size:11px;opacity:.8">含綁定 ${num(bound)}（只能抽卡）</small>` : ''}</span><span>${cur && logged() ? '<button type="button" data-ex-dia>換G幣</button>' : ''}<button type="button" data-buy-dia>購買D鑽</button></span></div>` +
       (cur && logged() ? `<div class="gds-ex" data-ex-box hidden>${IC('D')}<input type="number" inputmode="numeric" min="${cur.exchangeMin}" step="1" placeholder="至少 ${num(cur.exchangeMin)}" data-ex-n><span>= ${IC('G')} <b data-ex-g>0</b></span><button type="button" data-ex-go>確認兌換</button><small>1 D鑽 = ${num(cur.coinsPerDiamond)} G幣，換成 G幣後不能再換回 D鑽。</small></div>` : '') +
       (pools.length ? pools.map((p) => {
         const left = p.pityCount ? Math.max(0, p.pityCount - p.pitySince) : 0;
@@ -381,11 +381,11 @@
       go.onclick = async () => {
         const d = Math.floor(Number(n.value) || 0);
         if (d < cur.exchangeMin) return toast(`每次至少 ${num(cur.exchangeMin)} D鑽`);
-        if (d > diamonds) return toast('D鑽不足');
+        if (d > diamonds - bound) return toast(bound ? '可兌換的D鑽不足（綁定D鑽只能抽卡）' : 'D鑽不足');
         go.disabled = true;
         try {
           const r = await call('/me/diamonds/exchange', { method: 'POST', body: { diamonds: d }, idempotent: true });
-          diamonds = r.diamonds; renderGacha(); refreshWallet();
+          diamonds = r.diamonds + bound; renderGacha(); refreshWallet();
           toast(`已兌換 ${num(r.coins)} G幣`);
         } catch (err) { toast(err.message); go.disabled = false; }
       };
@@ -418,7 +418,7 @@
       const r = await call(`/me/gacha/pools/${poolId}/draw`, { method: 'POST', body: { count: n }, idempotent: true }).catch((e) => { layer.hidden = true; endDrawMusic(); throw e; });
       if (r.draws.some(isRare)) $('.gds-rays', layer)?.classList.add('gold');
       await intro;
-      diamonds = r.diamonds;
+      diamonds = r.diamonds; bound = r.boundDiamonds || 0;
       reveal(r);
       refreshWallet();
       try { window.GDAudio && window.GDAudio.reload && window.GDAudio.reload(); } catch (e) { /* ignore */ }
