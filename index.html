@@ -168,7 +168,7 @@
     </nav>
     <div class="games" id="games"></div>
   </section>
-  <button class="gd-hub-fab" id="openRewardHub" type="button" aria-label="獎勵"><svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><defs><linearGradient id="hubBox" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6ec7"/><stop offset="1" stop-color="#9b2cff"/></linearGradient><linearGradient id="hubRib" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#f4a51c"/></linearGradient></defs><path d="M32 6l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff3a8"/><rect x="10" y="27" width="44" height="12" rx="3" fill="url(#hubBox)" stroke="#fff" stroke-width="2"/><rect x="13" y="38" width="38" height="20" rx="3" fill="url(#hubBox)" stroke="#fff" stroke-width="2"/><rect x="28" y="27" width="8" height="31" fill="url(#hubRib)"/><path d="M32 27c-6-9-15-8-13-2 1 3 7 3 13 2zm0 0c6-9 15-8 13-2-1 3-7 3-13 2z" fill="url(#hubRib)" stroke="#fff" stroke-width="1.5"/></svg><b>獎勵</b><i class="gd-hub-badge" hidden></i></button>
+  <button class="gd-hub-fab" id="openRewardHub" type="button" aria-label="獎勵"><img src="icons/dig/hub.webp" alt="" width="64" height="64"><b>獎勵</b><i class="gd-hub-badge" hidden></i></button>
   <nav class="bottom" aria-label="主要功能">
     <button id="openActivity"><span><img src="icons/nav/rewards.png" alt="" width="34" height="34"></span>任務中心</button><button id="openRank"><span><img src="icons/nav/glory.png" alt="" width="34" height="34"></span>榮耀</button><button class="active" id="openShop"><span><img src="icons/nav/shop.png" alt="" width="42" height="42"></span>商城</button><button id="openGift"><span><img src="icons/nav/gift.png" alt="" width="34" height="34"></span>禮物</button><button id="openClan"><span><img src="icons/nav/clan.png" alt="" width="34" height="34"></span>家族</button>
   </nav>
@@ -510,7 +510,7 @@
     status.hidden = false;
   }, true);
 </script>
-<script src="gd-live.js?v=20261213b"></script>
+<script src="gd-live.js?v=20261213c"></script>
 <script>
   // 遊戲介紹：第一次點分頁才載入 gd-guide.js（內容多，玩家進大廳時不用先下載）
   (()=>{const tab=document.querySelector('[data-activity-tab="guide"]'),panel=document.querySelector('[data-activity-panel="guide"]');if(!tab||!panel)return;let state='';
