@@ -651,5 +651,12 @@
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-share-open]'); if (b) openShare(b.dataset.shareOpen); });
 
   loadProducts();
-  window.GDShop = { loadProducts, loadGacha, openShare, openGacha, openDiamond: openGacha };
+  /** 直接打開商城 G幣頁（月卡在最上面）：大廳右下「獎勵」的月卡「購買」用 */
+  function openGcoin() {
+    if (!openShopBtn) return;
+    openShopBtn.click();
+    kind = 'GCOIN'; shopView = 'plans';
+    renderProducts(); loadProducts();
+  }
+  window.GDShop = { loadProducts, loadGacha, openShare, openGacha, openDiamond: openGacha, openGcoin };
 })();
