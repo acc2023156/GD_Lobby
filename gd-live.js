@@ -7,6 +7,19 @@
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const num = (v) => Number(v || 0).toLocaleString();
+  /** 獎勵、任務的圖示：同風格的 3D 圖（icons/hub）；沒有對應圖的 emoji 照舊。 */
+  const HUB_IMG = { '🧭': 'compass', '🎯': 'target', '🎰': 'slot', '📅': 'calendar', '🌱': 'sprout', '🔥': 'fire', '🛡️': 'shield', '🎁': 'gift', '📱': 'phone', '💰': 'bag', '🎮': 'gamepad', '👨‍👩‍👧': 'family', '💎': 'diamond', '🏆': 'trophy',
+    '📩': 'mail-reward', '💳': 'monthcard', '✉️': 'mail', '⚔️': 'crest', '👑': 'crown', '📢': 'notice', '📌': 'pin', '💬': 'chat', '👥': 'friends', '⏳': 'hourglass', '🔒': 'lock', '🐉': 'dragon' };
+  const hubIco = (e) => (HUB_IMG[e] ? `<img class="gd-hico" src="icons/hub/${HUB_IMG[e]}.webp" alt="">` : e);
+  /** 文字裡的小圖示（跟著字的大小） */
+  const hubIn = (e) => (HUB_IMG[e] ? `<img class="gd-hico-in" src="icons/hub/${HUB_IMG[e]}.webp" alt="">` : e);
+  {
+    const st = document.createElement('style');
+    st.textContent = `.gd-hico-in{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;object-fit:contain;margin-right:2px;filter:drop-shadow(0 1px 1px #0007)}
+    .tool-item span .gd-hico,.payment-method span .gd-hico{display:inline-block;width:28px;height:28px;vertical-align:middle}
+    .gd-logo i .gd-hico{width:1.15em;height:1.15em}.clan-empty .crest .gd-hico{width:62px;height:62px}`;
+    document.head.appendChild(st);
+  }
   /** G幣金額：後端已捨去到小數兩位，有小數才顯示兩位。 */
   const coins = (v) => { const n = Number(v || 0); return n.toLocaleString(undefined, Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   /** 版面窄的地方（Header 餘額）：百萬以上縮寫為 M／B，無條件捨去到小數兩位；完整金額在錢包頁顯示。 */
@@ -171,7 +184,7 @@
   document.head.appendChild(profileStyle);
 
   // 沒有家族時顯示 GD＋龍標
-  const GD_LOGO = '<span class="gd-logo" aria-label="GD"><i>🐉</i><b>GD</b></span>';
+  const GD_LOGO = `<span class="gd-logo" aria-label="GD"><i>${hubIco('🐉')}</i><b>GD</b></span>`;
   function renderAvatars() {
     const crest = me?.family?.crest;
     const html = crest ? `<span class="fam-crest-icon">${familyIcon(esc(crest))}</span>` : GD_LOGO;
@@ -776,11 +789,11 @@
   /** 成員列表（依貢獻排序，族長戴皇冠）；點 UID 開啟私訊／送禮（自己除外）。 */
   const memberRows = (members, manage) => members.map((m) => `<div class="clan-member">
       <button class="fam-who" data-member="${esc(m.aid)}" data-name="${esc(m.nickname || m.aid)}" data-role="${m.role}"${manage ? ' data-manage' : ''}>
-        <i class="fam-dot${m.online ? ' on' : ''}"></i><span><b>${m.role === 'LEADER' ? '👑 ' : ''}${esc(m.nickname || 'GD會員')}</b> <span class="fam-role">${ROLE[m.role]}</span><br><span class="fam-uid">UID ${esc(m.aid)}</span>　<small>VIP ${m.vip_level}</small>　${memberState(m)}</span>
+        <i class="fam-dot${m.online ? ' on' : ''}"></i><span><b>${m.role === 'LEADER' ? `${hubIn('👑')} ` : ''}${esc(m.nickname || 'GD會員')}</b> <span class="fam-role">${ROLE[m.role]}</span><br><span class="fam-uid">UID ${esc(m.aid)}</span>　<small>VIP ${m.vip_level}</small>　${memberState(m)}</span>
       </button><small class="fam-contrib-n">貢獻 ${num(m.contribution)}</small></div>`).join('');
 
   /** 會長公告泡泡；editable 時顯示編輯按鈕。 */
-  const noticeBubble = (f, editable) => `<div class="fam-notice"><b>📢 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || '家族長尚未發布公告')}</div>`;
+  const noticeBubble = (f, editable) => `<div class="fam-notice"><b>${hubIn('📢')} 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || '家族長尚未發布公告')}</div>`;
 
   // 家族戰：每週比家族成員的有效投注，前幾名獎勵入家族公款
   const warLeft = (iso) => { const ms = Math.max(0, Date.parse(iso) - Date.now()); const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000); return d ? `${d} 天 ${h} 小時` : `${h} 小時`; };
@@ -823,7 +836,7 @@
     const isLeader = f?.myRole === 'LEADER';
     const canKick = m.manage && (isLeader || (f?.myRole === 'VICE' && m.role === 'MEMBER'));
     const s = openSheet(`<h3>${esc(m.name)}</h3><small>UID ${esc(m.aid)}</small>
-      ${sameFamily ? '<button class="fam-btn" data-act="chat">💬 私訊</button>' : ''}
+      ${sameFamily ? `<button class="fam-btn" data-act="chat">${hubIn('💬')} 私訊</button>` : ''}
       <button class="fam-btn" data-act="gift">🎁 送禮</button>
       ${m.manage && isLeader ? `<button class="fam-btn ghost" data-act="role">${m.role === 'VICE' ? '改為一般成員' : '任命副家族長'}</button>` : ''}
       ${canKick ? '<button class="fam-btn danger" data-act="kick">移出家族</button>' : ''}`);
@@ -940,7 +953,7 @@
       const pending = req?.status === 'PENDING';
       const status = pending ? `<p class="fam-note">「${esc(req.crest)} ${esc(req.name)}」建立申請審核中（已暫扣 ${coins(req.fee)} G幣）</p>`
         : req?.status === 'REJECTED' ? `<p class="fam-note">上次申請「${esc(req.name)}」未通過${req.note ? '：' + esc(req.note) : ''}，手續費已退回</p>` : '';
-      panel.innerHTML = `<div class="clan-empty"><div><div class="crest">⚔️</div><strong>尚未加入家族</strong><p>申請建立自己的家族，或到「所有家族」申請加入。<br>收到家族邀請信時，可在信箱直接加入。</p>${status}
+      panel.innerHTML = `<div class="clan-empty"><div><div class="crest">${hubIco('⚔️')}</div><strong>尚未加入家族</strong><p>申請建立自己的家族，或到「所有家族」申請加入。<br>收到家族邀請信時，可在信箱直接加入。</p>${status}
         <div class="fam-actions">${!me ? '' : pending ? '<button class="fam-btn danger" data-cancel>撤回申請</button>' : '<button class="fam-btn" data-create>申請建立家族</button>'}<button class="fam-btn ghost" data-browse>瀏覽所有家族</button></div></div></div>`;
       const create = $('[data-create]', panel);
       if (create) create.onclick = () => createSheet().catch((err) => toast(err.message));
@@ -960,7 +973,7 @@
       ${noticeBubble(f, officer)}
       <div class="clan-detail-stats"><div><small>家族等級</small><b>${f.level}</b></div><div><small>家族聲望</small><b>${num(f.exp)}</b></div><div><small>家族公款</small><b>${coins(f.fund)}</b></div></div>
       <div class="fam-actions">
-        <button class="fam-btn" data-room>💬 家族聊天${chat.unread ? `<span class="fam-badge">${chat.unread}</span>` : ''}</button>
+        <button class="fam-btn" data-room>${hubIn('💬')} 家族聊天${chat.unread ? `<span class="fam-badge">${chat.unread}</span>` : ''}</button>
         ${officer ? '<button class="fam-btn" data-invite>＋ 邀請成員</button>' : ''}
         <button class="fam-btn ghost" data-inbox>私訊</button>
       </div>
@@ -1021,7 +1034,7 @@
     const { conversations } = await api.call('/chat');
     chatBody.innerHTML = '<form class="gd-search" data-search><input name="q" placeholder="輸入玩家UID或暱稱" autocomplete="off"><button class="fam-btn">搜尋</button></form><div data-results></div>'
       + '<h4 class="gd-inbox-title">聊天記錄</h4>'
-      + (conversations.map((c) => `<button class="conv" data-target="${esc(c.target)}" data-title="${esc(c.title)}"><span><b>${c.target === 'family' ? '👥 ' : ''}${esc(c.title)}</b><small>${esc(c.lastBody || '還沒有訊息')}</small></span>${c.unread ? `<span class="fam-badge" style="position:static">${c.unread}</span>` : ''}</button>`).join('') || '<div class="tool-empty">目前沒有對話，可私訊家族成員或互相關注的玩家</div>');
+      + (conversations.map((c) => `<button class="conv" data-target="${esc(c.target)}" data-title="${esc(c.title)}"><span><b>${c.target === 'family' ? `${hubIn('👥')} ` : ''}${esc(c.title)}</b><small>${esc(c.lastBody || '還沒有訊息')}</small></span>${c.unread ? `<span class="fam-badge" style="position:static">${c.unread}</span>` : ''}</button>`).join('') || '<div class="tool-empty">目前沒有對話，可私訊家族成員或互相關注的玩家</div>');
     $$('[data-target]', chatBody).forEach((b) => (b.onclick = () => openChat(b.dataset.target, b.dataset.title)));
     $('[data-search]', chatBody).onsubmit = async (e) => {
       e.preventDefault();
@@ -1039,7 +1052,7 @@
     const canChat = sameFamily || (p.followed && p.follows_me);
     const s = openSheet(`<h3>${esc(p.nickname || 'GD會員')}</h3><small>UID ${esc(p.aid)}・VIP ${p.vip_level}・${esc(p.family_name || '無家族')}</small>
       <button class="fam-btn${p.followed ? ' ghost' : ''}" data-follow>${p.followed ? '取消關注' : '＋ 關注'}</button>
-      <button class="fam-btn" data-chat ${canChat ? '' : 'disabled'}>💬 私訊</button>${canChat ? '' : '<small>同家族或互相關注後即可私訊</small>'}
+      <button class="fam-btn" data-chat ${canChat ? '' : 'disabled'}>${hubIn('💬')} 私訊</button>${canChat ? '' : '<small>同家族或互相關注後即可私訊</small>'}
       <button class="fam-btn" data-gift>🎁 送禮</button>`);
     $('[data-follow]', s).onclick = async () => {
       try {
@@ -1496,7 +1509,7 @@
     .profile-card .record-scroll{max-height:340px}`;
   document.head.appendChild(rewardStyle);
 
-  const rewardRow = (icon, title, sub, button) => `<div class="gd-rw-row"><i>${icon}</i><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${button}</div>`;
+  const rewardRow = (icon, title, sub, button) => `<div class="gd-rw-row"><i>${hubIco(icon)}</i><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${button}</div>`;
   const openActivityTab = (name) => $(`[data-activity-tab="${name}"]`).click();
 
   async function loadRewards() {
@@ -1546,7 +1559,7 @@
   // 公告：設定選單裡的一頁
   const noticeItem = document.createElement('button');
   noticeItem.className = 'tool-item';
-  noticeItem.innerHTML = '<span>📢</span>公告';
+  noticeItem.innerHTML = `<span>${hubIco('📢')}</span>公告`;
   // 設定選單不放「公告」；需要彈出的公告仍會在登入後提示
   const noticePage = document.createElement('section');
   noticePage.className = 'tool-page';
@@ -1556,7 +1569,7 @@
   async function loadNotices() {
     const { notices } = await api.call('/notices');
     const panel = noticePage;
-    panel.innerHTML = '<button class="tool-back">← 返回設定</button><h3>公告</h3>' + (notices.map((n) => `<div class="tool-row" data-notice="${esc(n.id)}"><b>${n.pinned ? '📌 ' : ''}${esc(n.title)}${me && !n.read ? ' <small style="display:inline;color:#ff6ec7">NEW</small>' : ''}</b>${n.starts_at ? `<small>${time(n.starts_at)}</small>` : ''}<p style="margin:8px 0 0;white-space:pre-wrap">${esc(n.body)}</p></div>`).join('') || '<div class="tool-empty">目前尚無公告</div>');
+    panel.innerHTML = '<button class="tool-back">← 返回設定</button><h3>公告</h3>' + (notices.map((n) => `<div class="tool-row" data-notice="${esc(n.id)}"><b>${n.pinned ? `${hubIn('📌')} ` : ''}${esc(n.title)}${me && !n.read ? ' <small style="display:inline;color:#ff6ec7">NEW</small>' : ''}</b>${n.starts_at ? `<small>${time(n.starts_at)}</small>` : ''}<p style="margin:8px 0 0;white-space:pre-wrap">${esc(n.body)}</p></div>`).join('') || '<div class="tool-empty">目前尚無公告</div>');
     $('.tool-back', panel).onclick = () => showTool('');
     if (me) notices.filter((n) => !n.read).forEach((n) => api.call(`/notices/${n.id}/read`, { method: 'POST' }).catch(() => {}));
     const popup = me && notices.find((n) => n.popup && !n.read);
@@ -1570,12 +1583,12 @@
   async function loadMail() {
     if (!me) return;
     const { mail, unread } = await api.call('/mail');
-    mailItem.innerHTML = `<span>✉️</span>信箱（${unread}）`;
+    mailItem.innerHTML = `<span>${hubIco('✉️')}</span>信箱（${unread}）`;
     $('#openTools').classList.toggle('has-new', unread > 0);
     const page = $('[data-tool-page="mail"]');
     page.innerHTML = '<button class="tool-back">← 返回設定</button><h3>信箱</h3>' + (mail.map((m) => `<div class="tool-row"><b>${m.read_at ? '' : '● '}${esc(m.title)}</b><small>${time(m.created_at)}${m.expires_at ? '・到期 ' + time(m.invite_expires_at || m.expires_at) : ''}</small><p style="margin:8px 0;white-space:pre-wrap">${esc(m.body)}</p>${
       m.reward_coins ? (m.claimed_at ? `<small>已領取 ${coins(m.reward_coins)} G幣</small>` : `<button class="gd-act" data-claim="${esc(m.id)}">領取 ${coins(m.reward_coins)} G幣</button>`) : ''}${
-      m.invite_id ? (inviteState(m) || `<small>⏳ 剩 ${countdown(m.invite_expires_at)} 過期</small><br><button class="gd-act" data-invite="${esc(m.invite_id)}" data-to="accept">${m.invite_bonus ? '加入並領取' : '加入家族'}</button><button class="gd-act gray" data-invite="${esc(m.invite_id)}" data-to="decline">拒絕</button>`) : ''}</div>`).join('') || '<div class="tool-empty">目前沒有信件</div>');
+      m.invite_id ? (inviteState(m) || `<small>${hubIn('⏳')} 剩 ${countdown(m.invite_expires_at)} 過期</small><br><button class="gd-act" data-invite="${esc(m.invite_id)}" data-to="accept">${m.invite_bonus ? '加入並領取' : '加入家族'}</button><button class="gd-act gray" data-invite="${esc(m.invite_id)}" data-to="decline">拒絕</button>`) : ''}</div>`).join('') || '<div class="tool-empty">目前沒有信件</div>');
     $$('[data-invite]', page).forEach((b) => (b.onclick = async () => {
       try {
         const r = await api.call(`/families/invites/${b.dataset.invite}/${b.dataset.to}`, { method: 'POST' });
@@ -1674,7 +1687,7 @@
       : t.state === 'LOCKED' ? `<button class="gd-ms-btn" disabled>第${t.day}天</button>`
       : go ? '<button class="gd-ms-btn" data-ms-go="">前往</button>' : '<button class="gd-ms-btn" disabled>進行中</button>';
     const note = t.state === 'LOCKED' ? `第 ${t.day} 天解鎖${t.progress >= t.target ? '・已達成' : ''}` : t.day < today && t.state !== 'CLAIMED' ? '活動結束前都可以領' : '進度從註冊起算';
-    return `<article class="gd-ms-card ${t.state === 'LOCKED' ? 'locked' : ''}"><span>${NB_ICON[t.kind] || '🎯'}</span><div><b>${esc(t.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(t.progress)}/${unit(t.target)}</em></div><small>${note}</small></div><div class="gd-ms-reward"><i class="gd-ic g"></i><strong>${coins(t.reward)}</strong>${button}</div></article>`;
+    return `<article class="gd-ms-card ${t.state === 'LOCKED' ? 'locked' : ''}"><span>${hubIco(NB_ICON[t.kind] || '🎯')}</span><div><b>${esc(t.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(t.progress)}/${unit(t.target)}</em></div><small>${note}</small></div><div class="gd-ms-reward"><i class="gd-ic g"></i><strong>${coins(t.reward)}</strong>${button}</div></article>`;
   };
   const nbList = (nb) => {
     const left = Math.max(0, Date.parse(nb.endsAt) - Date.now());
@@ -1691,7 +1704,7 @@
   /** 任務圖示：後台上傳的圖 → 大廳遊戲圖示 → 預設。 */
   const missionIcon = (m) => {
     const src = m.imageUrl || catalog.find((g) => g[0] === m.gameName)?.[7];
-    return src ? `<img src="${esc(src)}" alt="">` : '<span>🎯</span>';
+    return src ? `<img src="${esc(src)}" alt="">` : `<span>${hubIco('🎯')}</span>`;
   };
   const missionCard = (m) => {
     const pct = Math.min(100, Math.floor((m.progress / m.target) * 100));
@@ -1809,7 +1822,15 @@
     @keyframes gdHubReady{0%,100%{box-shadow:0 0 0 #ffd16600}50%{box-shadow:0 0 14px #ffd166aa}}
     @keyframes gdHubShine{0%{left:-60%}60%,100%{left:120%}}
     .gd-hub-empty{color:#8d97c7;text-align:center;padding:8px;font-size:13px}
-    @media (prefers-reduced-motion: reduce){.gd-hub-fab.hot img,.gd-hub-row.ready,.gd-hub-row.ready:after,.gd-hub-row.ready button{animation:none}}`;
+    .gd-hico{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 2px #0008)}
+    .gd-rw-row>i .gd-hico{width:36px;height:36px;margin:auto}.gd-hub-row>i .gd-hico{width:42px;height:42px;margin:auto}.gd-hub-coach>i .gd-hico{width:58px;height:58px;margin:auto}
+    .gd-ms-card>span .gd-hico{width:62px;height:62px}.gd-dr-ring>span>i .gd-hico{width:64px;height:64px;margin:auto}
+    .gd-done-toast{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top) + 10px);width:min(92vw,420px);transform:translate(-50%,-140%);display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border:2px solid #ffd166;border-radius:16px;background:linear-gradient(135deg,#2a1c5e,#4a1f6e 60%,#6a2a4e);color:#fff;box-shadow:0 8px 24px #000a,0 0 18px #ffd16655;cursor:pointer;transition:transform .45s cubic-bezier(.2,1.4,.4,1)}
+    .gd-done-toast.show{transform:translate(-50%,0)}
+    .gd-done-toast>i{width:52px;height:52px;animation:gdHubWiggle 1.6s ease-in-out infinite}.gd-done-toast>i img{width:100%;height:100%;object-fit:contain;border-radius:10px}
+    .gd-done-toast b{display:block;color:#ffd166;font-size:15px}.gd-done-toast small{display:block;font-size:13px;opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .gd-done-toast em{font-style:normal;font-weight:900;font-size:13px;padding:6px 10px;border-radius:999px;background:linear-gradient(180deg,#ffd166,#f2a516);color:#3a1d05;white-space:nowrap}
+    @media (prefers-reduced-motion: reduce){.gd-hub-fab.hot img,.gd-hub-row.ready,.gd-hub-row.ready:after,.gd-hub-row.ready button,.gd-done-toast>i{animation:none}.gd-done-toast{transition:none}}`;
   document.head.appendChild(hubStyle);
 
   const hubFab = $('#openRewardHub');
@@ -1941,7 +1962,7 @@
     const pct = maxed ? 100 : Math.min(100, Math.floor((t.progress / t.target) * 100));
     const img = catalog.find((g) => g[0] === DR_GAMES[t.game])?.[7];
     const left = maxed ? '已完成' : ready ? `領 ${coins(t.claimable * t.reward)}` : `${t.metric === 'WAGER' ? coins(t.progress) : num(t.progress)}/${t.metric === 'WAGER' ? coins(t.target) : num(t.target)}`;
-    return `<button class="gd-dr-task ${ready ? 'ready' : ''} ${maxed ? 'max' : ''}" data-dr-task="${i}"><span class="gd-dr-ring" style="--p:${pct}%"><span>${img ? `<img src="${esc(img)}" alt="">` : `<i>${t.game === 'ALL' ? '🎰' : '🎯'}</i>`}</span><b>${Math.min(t.completions, t.times)}/${t.times}</b></span><small>${esc(t.title)}</small><em>${left}</em></button>`;
+    return `<button class="gd-dr-task ${ready ? 'ready' : ''} ${maxed ? 'max' : ''}" data-dr-task="${i}"><span class="gd-dr-ring" style="--p:${pct}%"><span>${img ? `<img src="${esc(img)}" alt="">` : `<i>${hubIco(t.game === 'ALL' ? '🎰' : '🎯')}</i>`}</span><b>${Math.min(t.completions, t.times)}/${t.times}</b></span><small>${esc(t.title)}</small><em>${left}</em></button>`;
   };
   function dailyHtml(dd) {
     const c = dd.cycle, dg = dd.dig, frag = Math.min(c.fragments, c.need);
@@ -2129,7 +2150,7 @@
       : kind === 'doing' ? `<button data-hub-go="${i}">前往</button>`
       : kind === 'offer' ? (x.shop ? `<button data-hub-shop>購買</button>` : '')
       : `<button disabled>✓${reward}</button>`;
-    return `<div class="gd-hub-row ${kind}"><i>${x.icon}</i><span><b>${esc(x.title)}</b>${sub}</span>${btn}</div>`;
+    return `<div class="gd-hub-row ${kind}"><i>${hubIco(x.icon)}</i><span><b>${esc(x.title)}</b>${sub}</span>${btn}</div>`;
   };
   const hubSec = (title, note, rows) => `<section class="gd-hub-sec"><h4>${title}${note ? `<small>${note}</small>` : ''}</h4><div class="gd-hub-list">${rows}</div></section>`;
 
@@ -2140,15 +2161,51 @@
     hubFab.classList.toggle('hot', n > 0);
   }
 
+  // ---------- 任務完成通知：新完成（可領）的任務從上方滑下來，點一下打開獎勵頁 ----------
+  // 看過的記在 localStorage（每個會員一份），所以玩完遊戲回大廳時，剛在遊戲裡完成的任務也會跳出來。
+  const doneToast = document.createElement('div');
+  doneToast.className = 'gd-done-toast';
+  doneToast.hidden = true;
+  document.body.appendChild(doneToast);
+  let doneTimer = 0;
+  doneToast.addEventListener('click', () => { doneToast.classList.remove('show'); hubFab.click(); });
+  function showDoneToast(list) {
+    const [first] = list, more = list.length - 1;
+    const total = list.reduce((a, x) => a + Number(x.reward || 0), 0);
+    doneToast.innerHTML = `<i>${first.img ? `<img src="${esc(first.img)}" alt="">` : hubIco(first.icon)}</i><span><b>任務完成！${more ? `（共 ${list.length} 項）` : ''}</b><small>${esc(first.title)}${more ? ` 等 ${list.length} 項` : ''}</small></span><em>${total ? `領 ${coins(total)}` : '去領取'}</em>`;
+    doneToast.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => doneToast.classList.add('show')));
+    try { drSound('done'); } catch { /* 沒有音效就略過 */ }
+    clearTimeout(doneTimer);
+    doneTimer = setTimeout(() => doneToast.classList.remove('show'), 5000);
+  }
+  function notifyDone(d) {
+    const id = me?.profile?.aid;
+    if (!id) return;
+    const items = d.ready.filter((x) => x.path && x.path.startsWith('/missions/') && x.path !== '/missions/checkin')
+      .map((x) => ({ key: `m:${x.path}`, icon: x.icon, title: x.title, reward: x.reward }));
+    for (const t of d.daily?.tasks || []) {
+      if (t.claimable > 0) items.push({ key: `c:${d.daily.cycle.no}:${t.key}:${t.completions}`, icon: t.game === 'ALL' ? '🎰' : '🎯', img: catalog.find((g) => g[0] === DR_GAMES[t.game])?.[7], title: t.title, reward: t.claimable * t.reward });
+    }
+    const storeKey = `gd-hub-seen-${id}`;
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(storeKey) || '[]'); } catch { /* 壞掉就重來 */ }
+    const fresh = items.filter((x) => !seen.includes(x.key));
+    if (!fresh.length) return;
+    localStorage.setItem(storeKey, JSON.stringify([...seen, ...fresh.map((x) => x.key)].slice(-300)));
+    if (hubLayer.hidden) showDoneToast(fresh);
+  }
+
   let hubSeq = 0;
   async function loadHub() {
     const seq = ++hubSeq;
     const d = await hubData();
     if (seq !== hubSeq) return;
     setBadge(d.ready.length + dailyReady(d.daily));
+    notifyDone(d);
     if (hubLayer.hidden) return;
     const tip = coachTip(d);
-    hubBody.innerHTML = (d.daily ? dailyHtml(d.daily) : '') + `<div class="gd-hub-coach"><i>🧭</i><div><b>${esc(tip.title)}</b><small>${esc(tip.sub)}</small>${tip.item ? '<button data-hub-tip>帶我去</button>' : ''}</div></div>`
+    hubBody.innerHTML = (d.daily ? dailyHtml(d.daily) : '') + `<div class="gd-hub-coach"><i>${hubIco('🧭')}</i><div><b>${esc(tip.title)}</b><small>${esc(tip.sub)}</small>${tip.item ? '<button data-hub-tip>帶我去</button>' : ''}</div></div>`
       + hubSec('可領取', d.ready.length ? `${d.ready.length} 項` : '', d.ready.map((x, i) => hubRow(x, 'ready', i)).join('') || '<div class="gd-hub-empty">目前沒有可領取的獎勵</div>')
       + hubSec('進行中', '完成就能領', d.doing.map((x, i) => hubRow(x, 'doing', i)).join('') || '<div class="gd-hub-empty">今天的任務都完成了</div>')
       + (d.offers.length ? hubSec('固定優惠', '', d.offers.map((x) => hubRow(x, 'offer')).join('')) : '')
