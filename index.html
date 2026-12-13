@@ -168,9 +168,9 @@
     </nav>
     <div class="games" id="games"></div>
   </section>
-  <button class="up" aria-label="回到頂部">⌃</button>
+  <button class="gd-hub-fab" id="openRewardHub" type="button" aria-label="獎勵"><svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><defs><linearGradient id="hubBox" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6ec7"/><stop offset="1" stop-color="#9b2cff"/></linearGradient><linearGradient id="hubRib" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#f4a51c"/></linearGradient></defs><path d="M32 6l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff3a8"/><rect x="10" y="27" width="44" height="12" rx="3" fill="url(#hubBox)" stroke="#fff" stroke-width="2"/><rect x="13" y="38" width="38" height="20" rx="3" fill="url(#hubBox)" stroke="#fff" stroke-width="2"/><rect x="28" y="27" width="8" height="31" fill="url(#hubRib)"/><path d="M32 27c-6-9-15-8-13-2 1 3 7 3 13 2zm0 0c6-9 15-8 13-2-1 3-7 3-13 2z" fill="url(#hubRib)" stroke="#fff" stroke-width="1.5"/></svg><b>獎勵</b><i class="gd-hub-badge" hidden></i></button>
   <nav class="bottom" aria-label="主要功能">
-    <button id="openActivity"><span><img src="icons/nav/rewards.png" alt="" width="34" height="34"></span>獎勵</button><button id="openRank"><span><img src="icons/nav/glory.png" alt="" width="34" height="34"></span>榮耀</button><button class="active" id="openShop"><span><img src="icons/nav/shop.png" alt="" width="42" height="42"></span>商城</button><button id="openGift"><span><img src="icons/nav/gift.png" alt="" width="34" height="34"></span>禮物</button><button id="openClan"><span><img src="icons/nav/clan.png" alt="" width="34" height="34"></span>家族</button>
+    <button id="openActivity"><span><img src="icons/nav/rewards.png" alt="" width="34" height="34"></span>任務中心</button><button id="openRank"><span><img src="icons/nav/glory.png" alt="" width="34" height="34"></span>榮耀</button><button class="active" id="openShop"><span><img src="icons/nav/shop.png" alt="" width="42" height="42"></span>商城</button><button id="openGift"><span><img src="icons/nav/gift.png" alt="" width="34" height="34"></span>禮物</button><button id="openClan"><span><img src="icons/nav/clan.png" alt="" width="34" height="34"></span>家族</button>
   </nav>
 </main>
 <section class="profile-layer" id="profileLayer" hidden aria-label="會員中心">
@@ -211,12 +211,12 @@
     <button class="rank-close" aria-label="關閉家族排行">×</button>
   </div>
 </section>
-<section class="activity-layer" id="activityLayer" hidden aria-label="獎勵中心">
+<section class="activity-layer" id="activityLayer" hidden aria-label="任務中心">
   <div class="activity-card">
-    <nav class="activity-tabs"><button class="activity-tab active" data-activity-tab="events">獎勵</button><button class="activity-tab" data-activity-tab="missions">每日任務</button><button class="activity-tab" data-activity-tab="family">家族任務</button><button class="activity-tab" data-activity-tab="guide">遊戲介紹</button></nav>
-    <section class="activity-page active" data-activity-panel="events"><div class="activity-list" id="activityList"></div><article class="event-detail" id="eventDetail"><h2 class="detail-title"></h2><div class="detail-hero"><span></span><strong></strong></div><div class="detail-date"></div><div class="detail-box"><b>目前累積進度 <span>0</span></b><b>可領取獎勵 <span>0</span></b></div><p class="detail-copy">活動內容為 GD 前端DEMO用展示資料。實際資格、計算方式與領取規則應由後端 API 回傳，前端不得自行判定。</p></article></section>
-    <section class="activity-page" data-activity-panel="missions"><div class="notice-empty">登入後即可查看每日任務</div></section><section class="activity-page" data-activity-panel="family"></section><section class="activity-page" data-activity-panel="guide"></section>
-    <button class="activity-back">← 上一頁</button><button class="activity-close" aria-label="關閉活動中心">×</button>
+    <nav class="activity-tabs"><button class="activity-tab active" data-activity-tab="missions">每日任務</button><button class="activity-tab" data-activity-tab="family">家族任務</button><button class="activity-tab" data-activity-tab="events">活動</button><button class="activity-tab" data-activity-tab="guide">遊戲介紹</button></nav>
+    <section class="activity-page" data-activity-panel="events"><div class="activity-list" id="activityList"></div><article class="event-detail" id="eventDetail"><h2 class="detail-title"></h2><div class="detail-hero"><span></span><strong></strong></div><div class="detail-date"></div><div class="detail-box"><b>目前累積進度 <span>0</span></b><b>可領取獎勵 <span>0</span></b></div><p class="detail-copy">活動內容為 GD 前端DEMO用展示資料。實際資格、計算方式與領取規則應由後端 API 回傳，前端不得自行判定。</p></article></section>
+    <section class="activity-page active" data-activity-panel="missions"><div class="notice-empty">登入後即可查看每日任務</div></section><section class="activity-page" data-activity-panel="family"></section><section class="activity-page" data-activity-panel="guide"></section>
+    <button class="activity-back">← 上一頁</button><button class="activity-close" aria-label="關閉任務中心">×</button>
   </div>
 </section>
 <dialog id="gameDialog"><div class="modal-head">啟動遊戲流程</div><div class="modal-body"><div class="modal-art" id="modalArt"></div><article class="modal-offer" hidden><b id="modalOfferName"></b></article><p class="modal-status" id="modalStatus" hidden></p><div class="modal-actions"><button class="cancel">返回</button><button class="play">進入遊戲</button></div></div></dialog>
@@ -363,7 +363,6 @@
   }
   const catFx={exclusive:'cat-fx-exclusive',slots:'cat-fx-slots',poker:'cat-fx-poker',fish:'cat-fx-fish',pachi:'cat-fx-slots'};document.querySelectorAll('.cat').forEach(b=>b.onclick=()=>{const fx=catFx[b.dataset.cat];document.querySelectorAll('.cat').forEach(x=>{x.classList.remove('active');x.classList.remove(...Object.values(catFx))});b.classList.add('active');active=b.dataset.cat;render();renderHero(active);requestAnimationFrame(()=>b.classList.add(fx));setTimeout(()=>b.classList.remove(fx),950)});
   document.querySelector('.cancel').onclick=()=>dialog.close();playButton.onclick=()=>{const route=gameRoutes[selectedGame];if(route){location.href=route;return}modalStatus.textContent='這款遊戲尚未開放，敬請期待';modalStatus.hidden=false};
-  document.querySelector('.up').onclick=()=>scrollTo({top:0,behavior:'smooth'});
   const nativeSetInterval=window.setInterval;window.setInterval=(fn,delay,...args)=>nativeSetInterval(fn,delay===3800?10000:delay,...args);
   const hero=document.querySelector('.hero'),heroBanners={exclusive:[{image:true,bg:"url('banner-vip-levelup-zh.png')"},{eye:'獨家遊戲加碼',title:'2X EXP 開啟',sub:'專屬遊戲，雙倍體驗。',bg:'linear-gradient(135deg,#132a59,#52268f)'},{eye:'D鑽任務',title:'挑戰每日目標',sub:'完成任務，解鎖專屬獎勵。',bg:'linear-gradient(135deg,#075e73,#11234b)'},{eye:'VIP 特權',title:'專屬遊戲優先玩',sub:'精選遊戲限時開放。',bg:'linear-gradient(135deg,#4a1d0a,#a34e0a)'},{eye:'本週精選',title:'獨家好禮上線',sub:'立即探索 GD 專屬內容。',bg:'linear-gradient(135deg,#5b123c,#d93d65)'}],slots:[{image:true,bg:"url('slots-banner-01.webp')"},{image:true,bg:"url('slots-banner-02.webp')"},{image:true,bg:"url('slots-banner-03.webp')"},{image:true,bg:"url('slots-banner-04.webp')"},{image:true,bg:"url('slots-banner-05.webp')"}],poker:[{eye:'桌上遊戲',title:'急速百家',sub:'經典玩法，快速入座。',bg:'linear-gradient(135deg,#5c1623,#b83726)'},{eye:'熱門牌桌',title:'3路百家',sub:'選擇你的遊戲桌。',bg:'linear-gradient(135deg,#102f5a,#276f9f)'},{eye:'經典玩法',title:'21 點與龍虎',sub:'更多撲克牌遊戲等你探索。',bg:'linear-gradient(135deg,#1f4b31,#0b1d19)'}],pachi:[{eye:'柏青斯洛',title:'龍与虎 開店',sub:'新手、高手、尊榮三廳，選一台坐下。',bg:'linear-gradient(135deg,#173a7a,#3d0f12)'},{eye:'雙主體',title:'龍、虎兩台同時 AUTO',sub:'拉哪支轉哪邊，背景當選切過去看。',bg:'linear-gradient(135deg,#0b3fb3,#5a0402)'},{eye:'川中島',title:'龍虎決戰',sub:'龍虎相搏直入最終戰。',bg:'linear-gradient(135deg,#4a1d0a,#a34e0a)'}],fish:[{eye:'深海獵手',title:'捕魚彩金任務',sub:'潛入深海，尋找幸運魚群。',bg:'linear-gradient(135deg,#07577a,#102b67)'},{eye:'海底寶藏',title:'黃金魚場開放',sub:'探索繽紛海洋世界。',bg:'linear-gradient(135deg,#116d7c,#1caa9b)'},{eye:'海龍王',title:'限時挑戰登場',sub:'集結火力，迎接深海霸主。',bg:'linear-gradient(135deg,#17428e,#5630a1)'}]};let heroSlides=[],heroDots=[],heroIndex=0;function selectHero(index){if(!heroSlides.length)return;heroIndex=index;heroSlides.forEach((slide,i)=>slide.classList.toggle('active',i===index));heroDots.forEach((dot,i)=>dot.classList.toggle('active',i===index));}function renderHero(category){const banners=heroBanners[category];hero.innerHTML=banners.map((b,i)=>`<article class="hero-slide ${i===0?'active':''}${b.image?' image-banner':''}" style="--banner-bg:${b.bg}"><div class="hero-copy"><small>${b.eye||''}</small><h1>${b.title||''}</h1><strong>${b.sub||''}</strong></div></article>`).join('')+`<div class="dots">${banners.map((_,i)=>`<button class="${i===0?'active':''}" aria-label="第${i+1}張"></button>`).join('')}</div>`;heroSlides=[...hero.querySelectorAll('.hero-slide')];heroDots=[...hero.querySelectorAll('.dots button')];heroIndex=0;heroDots.forEach((dot,i)=>dot.onclick=()=>selectHero(i));}setInterval(()=>selectHero((heroIndex+1)%heroSlides.length),3800);renderHero(active);render();
   heroBanners.exclusive=[1,2,3,4,5].map(i=>({image:true,bg:`url('exclusive-banner-0${i}.webp')`}));heroBanners.poker=[1,2,3,4].map(i=>({image:true,bg:`url('poker-banner-0${i}.webp')`}));heroBanners.fish=[1,2,3].map(i=>({image:true,bg:`url('fishing-banner-0${i}.webp')`}));renderHero(active);
@@ -511,13 +510,13 @@
     status.hidden = false;
   }, true);
 </script>
-<script src="gd-live.js?v=20261208i"></script>
+<script src="gd-live.js?v=20261213a"></script>
 <script>
   // 遊戲介紹：第一次點分頁才載入 gd-guide.js（內容多，玩家進大廳時不用先下載）
   (()=>{const tab=document.querySelector('[data-activity-tab="guide"]'),panel=document.querySelector('[data-activity-panel="guide"]');if(!tab||!panel)return;let state='';
     tab.addEventListener('click',()=>{if(state)return;state='loading';panel.innerHTML='<div class="notice-empty">載入中…</div>';const s=document.createElement('script');s.src='gd-guide.js?v=20261207c';s.onload=()=>{state='done'};s.onerror=()=>{state='';s.remove();panel.innerHTML='<div class="notice-empty">載入失敗，請再點一次「遊戲介紹」</div>'};document.body.appendChild(s)})})();
 </script>
-<script src="shop/gd-shop.js?v=20261208d"></script>
+<script src="shop/gd-shop.js?v=20261213a"></script>
 <script src="gd-glint.js?v=20261018a" defer></script>
 <script src="gd-prefetch.js?v=20261014a" defer></script>
 </body>
