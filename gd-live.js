@@ -1522,8 +1522,9 @@
     }
     const offers = offerData?.offers || [];
     const offerRows = offers.map((o) => rewardRow('🎁', esc(o.name), `${esc(o.description || '')}${o.endsAt ? `${o.description ? '・' : ''}至 ${time(o.endsAt)}` : ''}`, '<button class="ghost" disabled>進遊戲時參加</button>')).join('');
-    activityList.innerHTML = `<section class="gd-rw"><h4>可領取的獎勵</h4>${me ? claimable || '<div class="gd-rw-empty">目前沒有可領取的獎勵</div>' : '<div class="gd-rw-empty">登入後查看可領取的獎勵</div>'}</section>`
-      + (offerRows ? `<section class="gd-rw"><h4>優惠活動</h4>${offerRows}</section>` : '')
+    // 可領取的獎勵改放右下「獎勵」（loadHub）；這裡只留優惠活動與後台活動
+    void claimable;
+    activityList.innerHTML = (offerRows ? `<section class="gd-rw"><h4>優惠活動</h4>${offerRows}</section>` : '')
       + `<section class="gd-rw"><h4>活動</h4>${events.length ? '' : '<div class="gd-rw-empty">目前沒有活動</div>'}</section>`
       + events.map((e, i) => `<button class="event-card" data-gd-event="${i}"><div class="event-banner ${e.image_url ? 'event-image' : ''}" data-icon="🎁" style="--a1:#ffcc35;--a2:#a31a1d;${e.image_url ? `--event-image:url('${esc(encodeURI(e.image_url))}')` : ''}"><strong>${esc(e.title)}</strong></div><footer><b>${esc(e.title)}</b><small>活動時間 ${esc(period(e))}</small></footer></button>`).join('');
     $$('[data-gd-event]', activityList).forEach((card) => (card.onclick = () => showEvent(events[Number(card.dataset.gdEvent)])));
@@ -1770,6 +1771,172 @@
 
   $('#openActivity').addEventListener('click', () => { if (me) loadMissions().catch((err) => console.warn('missions', err)); });
   $('[data-activity-tab="missions"]').addEventListener('click', () => { if (requireLogin()) loadMissions().catch((err) => toast(err.message)); });
+
+  // ---------- 獎勵（右下常駐鈕）：像教練一樣帶玩家 ----------
+  // 一頁看完：教練建議下一步 → 可領取（會動，直接領）→ 進行中（各任務頁的完成百分比）→ 固定優惠（月卡、優惠活動）→ 已領取（最下面）。
+  // 「任務中心」（左下）是原本的任務頁；這裡只整理、帶路，領取共用 claimMissions。
+  const hubStyle = document.createElement('style');
+  hubStyle.textContent = `
+    .gd-hub-fab{position:fixed;z-index:30;right:max(calc((100vw - 540px)/2 + 10px),10px);bottom:calc(var(--bottom) + 14px);width:62px;height:62px;border:2px solid #ffd166;border-radius:20px;padding:0;background:radial-gradient(circle at 50% 30%,#3b2a7a,#141a46 70%);box-shadow:0 4px 0 #0a0f2b,0 0 14px #ff3d9e66;display:grid;place-items:center;cursor:pointer;color:#fff}
+    .gd-hub-fab svg{margin-top:-6px;filter:drop-shadow(0 2px 2px #0007)}
+    .gd-hub-fab b{position:absolute;bottom:3px;left:0;right:0;font-size:11px;font-weight:900;color:#ffd166;text-shadow:0 1px 2px #000}
+    .gd-hub-badge{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#ff3d9e;color:#fff;font-style:normal;font-size:12px;font-weight:900;line-height:22px;box-shadow:0 0 8px #ff3d9e}
+    .gd-hub-fab.hot{animation:gdHubWiggle 2.4s ease-in-out infinite}.gd-hub-fab.hot svg{animation:gdHubGlow 1.2s ease-in-out infinite alternate}
+    @keyframes gdHubWiggle{0%,70%,100%{transform:rotate(0)}74%{transform:rotate(-12deg) scale(1.08)}80%{transform:rotate(10deg) scale(1.08)}86%{transform:rotate(-6deg)}92%{transform:rotate(4deg)}}
+    @keyframes gdHubGlow{from{filter:drop-shadow(0 0 2px #ffd16688)}to{filter:drop-shadow(0 0 10px #ffd166)}}
+    .gd-hub-layer .activity-card{display:flex;flex-direction:column}
+    .gd-hub-title{flex:none;margin:0;padding:14px;text-align:center;font-size:20px;color:#ffd166;border-bottom:1px solid #35406d;background:#111838}
+    .gd-hub-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;display:grid;gap:14px;align-content:start}
+    .gd-hub-coach{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;padding:12px;border-radius:16px;background:linear-gradient(135deg,#783dff,#ff3d9e 70%,#ff8a3d);color:#fff}
+    .gd-hub-coach>i{font-style:normal;font-size:40px;text-align:center}
+    .gd-hub-coach b{display:block;font-size:16px}.gd-hub-coach small{display:block;font-size:13px;opacity:.92;margin-top:2px}
+    .gd-hub-coach button{margin-top:8px;border:0;border-radius:999px;padding:6px 16px;font:inherit;font-weight:900;background:#fff;color:#c2185b;cursor:pointer}
+    .gd-hub-sec h4{margin:0 2px 8px;color:#ffd166;font-size:15px;display:flex;justify-content:space-between}.gd-hub-sec h4 small{color:#8d97c7;font-weight:400}
+    .gd-hub-list{display:grid;gap:8px}
+    .gd-hub-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:#151b3d;border:1px solid #2b3566;color:#f8faff}
+    .gd-hub-row>i{font-style:normal;font-size:26px;text-align:center}
+    .gd-hub-row b{display:block;font-size:14px;line-height:1.3}.gd-hub-row small{display:block;color:#9aa3cf;font-size:12px;margin-top:2px}
+    .gd-hub-row .bar{position:relative;height:16px;border-radius:8px;background:#0b1026;border:1px solid #35406d;margin-top:5px;overflow:hidden}
+    .gd-hub-row .bar span{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#783dff,#ff3d9e)}
+    .gd-hub-row .bar em{position:relative;display:block;text-align:center;font-style:normal;font-size:11px;font-weight:900;line-height:14px}
+    .gd-hub-row button{border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap;background:#2e3a78;color:#d6dcff}
+    .gd-hub-row.ready{border-color:#ffd166;background:linear-gradient(135deg,#3a2a08,#1c1640);position:relative;overflow:hidden;animation:gdHubReady 1.6s ease-in-out infinite}
+    .gd-hub-row.ready:after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,#ffffff33,transparent);animation:gdHubShine 2.2s ease-in-out infinite;pointer-events:none}
+    .gd-hub-row.ready button{background:linear-gradient(180deg,#ffd166,#f2a516);color:#3a1d05;animation:gdPulse 1.4s ease-in-out infinite}
+    .gd-hub-row.offer button{background:linear-gradient(90deg,#783dff,#ff3d9e);color:#fff}
+    .gd-hub-row.done{opacity:.5}.gd-hub-row.done button{background:none;color:#7ff0c4;padding:0}
+    .gd-hub-row button:disabled{animation:none;opacity:.6}
+    @keyframes gdHubReady{0%,100%{box-shadow:0 0 0 #ffd16600}50%{box-shadow:0 0 14px #ffd166aa}}
+    @keyframes gdHubShine{0%{left:-60%}60%,100%{left:120%}}
+    .gd-hub-empty{color:#8d97c7;text-align:center;padding:8px;font-size:13px}
+    @media (prefers-reduced-motion: reduce){.gd-hub-fab.hot,.gd-hub-fab.hot svg,.gd-hub-row.ready,.gd-hub-row.ready:after,.gd-hub-row.ready button{animation:none}}`;
+  document.head.appendChild(hubStyle);
+
+  const hubFab = $('#openRewardHub');
+  const hubLayer = document.createElement('section');
+  hubLayer.className = 'activity-layer gd-hub-layer';
+  hubLayer.hidden = true;
+  hubLayer.setAttribute('aria-label', '獎勵');
+  hubLayer.innerHTML = '<div class="activity-card"><h2 class="gd-hub-title">獎勵</h2><div class="gd-hub-body"><div class="gd-hub-empty">讀取中…</div></div><button class="activity-close gd-hub-close" aria-label="關閉獎勵">×</button></div>';
+  document.body.appendChild(hubLayer);
+  const hubBody = $('.gd-hub-body', hubLayer);
+  $('.gd-hub-close', hubLayer).onclick = () => (hubLayer.hidden = true);
+  hubLayer.addEventListener('click', (e) => { if (e.target === hubLayer) hubLayer.hidden = true; });
+
+  const pctOf = (p, t) => (t > 0 ? Math.min(100, Math.floor((p / t) * 100)) : 0);
+  const MISSION_SRC = { newbie: '新手任務', daily: '每日任務', weekly: '本週加碼', family: '家族任務' };
+
+  /** 把任務、簽到、信件、月卡整理成 可領／進行中／已領 三堆。 */
+  async function hubData() {
+    const [ms, mc, mailData, offerData] = await Promise.all([
+      api.call('/missions').catch(() => null),
+      api.call('/me/month-cards').catch(() => null),
+      api.call('/mail').catch(() => null),
+      api.call('/promotions/offers').catch(() => null),
+    ]);
+    const ready = [], doing = [], done = [], offers = [];
+    if (ms) {
+      const c = ms.checkin, today = c.rewards.find((r) => r.day === c.day);
+      (c.checkedIn ? done : ready).push({ icon: '📅', title: `每日簽到・第 ${c.day} 天`, reward: today?.coins || 0, path: '/missions/checkin' });
+      const nb = ms.newbie && ms.newbie.active ? ms.newbie : null;
+      const lists = [['newbie', nb ? nb.tasks.filter((t) => t.state !== 'LOCKED').map((t) => ({ ...t, metric: t.kind, claimPath: `/missions/newbie/${t.id}/claim`, go: t.kind === 'ROUNDS' || t.kind === 'WAGER' || t.kind === 'GAMES' ? '' : null })) : []],
+        ...['daily', 'weekly', 'family'].map((k) => [k, (ms[k] || []).map((m) => ({ ...m, claimPath: `/missions/${m.id}/claim`, go: m.gameName || '' }))])];
+      for (const [src, list] of lists) for (const m of list) {
+        const item = { icon: src === 'family' ? '🛡️' : src === 'newbie' ? '🌱' : src === 'weekly' ? '🔥' : '🎯', title: m.title, src: MISSION_SRC[src], tab: src === 'family' ? 'family' : 'missions', reward: m.reward, progress: m.progress, target: m.target, wager: m.metric === 'WAGER', go: m.go };
+        if (m.state === 'CLAIMABLE') ready.push({ ...item, path: m.claimPath });
+        else if (m.state === 'CLAIMED') done.push(item);
+        else doing.push(item);
+      }
+    }
+    const now = Date.now();
+    for (const m of mailData?.mail || []) {
+      if (m.reward_coins && !m.claimed_at && (!m.expires_at || Date.parse(m.expires_at) > now)) ready.push({ icon: '📩', title: m.title, src: m.expires_at ? `信箱・領取期限 ${time(m.expires_at)}` : '信箱獎勵', reward: m.reward_coins, path: `/mail/${m.id}/claim` });
+    }
+    for (const c of mc?.cards || []) {
+      if (c.active && !c.claimedToday) ready.push({ icon: '💳', title: `${c.name}・今日 G幣`, src: `生效中・剩 ${c.daysLeft} 天，沒領作廢`, reward: c.daily, path: `/me/month-cards/${encodeURIComponent(c.type)}/claim` });
+      else if (c.active) done.push({ icon: '💳', title: `${c.name}・今日已領`, src: `剩 ${c.daysLeft} 天`, reward: c.daily });
+      else offers.push({ icon: '💳', title: `${c.name}`, src: `NT$${num(c.priceNtd)}・立即 ${coins(c.instant)}＋每天 ${coins(c.daily)}，${c.days} 天共 ${coins(c.total)}`, shop: true });
+    }
+    for (const o of offerData?.offers || []) offers.push({ icon: '🎁', title: o.name, src: `${o.description || ''}${o.endsAt ? `${o.description ? '・' : ''}至 ${time(o.endsAt)}` : ''}` });
+    doing.sort((a, b) => pctOf(b.progress, b.target) - pctOf(a.progress, a.target));
+    return { ready, doing, done, offers };
+  }
+
+  /** 教練：有可領的先叫你領；沒有就挑最接近完成的，告訴你還差多少。 */
+  function coachTip(d) {
+    if (d.ready.length) {
+      const total = d.ready.reduce((s, x) => s + Number(x.reward || 0), 0);
+      return { title: `有 ${d.ready.length} 項獎勵可以領！`, sub: total ? `合計 ${coins(total)} G幣，按下面「領取」就入帳` : '按下面「領取」就入帳' };
+    }
+    const next = d.doing[0];
+    if (next) {
+      const left = Math.max(0, next.target - next.progress);
+      const unit = next.wager ? `${coins(left)} G 押注` : `${num(left)} 次`;
+      return { title: `再 ${unit}，就能領 ${coins(next.reward)} G幣`, sub: `${next.src}「${next.title}」已完成 ${pctOf(next.progress, next.target)}%`, item: next };
+    }
+    if (d.offers.some((o) => o.shop)) return { title: '今天的任務都完成了！', sub: '買月卡，每天登入多領一筆 G幣' };
+    return { title: '今天的任務都完成了！', sub: '明天 00:00 有新任務' };
+  }
+
+  const hubRow = (x, kind, i) => {
+    const sub = kind === 'doing'
+      ? `<small>${esc(x.src)}</small><div class="bar"><span style="width:${pctOf(x.progress, x.target)}%"></span><em>${pctOf(x.progress, x.target)}%・${x.wager ? coins(x.progress) : num(x.progress)}/${x.wager ? coins(x.target) : num(x.target)}</em></div>`
+      : x.src ? `<small>${esc(x.src)}</small>` : '';
+    const reward = x.reward ? ` ${coins(x.reward)}` : '';
+    const btn = kind === 'ready' ? `<button data-hub-claim="${i}">領取${reward}</button>`
+      : kind === 'doing' ? `<button data-hub-go="${i}">前往</button>`
+      : kind === 'offer' ? (x.shop ? `<button data-hub-shop>購買</button>` : '')
+      : `<button disabled>✓${reward}</button>`;
+    return `<div class="gd-hub-row ${kind}"><i>${x.icon}</i><span><b>${esc(x.title)}</b>${sub}</span>${btn}</div>`;
+  };
+  const hubSec = (title, note, rows) => `<section class="gd-hub-sec"><h4>${title}${note ? `<small>${note}</small>` : ''}</h4><div class="gd-hub-list">${rows}</div></section>`;
+
+  function setBadge(n) {
+    const badge = $('.gd-hub-badge', hubFab);
+    badge.hidden = !n;
+    badge.textContent = n > 99 ? '99+' : String(n);
+    hubFab.classList.toggle('hot', n > 0);
+  }
+
+  let hubSeq = 0;
+  async function loadHub() {
+    const seq = ++hubSeq;
+    const d = await hubData();
+    if (seq !== hubSeq) return;
+    setBadge(d.ready.length);
+    if (hubLayer.hidden) return;
+    const tip = coachTip(d);
+    hubBody.innerHTML = `<div class="gd-hub-coach"><i>🧭</i><div><b>${esc(tip.title)}</b><small>${esc(tip.sub)}</small>${tip.item ? '<button data-hub-tip>帶我去</button>' : ''}</div></div>`
+      + hubSec('可領取', d.ready.length ? `${d.ready.length} 項` : '', d.ready.map((x, i) => hubRow(x, 'ready', i)).join('') || '<div class="gd-hub-empty">目前沒有可領取的獎勵</div>')
+      + hubSec('進行中', '完成就能領', d.doing.map((x, i) => hubRow(x, 'doing', i)).join('') || '<div class="gd-hub-empty">今天的任務都完成了</div>')
+      + (d.offers.length ? hubSec('固定優惠', '', d.offers.map((x) => hubRow(x, 'offer')).join('')) : '')
+      + (d.done.length ? hubSec('已領取', `${d.done.length} 項`, d.done.map((x) => hubRow(x, 'done')).join('')) : '');
+    const go = (x) => {
+      hubLayer.hidden = true;
+      if (x.go === null || x.go === undefined) { $('#openActivity').click(); openActivityTab(x.tab); return; }
+      goToGame(x.go);
+    };
+    $$('[data-hub-claim]', hubBody).forEach((b) => (b.onclick = async () => { await claimMissions(b, d.ready[Number(b.dataset.hubClaim)].path); loadHub().catch(() => {}); }));
+    $$('[data-hub-go]', hubBody).forEach((b) => (b.onclick = () => go(d.doing[Number(b.dataset.hubGo)])));
+    $$('[data-hub-shop]', hubBody).forEach((b) => (b.onclick = () => { hubLayer.hidden = true; window.GDShop?.openGcoin?.(); }));
+    const tipBtn = $('[data-hub-tip]', hubBody);
+    if (tipBtn) tipBtn.onclick = () => go(tip.item);
+  }
+
+  hubFab.addEventListener('click', () => {
+    if (!requireLogin()) return;
+    hubLayer.hidden = false;
+    hubBody.innerHTML = '<div class="gd-hub-empty">讀取中…</div>';
+    loadHub().catch((err) => { hubBody.innerHTML = `<div class="gd-hub-empty">${esc(err.message)}</div>`; });
+  });
+  // 右下鈕的紅點：登入後、回到前景時、每 3 分鐘更新一次
+  {
+    let tries = 0;
+    const first = () => (me ? loadHub().catch(() => {}) : ++tries < 60 && setTimeout(first, 500));
+    first();
+    setInterval(() => { if (me && !document.hidden) loadHub().catch(() => {}); }, 180_000);
+    document.addEventListener('visibilitychange', () => { if (me && !document.hidden) loadHub().catch(() => {}); });
+  }
 
   // ---------- 會員中心：遊戲紀錄 ----------
   // 版面：卡片清單（遊戲一張、投注一張），期間按鈕與「返回」固定在上面；細單一次 50 筆，「載入更多」接在後面。
