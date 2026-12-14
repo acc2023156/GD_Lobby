@@ -427,14 +427,28 @@
     .payment-demo:disabled{opacity:.6}`;
   document.head.appendChild(shopStyle);
 
-  // ---------- 卡片市集 ----------
-  // 用 G幣買賣卡片：付款與交卡同時完成；買方付款跟送禮共用每日額度與手續費率
+  // ---------- 卡片市集（底標拍賣） ----------
+  // 用 D鑽拍賣卡片：卡連星級、等級、經驗、剩餘戰鬥力一起賣（冷卻不重置），5 星不能交易。
+  // 出價鑽石先由平台保管，被超過立刻退回；到期最高出價成交，可設直購價直接買下。出價跟送禮共用每日額度與手續費率。
   let marketView = 'buy';
-  const OFFER_STATE = { OPEN: '掛單中', SOLD: '已成交', CANCELLED: '已撤單', EXPIRED: '已逾期' };
-  const cardLine = (o) => `<b>${esc(o.name)}</b><br><small>${esc(o.code)}・${esc(o.rarity)}・戰鬥力 ${num(o.power)}</small>`;
+  const OFFER_STATE = { OPEN: '拍賣中', SOLD: '已成交', CANCELLED: '已撤單', EXPIRED: '流標退回' };
+  const growLine = (o) => (o.stars ? `${'★'.repeat(o.stars)}・Lv.${o.level}` : '');
+  /** 養成成本：吃掉的同卡張數、經驗（換算投注 G）；買賣雙方拿來估價。 */
+  const costLine = (o) => {
+    const v = o.invested || {};
+    const parts = [v.copies ? `吃 ${v.copies} 張同卡` : '', v.xp ? `經驗 ${num(v.xp)}（≈投注 ${num(v.wagerG)} G）` : ''].filter(Boolean);
+    return parts.length ? `<br><small>養成成本：${parts.join('・')}</small>` : '';
+  };
+  const timeLeft = (iso) => {
+    const ms = Date.parse(iso) - Date.now();
+    if (ms <= 0) return '結算中';
+    const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000);
+    return h ? `剩 ${h} 小時 ${m} 分` : `剩 ${m} 分`;
+  };
+  const cardLine = (o) => `<b>${esc(o.name)}</b> <small>${growLine(o)}</small><br><small>${esc(o.code)}・${esc(o.rarity)}・戰鬥力 ${num(o.power)}${o.powerLeft < o.power ? `（剩 ${num(o.powerLeft)}）` : ''}</small>`;
   // 卡面（後端連同掛單一起回）：列表畫縮圖，點了開卡冊的放大檢視看稀有度、戰鬥力
   let marketFaces = { meta: null, cards: {} };
-  const mkCard = (o) => ({ ...(marketFaces.cards[o.cardId] || { id: o.cardId, code: o.code, name: o.name, rarity: o.rarity }), power: o.power, powerLeft: o.power, owned: true });
+  const mkCard = (o) => ({ ...(marketFaces.cards[o.cardId] || { id: o.cardId, code: o.code, name: o.name, rarity: o.rarity }), power: o.power, powerLeft: o.powerLeft ?? o.power, owned: true });
   const cardCell = (o, extra = '') => `<div class="mk-cardcell"><button type="button" class="mk-thumb" data-mk-zoom="${esc(o.id)}" aria-label="放大檢視 ${esc(o.name)}"></button><div>${cardLine(o)}${extra}</div></div>`;
   /** 把縮圖畫進 [data-mk-zoom] 按鈕，點了放大。 */
   async function fillThumbs(box, offers) {
@@ -448,6 +462,7 @@
       try { b.replaceChildren(await window.GDCards.art(card, marketFaces.meta)); } catch (err) { console.warn('card art', err); }
     });
   }
+  const priceCell = (o) => `${o.topBid ? `目前 <b>${num(o.topBid)}</b> D（${o.bidCount} 次）` : `底標 ${num(o.reserve)} D`}${o.buyout ? `<br><small>直購 ${num(o.buyout)} D</small>` : ''}<br><small>${o.status === 'OPEN' ? timeLeft(o.endsAt) : ''}${o.leading ? '・<b style="color:#2fe39a">你領先</b>' : ''}</small>`;
   async function renderMarket() {
     if (!me) return;
     const page = $('[data-gift-page="market"]');
@@ -458,68 +473,85 @@
       const { offers, meta, cards } = await api.call('/market/offers');
       marketFaces = { meta, cards: cards || {} };
       rows.innerHTML = offers.length
-        ? offers.map((o) => `<tr><td>${cardCell(o)}</td><td>${num(o.price)} D鑽<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}${o.reserved ? '・指定給你' : ''}</small></td><td>${o.seller.aid === me.profile.aid ? '<small>你的掛單</small>' : `<button class="fam-btn" data-mk-buy="${esc(o.id)}">購買</button>`}</td></tr>`).join('')
-        : '<tr><td colspan="3">目前沒有掛單</td></tr>';
-      $$('[data-mk-buy]', rows).forEach((b) => b.onclick = () => confirmBuy(offers.find((o) => o.id === b.dataset.mkBuy)));
+        ? offers.map((o) => `<tr><td>${cardCell(o, costLine(o))}</td><td>${priceCell(o)}<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}${o.reserved ? '・指定給你' : ''}</small></td><td>${o.seller.aid === me.profile.aid ? '<small>你的拍賣</small>' : `<button class="fam-btn" data-mk-buy="${esc(o.id)}">出價</button>`}</td></tr>`).join('')
+        : '<tr><td colspan="3">目前沒有拍賣</td></tr>';
+      $$('[data-mk-buy]', rows).forEach((b) => b.onclick = () => bidSheet(offers.find((o) => o.id === b.dataset.mkBuy)));
       fillThumbs(rows, offers);
       return;
     }
-    const { selling, bought, meta, cards } = await api.call('/market/mine');
+    const { selling, bought, bidding = [], meta, cards } = await api.call('/market/mine');
     marketFaces = { meta, cards: cards || {} };
-    const sold = (o) => (o.status === 'SOLD' ? `<br><small>賣給 ${esc(o.soldToAid)}・實收 ${num(o.price - (o.fee || 0))} D</small>` : '');
+    const sold = (o) => (o.status === 'SOLD' ? `<br><small>賣給 ${esc(o.soldToAid)}・實收 ${num((o.soldPrice ?? o.price) - (o.fee || 0))} D</small>` : '');
     const list = [
-      ...selling.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>賣 ${num(o.price)} D${o.buyerAid ? `<br><small>指定 ${esc(o.buyerAid)}</small>` : ''}${sold(o)}</td><td>${o.status === 'OPEN' ? `<button class="fam-btn ghost" data-mk-cancel="${esc(o.id)}">撤單</button>` : `<span class="gift-state">${OFFER_STATE[o.status]}</span>`}</td></tr>`),
-      ...bought.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>買 ${num(o.price)} D<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}</small></td><td><span class="gift-state">已買入</span></td></tr>`),
+      ...bidding.map((o) => `<tr><td>${cardCell(o)}</td><td>${priceCell(o)}</td><td>${o.leading ? '<span class="gift-state">領先中</span>' : `<button class="fam-btn" data-mk-bid="${esc(o.id)}">被超過・加價</button>`}</td></tr>`),
+      ...selling.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>${o.status === 'OPEN' ? priceCell(o) : `底標 ${num(o.reserve)} D`}${o.buyerAid ? `<br><small>指定 ${esc(o.buyerAid)}</small>` : ''}${sold(o)}</td><td>${o.status === 'OPEN' ? (o.bidCount ? '<span class="gift-state">已有出價</span>' : `<button class="fam-btn ghost" data-mk-cancel="${esc(o.id)}">撤單</button>`) : `<span class="gift-state">${OFFER_STATE[o.status]}</span>`}</td></tr>`),
+      ...bought.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>得標 ${num(o.soldPrice ?? o.price)} D<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}</small></td><td><span class="gift-state">已買入</span></td></tr>`),
     ];
     rows.innerHTML = list.length ? list.join('') : '<tr><td colspan="3">還沒有交易紀錄</td></tr>';
-    fillThumbs(rows, [...selling, ...bought]);
+    fillThumbs(rows, [...bidding, ...selling, ...bought]);
+    $$('[data-mk-bid]', rows).forEach((b) => b.onclick = () => bidSheet(bidding.find((o) => o.id === b.dataset.mkBid)));
     $$('[data-mk-cancel]', rows).forEach((b) => b.onclick = async () => {
       b.disabled = true;
       try { await api.call(`/market/offers/${b.dataset.mkCancel}/cancel`, { method: 'POST' }); toast('已撤單，卡片已退回卡冊'); renderMarket(); } catch (err) { toast(err.message); b.disabled = false; }
     });
   }
-  async function confirmBuy(o) {
+  /** 出價／直購。 */
+  async function bidSheet(o) {
     if (!o) return;
-    if (!me.profile.phoneVerified) return toast('請先綁定手機才能購買');
+    if (!me.profile.phoneVerified) return toast('請先綁定手機才能出價');
     const e = await api.call('/gifts/eligibility').catch((err) => (toast(err.message), null));
     if (!e) return;
-    if (!e.canSend) return toast('VIP 2 以上才能在市集購買');
-    // 雙幣 B 方案：市集用 D鑽成交（整數顆），手續費無條件捨去
-    const fee = Math.floor((o.price * e.feeBps) / 10000);
-    const s = openSheet(`<h3>購買卡片</h3><button type="button" class="mk-thumb big" data-mk-zoom="${esc(o.id)}" aria-label="放大檢視 ${esc(o.name)}"></button><div class="gw-card"><div><small>卡片</small><b>${esc(o.name)}</b></div><div><small>稀有度／戰鬥力</small><b>${esc(o.rarity)}・${num(o.power)}</b></div><div><small>賣家</small><b>${esc(o.seller.nickname || o.seller.aid)}</b></div></div>
-      <div class="gw-card"><div><small>你付</small><b>${num(o.price)} D</b></div><div><small>手續費 ${(e.feeBps / 100).toFixed(0)}%（銷毀）</small><b>${num(fee)} D</b></div><div><small>賣家實收</small><b>${num(o.price - fee)} D</b></div></div>
-      <small>今日剩餘額度 ${num(e.dailyRemaining)} D・可用 D鑽 ${num(Math.min(me.diamonds || 0, e.giftableNow ?? me.diamonds ?? 0))}</small><button class="fam-btn" data-ok>確認購買</button>`);
+    if (!e.canSend) return toast('VIP 2 以上才能在市集出價');
+    const s = openSheet(`<h3>出價</h3><button type="button" class="mk-thumb big" data-mk-zoom="${esc(o.id)}" aria-label="放大檢視 ${esc(o.name)}"></button>
+      <div class="gw-card"><div><small>卡片</small><b>${esc(o.name)} ${growLine(o)}</b></div><div><small>稀有度／戰鬥力</small><b>${esc(o.rarity)}・${num(o.power)}</b></div><div><small>剩餘戰鬥力</small><b>${num(o.powerLeft ?? o.power)}</b></div></div>
+      <div class="gw-card"><div><small>底標</small><b>${num(o.reserve)} D</b></div><div><small>目前最高</small><b>${o.topBid ? num(o.topBid) + ' D' : '—'}</b></div><div><small>${timeLeft(o.endsAt)}</small><b>${o.bidCount} 次出價</b></div></div>
+      ${costLine(o)}
+      <input name="amount" type="number" min="${o.minBid}" step="1" value="${o.minBid}" placeholder="出價（D鑽）">
+      <small>至少 ${num(o.minBid)} D（每次加 5%）。鑽石先由平台保管，被超過立刻退回；結束前 5 分鐘有人出價會延長。成交時手續費 ${(e.feeBps / 100).toFixed(0)}% 由成交價內扣。今日剩餘額度 ${num(e.dailyRemaining)} D</small>
+      <div style="display:flex;gap:8px"><button class="fam-btn" data-ok>出價</button>${o.buyout ? `<button class="fam-btn ghost" data-buyout>直購 ${num(o.buyout)} D</button>` : ''}</div>`);
     fillThumbs(s, [o]);
+    const done = async (msg) => { s.hidden = true; toast(msg); await refresh(); renderMarket(); };
     $('[data-ok]', s).onclick = async (ev) => {
+      const amount = Math.floor(Number($('[name=amount]', s).value));
+      if (!(amount >= o.minBid)) return toast(`出價至少 ${num(o.minBid)} D鑽`);
       ev.target.disabled = true;
       try {
-        await api.call(`/market/offers/${o.id}/buy`, { method: 'POST', idempotent: true });
-        s.hidden = true;
-        toast(`已買入 ${o.name}，卡片已放進卡冊`);
-        await refresh();
-        renderMarket();
+        const r = await api.call(`/market/offers/${o.id}/bid`, { method: 'POST', body: { amount }, idempotent: true });
+        await done(r.bought ? `已直購 ${o.name}，卡片已放進卡冊` : `已出價 ${num(amount)} D，目前領先`);
       } catch (err) { toast(err.message); ev.target.disabled = false; }
+    };
+    const bo = $('[data-buyout]', s);
+    if (bo) bo.onclick = async () => {
+      bo.disabled = true;
+      try { await api.call(`/market/offers/${o.id}/buy`, { method: 'POST', idempotent: true }); await done(`已買入 ${o.name}，卡片已放進卡冊`); } catch (err) { toast(err.message); bo.disabled = false; }
     };
   }
   async function sellSheet() {
     if (!requireLogin()) return;
-    if (!me.profile.phoneVerified) return toast('請先綁定手機才能掛單');
+    if (!me.profile.phoneVerified) return toast('請先綁定手機才能拍賣');
     const { cards } = await api.call('/me/cards');
-    const mine = cards.filter((c) => c.owned);
-    const ready = mine.filter((c) => !c.inUse && c.powerLeft >= c.power);
+    const mine = cards.filter((c) => c.owned && !c.song && !c.symbol);
+    const ready = mine.filter((c) => !c.inUse && c.tradable !== false);
     if (!mine.length) return toast('卡冊裡還沒有卡片');
-    if (!ready.length) return toast('只能掛沒在使用、戰鬥力已充滿的卡；先解除使用或充能');
-    const s = openSheet(`<h3>掛單賣卡</h3><select name="card">${ready.map((c) => `<option value="${c.id}">${esc(c.name)}（${esc(c.rarity)}${c.attrName ? '・' + esc(c.attrName) : ''}・戰鬥力 ${num(c.power)}${c.copies > 1 ? `・持有 ${c.copies} 張` : ''}）</option>`).join('')}</select>
-      <input name="price" type="number" min="1" step="1" placeholder="開價（D鑽）"><input name="to" inputmode="numeric" placeholder="指定買家 UID（可不填）">
-      <small>掛單期間卡片由平台保管；72 小時沒賣出自動退回，也可以隨時撤單。成交時手續費依買家 VIP 費率由價格內扣。</small><button class="fam-btn" data-ok>確認掛單</button>`);
+    if (!ready.length) return toast('只能拍賣沒在使用、4 星以下的卡');
+    const opt = (c) => `<option value="${c.id}">${esc(c.name)}（${esc(c.rarity)}${c.stars ? `・${c.stars}★ Lv.${c.level}` : ''}・戰鬥力 ${num(c.power)}${c.copies > 1 ? `・持有 ${c.copies} 張` : ''}）</option>`;
+    const s = openSheet(`<h3>拍賣卡片</h3><select name="card">${ready.map(opt).join('')}</select><div data-cost></div>
+      <input name="reserve" type="number" min="1" step="1" placeholder="底標（D鑽）"><input name="buyout" type="number" min="1" step="1" placeholder="直購價（可不填）">
+      <select name="hours"><option value="24">拍賣 24 小時</option><option value="48">拍賣 48 小時</option><option value="72" selected>拍賣 72 小時</option></select>
+      <input name="to" inputmode="numeric" placeholder="指定買家 UID（可不填）">
+      <small>卡連星級、等級、經驗、剩餘戰鬥力一起賣；你手上其他同卡會變回 1 星 1 級。沒人出價到期退回；有人出價後不能撤單。手續費依得標者 VIP 費率由成交價內扣。</small><button class="fam-btn" data-ok>確認開拍</button>`);
+    const sel = $('[name=card]', s), cost = $('[data-cost]', s);
+    const showCost = () => { const c = ready.find((x) => x.id === Number(sel.value)); cost.innerHTML = c ? costLine(c) : ''; };
+    sel.onchange = showCost; showCost();
     $('[data-ok]', s).onclick = async (ev) => {
-      const price = Math.floor(Number($('[name=price]', s).value));
-      if (!(price > 0)) return toast('請輸入開價（整數 D鑽）');
+      const reserve = Math.floor(Number($('[name=reserve]', s).value)), buyout = Math.floor(Number($('[name=buyout]', s).value)) || null;
+      if (!(reserve > 0)) return toast('請輸入底標（整數 D鑽）');
+      if (buyout !== null && buyout < reserve) return toast('直購價不能低於底標');
       ev.target.disabled = true;
       try {
-        await api.call('/market/offers', { method: 'POST', body: { cardId: Number($('[name=card]', s).value), price, toAid: $('[name=to]', s).value.trim() || undefined } });
+        await api.call('/market/offers', { method: 'POST', body: { cardId: Number(sel.value), reserve, buyout, hours: Number($('[name=hours]', s).value), toAid: $('[name=to]', s).value.trim() || undefined } });
         s.hidden = true;
-        toast('已掛單');
+        toast('已開拍');
         marketView = 'mine';
         renderMarket();
       } catch (err) { toast(err.message); ev.target.disabled = false; }
