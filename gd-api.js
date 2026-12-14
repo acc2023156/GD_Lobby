@@ -46,6 +46,8 @@ window.GD_API = (() => {
     ERR_CARD_PROMOTION_IN_USE: '這款遊戲已領取優惠，不能再使用卡片',
     ERR_CARD_GAME_TAKEN: '這款遊戲已有其他卡片在使用',
     ERR_CARD_IN_USE: '這款遊戲正在使用免費投注卡，請先解除',
+    ERR_CARD_NO_SLOT: '上場的卡已滿（VIP 越高可同時上場越多張），先解除一張',
+    ERR_CARD_COOLDOWN: '這張卡冷卻中，聽完一首單曲可縮短 1 小時',
     ERR_NICKNAME_TAKEN: '這個暱稱已經有人使用了',
     ERR_NICKNAME_LOCKED: '暱稱通過後 2 週內不能再修改',
     ERR_NICKNAME_UNCHANGED: '和目前的暱稱相同',

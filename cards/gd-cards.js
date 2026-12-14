@@ -330,6 +330,11 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   let root = null, cards = [], opts = {}, toastEl = null, toastT = 0, styleEl = null;
   /** AKQJ 材料卡庫存（GET /me/cards 的 materials） */
   let mats = [];
+  /** 上場槽位、五福臨門（GET /me/cards 的 slots／blessings） */
+  let slots = null, bless = null;
+  const hhmm = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const cooling = (c) => !!(c.cooldownUntil && Date.parse(c.cooldownUntil) > Date.now());
+  const EXCL = { RANK: '排行榜專屬', FAMILY: '家族專屬' };
   function ensureStyle() { if (!styleEl) { styleEl = h('style'); styleEl.id = 'gdc-style'; styleEl.textContent = CSS; document.head.append(styleEl); } }
   function toast(m) {
     if (!toastEl) { toastEl = h('div', 'gdc-toast'); document.body.append(toastEl); }
@@ -348,6 +353,17 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const top = h('div', 'gdc-top'); top.append(h('span', 'gdc-title', opts.title || '金龍俱樂部・GD 卡冊'), h('span', 'gdc-count', `已收集 ${owned.length}/${total}`));
     const sub = h('div', 'gdc-sub'); const bar = h('div', 'gdc-bar'), fill = h('i'); bar.append(fill);
     const pw = h('span'); pw.append('總戰力 ', h('b', '', fmt(power))); sub.append(bar, pw);
+    // 上場槽位、五福臨門、本期主題卡
+    const meta = h('div', 'gdc-meta');
+    meta.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px;color:#e9d9b0;margin:4px 2px 6px';
+    if (slots) meta.append(h('span', '', `上場 ${slots.used}/${slots.total} 張`));
+    if (bless) {
+      const five = h('span'); five.title = `財吉福運祿五種屬性都有：福／運／祿效果 +${bless.bonusPct}%`;
+      five.append(bless.complete ? '五福臨門 ✓ ' : '五福 ');
+      for (const a of bless.attrs) { const x = h('b', '', a.attr); x.style.cssText = `margin-right:2px;color:${a.owned ? '#ffd166' : '#6b6255'}`; five.append(x); }
+      meta.append(five);
+      if (bless.themeName) { const t = h('span', '', `本期主題：${bless.themeName} 卡 ×${1 + bless.themeBonusPct / 100}`); t.title = '本期主題機台的卡，福／運／祿效果加成'; meta.append(t); }
+    }
     const shelf = h('div', 'gdc-shelf');
     // 已收集的排前面，其餘照後台順序（系列、編號）
     const order = [...cards].sort((x, y) => y.owned - x.owned);
@@ -359,6 +375,10 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
       if (c.owned) faceArt(c, { scale: .26, thumb: true }).then((el) => art.prepend(el));
       else { art.innerHTML = backSVG(cw, ch); art.append(h('div', 'gdc-lock', '🔒')); }
       if (c.inUse) art.append(h('div', 'gdc-inuse', '免費投注中'));
+      else if (cooling(c)) { const cd = h('div', 'gdc-inuse', '冷卻中'); cd.style.background = 'rgba(40,60,110,.82)'; art.append(cd); }
+      // 專屬卡、本期主題卡
+      const tag = c.exclusive ? EXCL[c.exclusive] : c.theme ? '主題 ×1.5' : '';
+      if (tag) { const tb = h('span', 'gdc-attr', tag); tb.style.cssText = `position:absolute;right:4px;top:4px;padding:1px 5px;border-radius:8px;font-size:9px;font-weight:700;background:${c.exclusive ? 'rgba(120,20,120,.85)' : 'rgba(150,60,0,.85)'};color:#fff`; art.append(tb); }
       art.append(rarBadge(c.rarity));
       // 屬性（財吉福運祿 小中大）：未收集也顯示，方便玩家找目標卡
       if (c.attrName) { const ab = h('span', 'gdc-attr', c.attrName); ab.title = c.attrEffect || ''; ab.style.cssText = 'position:absolute;left:4px;top:4px;padding:1px 5px;border-radius:8px;font-size:10px;font-weight:700;background:rgba(0,0,0,.62);color:#ffd166;border:1px solid rgba(255,209,102,.6)'; art.append(ab); }
@@ -370,7 +390,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
       };
       shelf.append(b);
     }
-    root.append(top, sub, shelf);
+    root.append(top, sub, meta, shelf);
     requestAnimationFrame(() => { fill.style.width = (total ? owned.length / total * 100 : 0) + '%'; });
   }
 
@@ -489,7 +509,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const seq = ++openSeq, q = V.q, rb = q('rar');
     const R = rarity(c.rarity);
     rb.textContent = c.rarity; rb.title = R.name || ''; rb.style.background = badgeBg(R.badge); rb.style.color = R.ink; rb.style.boxShadow = isDragon(R) ? 'inset 0 0 0 1px #ffd36e' : '';
-    q('name').textContent = c.name; q('cat').textContent = c.song ? c.album || '' : c.symbol ? '充能符號' : seriesName(c.series) + (c.attrName ? `・${c.attrName}（${c.attrEffect}）` : '') + (c.placeholder ? '・暫用卡面' : ''); q('cat').hidden = !q('cat').textContent; q('pow').textContent = powerText(c); q('vpow').hidden = !!(c.song || c.symbol);
+    q('name').textContent = c.name; q('cat').textContent = c.song ? c.album || '' : c.symbol ? '充能符號' : seriesName(c.series) + (c.attrName ? `・${c.attrName}（${c.attrEffect}）` : '') + (c.placeholder ? '・暫用卡面' : '') + (c.exclusive ? `・${EXCL[c.exclusive]}` : '') + (c.theme ? '・本期主題卡' : ''); q('cat').hidden = !q('cat').textContent; q('pow').textContent = powerText(c); q('vpow').hidden = !!(c.song || c.symbol);
     showUse(c);
     setFx(c.effect || META.effects.find((e) => e.status !== 'HIDDEN')?.key);
     V.front.querySelector('canvas,img,.gdc-songbox')?.remove();
@@ -522,9 +542,12 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   function showUse(c) {
     const on = !!(view.freeBet && c.owned && !c.song && c.gameKey && opts.onUse), row = V.q('userow'), b = V.q('use');
     row.hidden = !on; if (!on) return showGrow(c);
-    b.disabled = false; b.classList.toggle('off', !!c.inUse);
-    b.textContent = c.inUse ? '解除免費投注' : '使用（免費投注）';
-    V.q('left').textContent = c.inUse ? `使用中・剩 ${fmt(c.powerLeft)}` : `可投注 ${fmt(c.powerLeft ?? c.power)} G幣`;
+    const cd = !c.inUse && cooling(c);
+    b.disabled = cd; b.classList.toggle('off', !!c.inUse || cd);
+    b.textContent = c.inUse ? '解除免費投注' : cd ? '冷卻中' : '使用（免費投注）';
+    V.q('left').textContent = c.inUse ? `使用中・剩 ${fmt(c.powerLeft)}`
+      : cd ? `${hhmm(c.cooldownUntil)} 後可用・聽歌每首 −${slots?.songCooldownCutMin ?? 60} 分鐘`
+      : `可投注 ${fmt(c.powerLeft ?? c.power)} G幣${slots ? `・上場 ${slots.used}/${slots.total}` : ''}`;
     showGrow(c);
   }
   /** 養卡：星級、等級、經驗；吃重複卡升星、在這張卡的遊戲投注累積經驗升級（o.onGrow 交給大廳呼叫 API）。 */
@@ -569,8 +592,11 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     if (!c || b.disabled) return;
     b.disabled = true;
     try {
-      await (c.inUse ? opts.onRelease : opts.onUse)(c);
-      c.inUse = !c.inUse; render();
+      const res = await (c.inUse ? opts.onRelease : opts.onUse)(c);
+      if (slots) slots.used = Math.max(0, slots.used + (c.inUse ? -1 : 1));
+      c.inUse = !c.inUse;
+      if (res && res.cooldownUntil !== undefined) c.cooldownUntil = res.cooldownUntil;
+      render();
     } catch (e) { toast(e?.message || '操作失敗'); }
     if (V && list[idx] === c) showUse(c);
   }
@@ -605,11 +631,11 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   // ---------- 對外 ----------
   window.GDCards = {
     mount(container, data, o = {}) {
-      ensureStyle(); this.unmount(); opts = o; META = data?.meta || META; cards = data?.cards || []; mats = data?.materials || [];
+      ensureStyle(); this.unmount(); opts = o; META = data?.meta || META; cards = data?.cards || []; mats = data?.materials || []; slots = data?.slots || null; bless = data?.blessings || null;
       root = h('section', 'gdc-club'); root.setAttribute('aria-label', 'GD 卡冊');
       container.replaceChildren(root); render(); return root;
     },
-    update(data) { META = data?.meta || META; cards = data?.cards || []; render(); },
+    update(data) { META = data?.meta || META; cards = data?.cards || []; if (data?.slots) slots = data.slots; if (data?.blessings) bless = data.blessings; if (data?.materials) mats = data.materials; render(); },
     /** 後台預覽：不需要卡冊，直接用這張卡開觀看器。 */
     preview(card, meta, group, o) { ensureStyle(); if (meta) META = meta; openViewer(card, group, o); },
     /** 卡面小圖（抽卡結果總覽用）：卡片＝含卡名與稀有度的卡面，單曲＝CD。 */
