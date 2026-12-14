@@ -509,7 +509,7 @@
     const ready = mine.filter((c) => !c.inUse && c.powerLeft >= c.power);
     if (!mine.length) return toast('卡冊裡還沒有卡片');
     if (!ready.length) return toast('只能掛沒在使用、戰鬥力已充滿的卡；先解除使用或充能');
-    const s = openSheet(`<h3>掛單賣卡</h3><select name="card">${ready.map((c) => `<option value="${c.id}">${esc(c.name)}（${esc(c.rarity)}・戰鬥力 ${num(c.power)}${c.copies > 1 ? `・持有 ${c.copies} 張` : ''}）</option>`).join('')}</select>
+    const s = openSheet(`<h3>掛單賣卡</h3><select name="card">${ready.map((c) => `<option value="${c.id}">${esc(c.name)}（${esc(c.rarity)}${c.attrName ? '・' + esc(c.attrName) : ''}・戰鬥力 ${num(c.power)}${c.copies > 1 ? `・持有 ${c.copies} 張` : ''}）</option>`).join('')}</select>
       <input name="price" type="number" min="1" step="1" placeholder="開價（D鑽）"><input name="to" inputmode="numeric" placeholder="指定買家 UID（可不填）">
       <small>掛單期間卡片由平台保管；72 小時沒賣出自動退回，也可以隨時撤單。成交時手續費依買家 VIP 費率由價格內扣。</small><button class="fam-btn" data-ok>確認掛單</button>`);
     $('[data-ok]', s).onclick = async (ev) => {
@@ -2096,7 +2096,7 @@
       + `<div class="gd-dig-grid">${d.cells.map((c, i) => (c.dug
         ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}"><i>${digIcon(c)}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
         : `<button class="gd-dig-cell" data-cell="${i}" style="background-position:${(i % 5) * 50}% ${Math.floor(i / 5) * 50}%" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
-      + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天 07、12、17、22 點各 +1 次・挖完 25 格送 ${coins(d.clearReward.coins)} G＋${FRAG_ICO}×${d.clearReward.fragments}，換下一張地圖</div>`
+      + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天 07、12、17、22 點各 +1 次・每挖 4 次 ${FRAG_ICO}+1（一期 120 次集滿 30 片換本期卡）・挖完 25 格送 ${coins(d.clearReward.coins)} G 換下一張地圖</div>`
       + `<button class="activity-close" aria-label="關閉挖寶">×</button></div>`;
     $('.activity-close', digLayer).onclick = closeDig;
     $$('[data-cell]', digLayer).forEach((b) => (b.onclick = () => digCell(b, Number(b.dataset.cell))));
@@ -2116,9 +2116,10 @@
       const [r] = await Promise.all([api.call('/missions/daily/dig', { method: 'POST', body: { cell } }), new Promise((ok) => setTimeout(ok, 340))]);
       const k = r.reward.kind;
       const label = k === 'COINS' || k === 'CHEST' ? `${k === 'CHEST' ? '寶箱開出' : '挖到'} ${coins(r.reward.amount)} G幣！` : k === 'DIAMONDS' ? `挖到 ${num(r.reward.amount)} 綁定D鑽！` : k === 'FRAGMENT' ? '挖到卡片碎片！' : '只有石頭…下次再試試';
+      const fragNote = r.reward.fragment ? `　${FRAG_ICO}+1 碎片（本期第 ${r.state.cycle.fragments}/${r.state.cycle.need} 片）` : '';
       // 清圖時先顯示這張圖挖完的樣子，再換圖
       digState = r.cleared ? { ...r.state, dig: { ...digState.dig, cells: digState.dig.cells.map((c, i) => (i === cell ? { dug: true, ...r.reward } : c)), charges: r.state.dig.charges } } : r.state;
-      renderDig(label);
+      renderDig(label + fragNote);
       const el = $$('.gd-dig-cell', digLayer)[cell];
       el?.classList.add('pop');
       drSound(r.reward.big ? 'big' : k === 'DIAMONDS' ? 'gem' : k === 'FRAGMENT' ? 'frag' : k === 'EMPTY' ? 'rock' : 'small');
@@ -2127,7 +2128,7 @@
         drSound('done');
         const banner = document.createElement('div');
         banner.className = 'gd-dig-banner';
-        banner.innerHTML = `<div><div class="gd-dig-ribbon"><b>地圖完成！</b></div><small>+${coins(r.cleared.coins)} G幣　${FRAG_ICO}×${r.cleared.fragments}</small><small>下一張：${TERRAIN[r.cleared.nextTerrain]}</small></div>`;
+        banner.innerHTML = `<div><div class="gd-dig-ribbon"><b>地圖完成！</b></div><small>+${coins(r.cleared.coins)} G幣${r.cleared.fragments ? `　${FRAG_ICO}×${r.cleared.fragments}` : ''}</small><small>下一張：${TERRAIN[r.cleared.nextTerrain]}</small></div>`;
         $('.gd-dig-card', digLayer).appendChild(banner);
         await new Promise((ok) => setTimeout(ok, 2000));
         digState = r.state;

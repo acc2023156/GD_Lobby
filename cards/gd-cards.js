@@ -358,6 +358,8 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
       else { art.innerHTML = backSVG(cw, ch); art.append(h('div', 'gdc-lock', '🔒')); }
       if (c.inUse) art.append(h('div', 'gdc-inuse', '免費投注中'));
       art.append(rarBadge(c.rarity));
+      // 屬性（財吉福運祿 小中大）：未收集也顯示，方便玩家找目標卡
+      if (c.attrName) { const ab = h('span', 'gdc-attr', c.attrName); ab.title = c.attrEffect || ''; ab.style.cssText = 'position:absolute;left:4px;top:4px;padding:1px 5px;border-radius:8px;font-size:10px;font-weight:700;background:rgba(0,0,0,.62);color:#ffd166;border:1px solid rgba(255,209,102,.6)'; art.append(ab); }
       b.append(art, h('div', 'gdc-name', c.owned ? c.name : c.code));
       b.onclick = () => {
         if (c.owned) return openViewer(c, order.filter((x) => x.owned), { freeBet: true });
@@ -483,7 +485,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const seq = ++openSeq, q = V.q, rb = q('rar');
     const R = rarity(c.rarity);
     rb.textContent = c.rarity; rb.title = R.name || ''; rb.style.background = badgeBg(R.badge); rb.style.color = R.ink; rb.style.boxShadow = isDragon(R) ? 'inset 0 0 0 1px #ffd36e' : '';
-    q('name').textContent = c.name; q('cat').textContent = c.song ? c.album || '' : c.symbol ? '充能符號' : seriesName(c.series); q('cat').hidden = !q('cat').textContent; q('pow').textContent = powerText(c); q('vpow').hidden = !!(c.song || c.symbol);
+    q('name').textContent = c.name; q('cat').textContent = c.song ? c.album || '' : c.symbol ? '充能符號' : seriesName(c.series) + (c.attrName ? `・${c.attrName}（${c.attrEffect}）` : '') + (c.placeholder ? '・暫用卡面' : ''); q('cat').hidden = !q('cat').textContent; q('pow').textContent = powerText(c); q('vpow').hidden = !!(c.song || c.symbol);
     showUse(c);
     setFx(c.effect || META.effects.find((e) => e.status !== 'HIDDEN')?.key);
     V.front.querySelector('canvas,img,.gdc-songbox')?.remove();
