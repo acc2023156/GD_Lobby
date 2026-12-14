@@ -103,6 +103,7 @@
     .marquee-track span{background:linear-gradient(180deg,#fff6b7,#ffd166 55%,#ff9f3d);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 12px #ff8a3d22}
     @keyframes gdMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
     @media(prefers-reduced-motion:reduce){.marquee-track{animation-duration:60s}}
+    .rank-subtabs{display:flex;gap:6px;margin:4px 0 8px}.rank-subtabs .fam-btn{flex:1;padding:6px 0;opacity:.75}.rank-subtabs .fam-btn.on{opacity:1;background:linear-gradient(#ffe08a,#d89b22);color:#3a1d00}
   </style>
   <!-- iPhone / iPad 全畫面（加到主畫面的 PWA）：上方留一條「金龍GD俱樂部」標題列（無作用），避免被瀏海、靈動島和狀態列擋住；一般瀏覽器模式不需要 -->
   <script>if ((/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && (navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)) document.documentElement.classList.add('ios');</script>
@@ -232,7 +233,7 @@
     <button class="wallet-close" aria-label="關閉錢包">×</button>
   </div>
 </section>
-<script src="gd-api.js?v=20261208d"></script>
+<script src="gd-api.js?v=20261217a"></script>
 <script>
   const catalog=[
     ['急速百家','🎴','#a72831','#4b1018','poker','','','speed_baccarat_TCH.webp'],['21點','♠️','#5a2c75','#241038','poker','','','blackjack_TCH.webp'],['三路百家','🃏','#b0392e','#521513','poker','','','3_road_baccarat_TCH.webp'],['急速龍虎','🐯','#513285','#1f153f','poker','','','speed_dragon_tiger_TCH.webp'],['射龍門','🎯','#d94d26','#7d170e','poker','','','inbetween_TCH.webp'],['經典龍虎','🐉','#7b2d75','#351236','poker','','','classic_dragon_tiger_TCH.webp'],
@@ -472,7 +473,7 @@
   (() => {
     const el = document.getElementById('gdCards'), layer = document.getElementById('profileLayer');
     if (!el || !layer || !window.GD_API) return;
-    const V = '20261216a', MOTTO = el.textContent;
+    const V = '20261217a', MOTTO = el.textContent;
     const load = (src) => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
     let mounted = false, busy = false;
     // 遊戲卡片顯示使用中的卡面也要用到（gd-live.js）
@@ -486,7 +487,7 @@
         // 免費投注：使用／解除交給 gd-live.js（GDFreeBet），解除後重讀卡冊
         const freeBet = window.GDFreeBet && GD_API.isLoggedIn() ? {
           onUse: (c) => window.GDFreeBet.use(c),
-          onRelease: async (c) => { await window.GDFreeBet.release(c); },
+          onRelease: (c) => window.GDFreeBet.release(c),
           // 養卡：升星／升級後重讀這張卡
           // 材料卡（kind = 'feed'）：一次餵到上限，後端會扣掉超過 30% 的部分
           onGrow: async (c, kind, code) => {
@@ -517,7 +518,7 @@
     status.hidden = false;
   }, true);
 </script>
-<script src="gd-live.js?v=20261216b"></script>
+<script src="gd-live.js?v=20261217a"></script>
 <script>
   // 遊戲介紹：第一次點分頁才載入 gd-guide.js（內容多，玩家進大廳時不用先下載）
   (()=>{const tab=document.querySelector('[data-activity-tab="guide"]'),panel=document.querySelector('[data-activity-panel="guide"]');if(!tab||!panel)return;let state='';

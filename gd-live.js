@@ -830,15 +830,15 @@
   /** 會長公告泡泡；editable 時顯示編輯按鈕。 */
   const noticeBubble = (f, editable) => `<div class="fam-notice"><b>${hubIn('📢')} 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || '家族長尚未發布公告')}</div>`;
 
-  // 家族戰：每週比家族成員的有效投注，前幾名獎勵入家族公款
+  // 家族戰：每週比家族成員的有效投注，前幾名發 D鑽，依成員流水比例直接發給成員
   const warLeft = (iso) => { const ms = Math.max(0, Date.parse(iso) - Date.now()); const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000); return d ? `${d} 天 ${h} 小時` : `${h} 小時`; };
   function warSheet(w) {
     const myId = w.mine && w.mine.familyId;
-    const rewardOf = (rank) => w.rewards[rank - 1] ? `<small>公款 +${coins(w.rewards[rank - 1])}</small>` : '';
+    const rewardOf = (rank) => w.rewards[rank - 1] ? `<small>+${num(w.rewards[rank - 1])} D鑽</small>` : '';
     const rows = w.standings.length ? w.standings.map((s) => `<div class="war-row ${s.familyId === myId ? 'me' : ''}"><em>${s.rank}</em><span>${familyIcon(esc(s.crest || '⚔️'))} ${esc(s.name)} <small>${s.members} 人參戰</small> ${s.score >= w.minScore ? rewardOf(s.rank) : '<small>未達門檻</small>'}</span><b>${coins(s.score)}</b></div>`).join('') : '<p class="fam-note">本週還沒有家族上榜</p>';
     const top = w.mine && w.mine.top.length ? `<h4>本家族貢獻榜</h4>${w.mine.top.map((t, i) => `<div class="war-row"><em>${i + 1}</em><span>${esc(t.nickname || 'GD會員')} <small>UID ${esc(t.aid)}</small></span><b>${coins(t.wager)}</b></div>`).join('')}<p class="fam-note">我本週貢獻 ${coins(w.mine.myWager)}</p>` : '';
-    const last = w.lastWeek.results.length ? `<h4>上週結果</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}"><em>${r.rank}</em><span>${esc(r.name)} ${r.reward ? `<small>公款 +${coins(r.reward)}</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
-    openSheet(`<h3>家族戰排行榜</h3><p class="fam-note">每週一 00:00 起算，比家族成員的有效投注（優惠金幣、卡片戰鬥力投注不計）。家族流水達 ${coins(w.minScore)} 才入榜；第 ${w.rewards.map((_, i) => i + 1).join('、')} 名獎勵 ${w.rewards.map(coins).join('／')} G幣入家族公款，由族長發紅包分給成員。${warLeft(w.endsAt)}後結算。</p>${rows}${top}${last}`);
+    const last = w.lastWeek.results.length ? `<h4>上週結果</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}"><em>${r.rank}</em><span>${esc(r.name)} ${r.diamonds ? `<small>+${num(r.diamonds)} D鑽</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
+    openSheet(`<h3>家族戰排行榜</h3><p class="fam-note">每週一 00:00 起算，比家族成員的有效投注（優惠金幣、卡片戰鬥力投注不計）。家族流水達 ${coins(w.minScore)} 才入榜；第 ${w.rewards.map((_, i) => i + 1).join('、')} 名獎勵 ${w.rewards.map(num).join('／')} D鑽，依成員本週流水比例直接發給成員（自己投注滿 ${coins(w.minMemberWager || 0)} 才分）。${warLeft(w.endsAt)}後結算。${w.lastWeek.myDiamonds ? `<br>上週你分到 ${num(w.lastWeek.myDiamonds)} D鑽` : ''}</p>${rows}${top}${last}`);
   }
 
   function noticeSheet(f) {
@@ -1166,10 +1166,30 @@
     try { await api.call(`/chat/${encodeURIComponent(chatTarget)}`, { method: 'POST', body: { body } }); input.value = ''; emojiPanel.hidden = true; await pollChat(); } catch (err) { toast(err.message); }
   };
   /** 本週個人排行（依 VIP 分組，前幾名分 D鑽、拿專屬卡池資格）：每列 [暱稱, 頭像, 投注, 名次獎勵, VIP]。 */
-  let rankWeekly = null;
+  let rankWeekly = null, rankBoards = null, betPeriod = 'WEEK';
+  const BET_PERIODS = { WEEK: '週榜', DAILY: '日榜', MONTHLY: '月榜', BIGWIN: '大獎榜' };
+  const wagerRows = (list) => (list || []).map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), '🎲', coins(p.wager), p.prize ? `預估 ${num(p.prize)} D鑽` : `VIP ${p.vip}`, p.vip]);
+  function fillBet() {
+    if (betPeriod === 'WEEK' || !rankBoards) { rankData.bet = wagerRows(rankWeekly && rankWeekly.standings); return; }
+    if (betPeriod === 'BIGWIN') {
+      rankData.bet = rankBoards.bigwin.standings.map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), '💥', `${num(p.multi)} 倍`, `${esc(gameName(p.game))} 押 ${coins(p.wager)} 贏 ${coins(p.payout)}${p.prize ? `・${num(p.prize)} D鑽` : ''}`, 0]);
+      return;
+    }
+    rankData.bet = wagerRows(rankBoards[betPeriod === 'DAILY' ? 'daily' : 'monthly'].standings);
+  }
+  const gameName = (id) => ({ plinko: '珠珠寶貝', mines: '寶石探險', crash: '沖高高', dice: '六子骰', 91004: '雷神索爾', 91005: '金銀島', 91006: '羅馬競技場', 91007: '開心農場', 91008: '惡魔偵探', 91009: '財神' })[id] || id;
   async function loadBetBoard() {
-    rankWeekly = await api.call('/families/rank');
-    rankData.bet = (rankWeekly.standings || []).map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), '🎲', coins(p.wager), p.prize ? `預估 ${num(p.prize)} D鑽` : `VIP ${p.vip}`, p.vip]);
+    [rankWeekly, rankBoards] = await Promise.all([api.call('/families/rank'), api.call('/families/rank/boards').catch(() => null)]);
+    fillBet();
+  }
+  /** 日／月榜：我的名次與獎池。 */
+  function boardBox(b, label) {
+    const m = b.mine || {};
+    const myLine = m.rank ? `我目前第 <b>${m.rank}</b> 名・投注 ${coins(m.wager)}${m.prize ? `・預估 ${num(m.prize)} D鑽` : m.toPrize ? `・再 ${coins(m.toPrize)} 進獎勵名次` : ''}`
+      : `投注 ${coins(m.wager || 0)}${m.toMinWager ? `・再 ${coins(m.toMinWager)} 入榜` : m.toPrize ? `・再 ${coins(m.toPrize)} 進獎勵名次` : ''}`;
+    const last = b.last && b.last.mine ? `<br>上期你第 ${b.last.mine.rank} 名，得到 ${num(b.last.mine.diamonds)} D鑽` : '';
+    return `<div class="fam-war"><div><small>本組${label}獎池</small><b>${num(b.pool)} D鑽</b><small>${myLine}${last}</small></div></div>
+      <p class="fam-note">${label}跟週榜一樣比本金投注、同 VIP 組互相比，${warLeft(b.endsAt)}後結算。前 ${b.shares.length} 名依 ${b.shares.join('／')}% 分獎池；投注滿 ${coins(b.minWager)} 才入榜。</p>`;
   }
   /** 個人排行分頁上方：我的分組、獎池、我的名次、上週結果、專屬卡池資格。 */
   window.GDRankExtra = (tab) => {
@@ -1177,15 +1197,33 @@
     if (!box) return;
     const r = rankWeekly;
     if (tab !== 'bet' || !r || !r.enabled) { box.innerHTML = ''; return; }
-    if (!r.band) { box.innerHTML = '<p class="fam-note">你的 VIP 等級目前沒有開放排行</p>'; return; }
+    const tabs = rankBoards && rankBoards.enabled ? `<nav class="rank-subtabs">${Object.entries(BET_PERIODS).map(([k, n]) => `<button class="fam-btn${k === betPeriod ? ' on' : ''}" data-bet-period="${k}">${n}</button>`).join('')}</nav>` : '';
+    const bindTabs = () => box.querySelectorAll('[data-bet-period]').forEach((b) => b.onclick = () => { betPeriod = b.dataset.betPeriod; fillBet(); renderRank(); });
+    const heading = $('#rankHeading');
+    if (heading) heading.textContent = { WEEK: '本週個人排行', DAILY: '今日個人排行', MONTHLY: '本月個人排行', BIGWIN: '今日大獎榜' }[betPeriod];
+    if (betPeriod === 'BIGWIN' && rankBoards) {
+      const w = rankBoards.bigwin, mine = w.mine;
+      const last = w.last.mine ? `<br>昨天你第 ${w.last.mine.rank} 名，得到 ${num(w.last.mine.diamonds)} D鑽` : '';
+      box.innerHTML = `${tabs}<div class="fam-section"><div class="fam-war"><div><small>今日大獎榜</small><b>${mine ? `第 ${mine.rank} 名・${num(mine.multi)} 倍` : '還沒上榜'}</b><small>${mine ? `${esc(gameName(mine.game))} 押 ${coins(mine.wager)} 贏 ${coins(mine.payout)}` : `押注滿 ${coins(w.minBet)} 的單把贏分倍數才算`}${last}</small></div></div>
+        <p class="fam-note">每天比單把贏分倍數（押注滿 ${coins(w.minBet)}，每人取最好的一把），${warLeft(w.endsAt)}後結算。前 ${w.prizes.length} 名各得 ${w.prizes.join('／')} D鑽。</p></div>`;
+      bindTabs();
+      return;
+    }
+    if (!r.band) { box.innerHTML = `${tabs}<p class="fam-note">你的 VIP 等級目前沒有開放排行</p>`; bindTabs(); return; }
+    if (betPeriod !== 'WEEK' && rankBoards) {
+      box.innerHTML = `${tabs}<div class="fam-section"><h4>${esc(r.band.name)} <small>VIP ${r.band.minVip}–${r.band.maxVip}</small></h4>${boardBox(betPeriod === 'DAILY' ? rankBoards.daily : rankBoards.monthly, BET_PERIODS[betPeriod])}</div>`;
+      bindTabs();
+      return;
+    }
     const m = r.mine || {};
     const myLine = m.rank ? `我目前第 <b>${m.rank}</b> 名・本週投注 ${coins(m.wager)}${m.prize ? `・預估 ${num(m.prize)} D鑽` : m.toPrize ? `・再 ${coins(m.toPrize)} 進獎勵名次` : ''}`
       : `本週投注 ${coins(m.wager || 0)}${m.toMinWager ? `・再 ${coins(m.toMinWager)} 入榜` : m.toPrize ? `・再 ${coins(m.toPrize)} 進獎勵名次` : ''}`;
     const lw = r.lastWeek && r.lastWeek.mine ? `<br>上週你第 ${r.lastWeek.mine.rank} 名，得到 ${num(r.lastWeek.mine.diamonds)} D鑽` : '';
     const passes = [r.passes.RANK ? `排行榜專屬池（到 ${time(r.passes.RANK)}）` : '', r.passes.FAMILY ? `家族榮耀池（到 ${time(r.passes.FAMILY)}）` : ''].filter(Boolean);
-    box.innerHTML = `<div class="fam-section"><h4>${esc(r.band.name)} <small>VIP ${r.band.minVip}–${r.band.maxVip}・${warLeft(r.endsAt)}後結算</small></h4>
+    box.innerHTML = `${tabs}<div class="fam-section"><h4>${esc(r.band.name)} <small>VIP ${r.band.minVip}–${r.band.maxVip}・${warLeft(r.endsAt)}後結算</small></h4>
       <div class="fam-war"><div><small>本組獎池</small><b>${num(r.pool)} D鑽</b><small>${myLine}${lw}</small></div>${passes.length ? '<button class="fam-btn" data-rank-pool>去專屬卡池</button>' : ''}</div>
       <p class="fam-note">每週一 00:00 起算本金投注，同 VIP 組互相比。獎池 = 本組投注換算 D鑽，前 ${r.shares.length} 名依 ${r.shares.join('／')}% 分；投注滿 ${coins(r.minWager)} 才入榜。前 ${r.passTop} 名可抽「排行榜專屬池」${r.passDays} 天${r.familyPassTop ? `；家族戰前 ${r.familyPassTop} 名家族、自己投注滿 ${coins(r.familyPassMinWager)} 的成員可抽「家族榮耀池」` : ''}。${passes.length ? `<br>你的資格：${passes.join('、')}` : ''}</p></div>`;
+    bindTabs();
     const go = $('[data-rank-pool]', box);
     if (go) go.onclick = () => { $('#rankLayer').hidden = true; window.GDShop?.openGacha?.(); };
   };
