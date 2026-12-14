@@ -141,12 +141,17 @@
     grid.innerHTML = (kind === 'GCOIN' ? monthCardsHtml() : '') + (list.length ? list.map((p, i) => {
       const badge = p.badge && p.firstAvailable !== false ? `<em class="gds-badge">${esc(p.badge)}</em>` : '';
       const amount = `${IC(kind === 'DIAMOND' ? 'D' : 'G')}${num(p.credit)}${p.credit !== p.amount + p.bonus ? `<span class="gds-old">${num(p.amount + p.bonus)}</span>` : ''}`;
-      const price = `NT$ ${num(p.priceNtd)}${p.soldOut ? '・已達限購' : ''}`;
+      // 雙幣 B 方案：D鑽只有新手（註冊 14 天內）與任務解鎖的限時方案
+      const left = p.offerEndsAt ? Date.parse(p.offerEndsAt) - Date.now() : 0;
+      const ends = left > 0 ? (left > 86400000 ? `剩 ${Math.ceil(left / 86400000)} 天` : `剩 ${Math.max(1, Math.ceil(left / 3600000))} 小時`) : '';
+      const tag = p.access === 'NEWBIE' ? `新手限定・${ends}` : p.access === 'UNLOCK' ? `任務解鎖・${ends}` : '';
+      const price = `NT$ ${num(p.priceNtd)}${p.soldOut ? '・已達限購' : ''}${tag ? `<br><small>${tag}</small>` : ''}`;
       const [back, tier] = tierOf(p, list.length - 1 - i);
       return `<button class="credit-option gds-tier" data-product="${p.id}" style="--back:url(shop/card-backs/card_back_${back}.svg)"${p.soldOut ? ' disabled' : ''}>${badge}<span class="gds-tier-info"><small>${tier}</small><b>${amount}</b><span>${price}</span></span></button>`;
     }).join('')
-      : '<p class="shop-note">目前沒有上架的方案</p>');
+      : `<p class="shop-note">${kind === 'DIAMOND' ? 'D鑽是限定販售：新手註冊 14 天內可買一次雙倍方案；完成重度投注任務或家族 Boss 後會解鎖限時方案。D鑽也可以從任務、家族寶箱、家族 Boss 取得。' : '目前沒有上架的方案'}</p>`);
     $$('[data-mc-claim]', grid).forEach((b) => b.onclick = () => claimMonthCard(b));
+    $$('[data-mc-dia]', grid).forEach((b) => b.onclick = () => buyCardWithDiamonds(b));
     $$('[data-product]', grid).forEach((b) => b.onclick = () => {
       selected = products.find((p) => String(p.id) === b.dataset.product); order = null;
       if (!selected) return;
@@ -175,21 +180,36 @@
     if (!list.length) return '';
     const cls = (t) => (t === 'GOLD' ? 'gold' : 'dragon');
     const card = (c) => {
-      const buy = `<button type="button" data-product="${c.productId}"${c.active ? ' class="renew"' : ''}>${c.active ? `續購 NT$${num(c.priceNtd)}` : `NT$ ${num(c.priceNtd)} 購買`}</button>`;
+      const buy = `<button type="button" data-product="${c.productId}"${c.active ? ' class="renew"' : ''}>${c.active ? `續購 NT$${num(c.priceNtd)}` : `NT$ ${num(c.priceNtd)} 購買`}</button>`
+        + (monthCards ? `<button type="button" class="renew" data-mc-dia="${c.productId}" data-dia="${c.priceNtd * 10}">${IC('D')}${num(c.priceNtd * 10)} 購買</button>` : '');
       const claim = c.active ? `<button type="button" class="claim" data-mc-claim="${esc(c.type)}"${c.claimedToday ? ' disabled' : ''}>${c.claimedToday ? '今日已領' : `領取 ${num(c.daily)}`}</button>` : '';
       return `<div class="gds-mc-card ${cls(c.type)}"><h4>${esc(c.name)}<em>${esc(c.badge || '月卡')}</em></h4>
         <div class="gds-mc-total">${c.days} 天共可得<b>${IC('G')}${num(c.total)}</b></div>
         <ul><li>立即獲得 <b>${num(c.instant)}</b></li><li>每天登入領 <b>${num(c.daily)}</b></li></ul>
         <div class="gds-mc-st${c.active ? ' on' : ''}">${c.active ? `生效中・剩 ${c.daysLeft} 天` : '每天要登入領，沒領作廢'}</div>${claim}${buy}</div>`;
     };
-    const locked = monthCards && monthCards.giftLocked > 0 ? `尚需投注 <b>${num(monthCards.giftLocked)}</b> G幣才能送出。` : '';
-    return `<div class="gds-mc">${list.map(card).join('')}<p class="gds-mc-note">同一種月卡只有一張生效，再買延長天數。月卡 G幣可以直接下注，投注同額後才能贈送或在卡片市集使用。${locked}</p></div>`;
+    return `<div class="gds-mc">${list.map(card).join('')}<p class="gds-mc-note">同一種月卡只有一張生效，再買延長天數。也可以用 D鑽購買（台幣價 × 10 顆）。G幣只能玩、不能送；玩家之間只流通 D鑽與卡片。</p></div>`;
   }
   async function loadMonthCards() {
     if (!logged()) { monthCards = null; return; }
     try { monthCards = await call('/me/month-cards'); } catch (e) { return; }
     if (kind === 'GCOIN' && shopView === 'plans') renderProducts();
     return monthCards;
+  }
+  /** 用 D鑽買月卡（不算儲值）。 */
+  async function buyCardWithDiamonds(b) {
+    if (!logged()) return toast('請先登入');
+    if (!confirm(`用 ${num(b.dataset.dia)} D鑽購買這張月卡？`)) return;
+    b.disabled = true;
+    try {
+      const r = await call('/me/month-cards/buy-with-diamonds', { method: 'POST', body: { productId: Number(b.dataset.mcDia) }, idempotent: true });
+      toast(`購買成功 +${num(r.coins)} G幣，剩 ${num(r.diamondBalance)} D鑽`);
+      refreshWallet();
+    } catch (e) {
+      toast(e.code === 'ERR_INSUFFICIENT_DIAMONDS' ? 'D鑽不足' : e.message);
+      b.disabled = false;
+    }
+    loadMonthCards();
   }
   async function claimMonthCard(b) {
     if (!logged()) return toast('請先登入');
@@ -365,10 +385,11 @@
       (cur && logged() ? `<div class="gds-ex" data-ex-box hidden>${IC('D')}<input type="number" inputmode="numeric" min="${cur.exchangeMin}" step="1" placeholder="至少 ${num(cur.exchangeMin)}" data-ex-n><span>= ${IC('G')} <b data-ex-g>0</b></span><button type="button" data-ex-go>確認兌換</button><small>1 D鑽 = ${num(cur.coinsPerDiamond)} G幣，換成 G幣後不能再換回 D鑽。</small></div>` : '') +
       (pools.length ? pools.map((p) => {
         const left = p.pityCount ? Math.max(0, p.pityCount - p.pitySince) : 0;
-        return `<div class="gds-pool"><h3>${esc(p.name)}</h3>
+        const lock = p.access && p.access !== 'OPEN' ? (p.locked ? `<p style="color:#ffb4b4">🔒 ${p.access === 'FAMILY' ? '上週家族戰前幾名家族的成員才能抽' : '上週個人排行前幾名才能抽'}（到「排行」查看）</p>` : `<p style="color:#ffd166">👑 專屬資格到 ${new Date(p.passUntil).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}・稀有卡機率更高</p>`) : '';
+        return `<div class="gds-pool"><h3>${esc(p.name)}</h3>${lock}
           <p>每抽必得卡片、符號卡（直接充能）或魔曲單曲（附充能券）${p.coinPerDiamond ? `，另送 ${num(p.priceSingle * p.coinPerDiamond)} G幣` : ''}${p.dupSongCoins ? `；重複單曲改送 ${num(p.dupSongCoins)} G幣` : ''}</p>
           ${p.pityCount ? `<p>保底：${p.pityCount} 抽內必出 ${esc(p.pityRarity)} 以上卡片（還差 ${left} 抽）</p><div class="gds-pity"><i style="width:${Math.min(100, (p.pitySince / p.pityCount) * 100)}%"></i></div>` : ''}
-          <div class="gds-draw"><button type="button" data-draw="${p.id}" data-n="1">單抽<small>${IC('D')} ${num(p.priceSingle)}</small></button><button type="button" data-draw="${p.id}" data-n="10">十連<small>${IC('D')} ${num(p.priceTen)}</small></button></div>
+          <div class="gds-draw"${p.locked ? ' style="opacity:.45;pointer-events:none"' : ''}><button type="button" data-draw="${p.id}" data-n="1"${p.locked ? ' disabled' : ''}>單抽<small>${IC('D')} ${num(p.priceSingle)}</small></button><button type="button" data-draw="${p.id}" data-n="10"${p.locked ? ' disabled' : ''}>十連<small>${IC('D')} ${num(p.priceTen)}</small></button></div>
           <button type="button" class="gds-link" data-odds="${p.id}">查看機率</button><div class="gds-odds-box" data-odds-box="${p.id}" hidden></div></div>`;
       }).join('') : '<div class="gift-blank"><div><strong>Club抽卡</strong><p>獎池準備中，敬請期待。</p></div></div>') +
       '<button type="button" class="gds-link" data-history>我的抽獎紀錄</button><div data-history-box hidden></div>';
@@ -395,7 +416,7 @@
     $$('[data-odds]', gPage).forEach((b) => b.onclick = () => {
       const p = pools.find((x) => String(x.id) === b.dataset.odds), box = $(`[data-odds-box="${b.dataset.odds}"]`, gPage);
       box.hidden = !box.hidden;
-      if (!box.hidden) box.innerHTML = `<table class="gds-odds">${p.odds.rarities.map((r) => `<tr><td>卡片 ${esc(r.rarity)} ${esc(r.name)}（${r.cards} 張，每張 ${pct(r.perCard)}）</td><td>${pct(r.rate)}</td></tr>`).join('')}${(p.odds.symbols || []).map((x) => `<tr><td>${x.img ? `<img src="${esc(x.img)}" alt="">` : ''}符號 ${esc(x.name)}（充能 ${num(x.charge)}）</td><td>${pct(x.rate)}</td></tr>`).join('')}<tr><td>魔曲單曲（${p.odds.songs} 首，每首 ${pct(p.odds.perSong)}；附充能券）</td><td>${pct(p.odds.songRate)}</td></tr></table>`;
+      if (!box.hidden) box.innerHTML = `<table class="gds-odds">${p.odds.rarities.map((r) => `<tr><td>卡片 ${esc(r.rarity)} ${esc(r.name)}（${r.cards} 張，每張 ${pct(r.perCard)}）</td><td>${pct(r.rate)}</td></tr>`).join('')}${(p.odds.symbols || []).map((x) => `<tr><td>${x.img ? `<img src="${esc(x.img)}" alt="">` : ''}${MATXP[x.name] ? `材料卡 ${esc(x.name)}（養卡經驗 +${MATXP[x.name]}）` : `符號 ${esc(x.name)}（充能 ${num(x.charge)}）`}</td><td>${pct(x.rate)}</td></tr>`).join('')}<tr><td>魔曲單曲（${p.odds.songs} 首，每首 ${pct(p.odds.perSong)}；附充能券）</td><td>${pct(p.odds.songRate)}</td></tr></table>`;
     });
     $('[data-history]', gPage).onclick = async () => {
       const box = $('[data-history-box]', gPage); box.hidden = !box.hidden;
@@ -423,7 +444,7 @@
       refreshWallet();
       try { window.GDAudio && window.GDAudio.reload && window.GDAudio.reload(); } catch (e) { /* ignore */ }
       loadGacha();
-    } catch (e) { toast(e.code === 'ERR_INSUFFICIENT_DIAMONDS' ? 'D鑽不足，請先購買D鑽' : e.code === 'ERR_POOL_CLOSED' ? '這個獎池目前沒有開放' : e.message); } finally { busy = false; $$('[data-draw]', gPage).forEach((b) => b.disabled = false); }
+    } catch (e) { toast(e.code === 'ERR_INSUFFICIENT_DIAMONDS' ? 'D鑽不足，請先購買D鑽' : e.code === 'ERR_POOL_CLOSED' ? '這個獎池目前沒有開放' : e.message); if (e.code === 'ERR_POOL_LOCKED') loadGacha(); } finally { busy = false; $$('[data-draw]', gPage).forEach((b) => b.disabled = false); }
   }
   let layer = null, audio = null, audioId = null, drawHeld = false;
   const endDrawMusic = () => { if (drawHeld) { drawHeld = false; releaseMusic(); } };
@@ -539,7 +560,9 @@
   const songCard = (s) => ({ id: 'song-' + s.id, song: true, name: s.title, album: s.album, src: s.src, cover: s.cover, rarity: '單曲' });
   /** 觀看器用的符號卡（抽到直接進充能池）。 */
   const GLYPH = { BONUS: 'B', WILD: 'W', M1: 'M1', M2: 'M', AKQJ: 'A', T9: '10' };
-  const symbolCard = (d) => ({ id: 'sym-' + d.id, symbol: true, name: d.symbol.name, img: d.symbol.img || null, glyph: GLYPH[d.symbol.code] || d.symbol.code.replace(/^[A-Z]+_/, '').slice(0, 2), charge: d.symbol.charge, rarity: '符號' });
+  /** AKQJ 材料卡：抽到進材料庫（卡冊放大檢視裡餵卡），不充能。數值同 GDBO card-growth.ts MATERIAL_XP */
+  const MATXP = { J: 50, Q: 80, K: 120, A: 200 };
+  const symbolCard = (d) => ({ id: 'sym-' + d.id, symbol: true, name: d.symbol.name, img: d.symbol.img || null, glyph: GLYPH[d.symbol.code] || d.symbol.code.replace(/^[A-Z]+_/, '').slice(0, 2), charge: d.symbol.charge, material: d.symbol.material || null, rarity: d.symbol.material ? '材料' : '符號' });
   const asView = (d) => (d.kind === 'CARD' ? d.card : d.kind === 'SYMBOL' ? symbolCard(d) : songCard(d.song));
   const SONG_FX = { rank: .35, gold: false, colors: ['#c79bff', '#7ad8ff', '#ffffff'], rare: false };
   /** 稀有卡：金色粒子之外再加白光一閃、畫面震一下、手機震動（iPhone 瀏覽器不支援震動）與稀有音效。 */
@@ -601,7 +624,7 @@
   /** 全部結果：卡牌牆（卡面＋稀有度光框，單曲是 CD）；點卡片進 3D 觀看器，點 CD 試聽。 */
   function showResults(r, meta) {
     const l = ensureLayer(), list = r.draws.map(asView), cards = list.filter((c) => !c.song && !c.symbol);
-    const cell = (d, i) => `<div class="gds-cell gds-mini${isRare(d) ? ' rare' : ''}" style="animation-delay:${i * 0.06}s"><button type="button" class="gds-art" data-i="${i}" aria-label="${esc(list[i].name)}"><span class="gds-tags">${d.pity ? '<em class="pity">保底</em>' : ''}${d.duplicate || d.kind === 'SYMBOL' ? '' : '<em>NEW</em>'}</span></button><b>${esc(list[i].name)}</b><small>${d.kind === 'SYMBOL' ? `充能 +${num(d.charge)}` : d.kind === 'SONG' ? `充能券 ${num(d.charge)}` : d.coins ? `+${num(d.coins)} G幣` : ''}</small>${d.kind === 'SYMBOL' ? '' : `<button type="button" class="gds-sh" data-share="${i}">分享</button>`}</div>`;
+    const cell = (d, i) => `<div class="gds-cell gds-mini${isRare(d) ? ' rare' : ''}" style="animation-delay:${i * 0.06}s"><button type="button" class="gds-art" data-i="${i}" aria-label="${esc(list[i].name)}"><span class="gds-tags">${d.pity ? '<em class="pity">保底</em>' : ''}${d.duplicate || d.kind === 'SYMBOL' ? '' : '<em>NEW</em>'}</span></button><b>${esc(list[i].name)}</b><small>${d.kind === 'SYMBOL' ? (d.symbol?.material ? `材料卡・經驗 +${MATXP[d.symbol.material]}` : `充能 +${num(d.charge)}`) : d.kind === 'SONG' ? `充能券 ${num(d.charge)}` : d.coins ? `+${num(d.coins)} G幣` : ''}</small>${d.kind === 'SYMBOL' ? '' : `<button type="button" class="gds-sh" data-share="${i}">分享</button>`}</div>`;
     l.innerHTML = `<h3>抽獎結果</h3><div class="gds-sum">${r.charge ? `充能池 +${num(r.charge)}・` : ''}${r.coins ? `獲得 ${IC('G')} ${num(r.coins)}・` : ''}剩餘 ${IC('D')} ${num(r.diamonds)}</div><div class="gds-res">${r.draws.map(cell).join('')}</div><button type="button" class="gds-close">關閉</button>`;
     l.hidden = false;
     $('.gds-close', l).onclick = () => { stopAudio(); l.hidden = true; endDrawMusic(); };
@@ -658,5 +681,12 @@
     kind = 'GCOIN'; shopView = 'plans';
     renderProducts(); loadProducts();
   }
-  window.GDShop = { loadProducts, loadGacha, openShare, openGacha, openDiamond: openGacha, openGcoin };
+  /** 打開商城 D鑽方案頁（任務解鎖限時方案後的彈窗用）。 */
+  function openDiamondPlans() {
+    if (!openShopBtn) return;
+    openShopBtn.click();
+    kind = 'DIAMOND'; shopView = 'plans';
+    renderProducts(); loadProducts();
+  }
+  window.GDShop = { loadProducts, loadGacha, openShare, openGacha, openDiamond: openGacha, openGcoin, openDiamondPlans };
 })();
