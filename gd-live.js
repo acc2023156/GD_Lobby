@@ -2096,7 +2096,7 @@
       + `<div class="gd-dig-grid">${d.cells.map((c, i) => (c.dug
         ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}"><i>${digIcon(c)}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
         : `<button class="gd-dig-cell" data-cell="${i}" style="background-position:${(i % 5) * 50}% ${Math.floor(i / 5) * 50}%" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
-      + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天登入 +1 次・挖完 25 格送 ${coins(d.clearReward.coins)} G＋${FRAG_ICO}×${d.clearReward.fragments}，換下一張地圖</div>`
+      + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天 07、12、17、22 點各 +1 次・挖完 25 格送 ${coins(d.clearReward.coins)} G＋${FRAG_ICO}×${d.clearReward.fragments}，換下一張地圖</div>`
       + `<button class="activity-close" aria-label="關閉挖寶">×</button></div>`;
     $('.activity-close', digLayer).onclick = closeDig;
     $$('[data-cell]', digLayer).forEach((b) => (b.onclick = () => digCell(b, Number(b.dataset.cell))));
