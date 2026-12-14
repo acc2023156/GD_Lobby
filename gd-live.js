@@ -38,7 +38,7 @@
     const left = m.invite_status === 'PENDING' ? countdown(m.invite_expires_at) : '';
     if (m.invite_status === 'PENDING' && left) return '';
     const status = m.invite_status === 'PENDING' ? 'EXPIRED' : m.invite_status;
-    const refund = m.invite_bonus && status !== 'ACCEPTED' ? '，G幣已退回族長' : m.invite_bonus && status === 'ACCEPTED' ? `，已領取 ${coins(m.invite_bonus)} G幣` : '';
+    const refund = m.invite_bonus && status !== 'ACCEPTED' ? '，D鑽已退回族長' : m.invite_bonus && status === 'ACCEPTED' ? `，已領取 ${coins(m.invite_bonus)} D鑽` : '';
     return `<small>${INVITE_STATUS[status] || ''}${refund}</small>`;
   };
   const GIFT_STATUS = { PENDING: '等待接受', ACCEPTED: '已完成', REJECTED: '已拒收', CANCELLED: '已撤回', EXPIRED: '已逾期' };
@@ -456,7 +456,7 @@
       const { offers, meta, cards } = await api.call('/market/offers');
       marketFaces = { meta, cards: cards || {} };
       rows.innerHTML = offers.length
-        ? offers.map((o) => `<tr><td>${cardCell(o)}</td><td>${coins(o.price)} G幣<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}${o.reserved ? '・指定給你' : ''}</small></td><td>${o.seller.aid === me.profile.aid ? '<small>你的掛單</small>' : `<button class="fam-btn" data-mk-buy="${esc(o.id)}">購買</button>`}</td></tr>`).join('')
+        ? offers.map((o) => `<tr><td>${cardCell(o)}</td><td>${num(o.price)} D鑽<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}${o.reserved ? '・指定給你' : ''}</small></td><td>${o.seller.aid === me.profile.aid ? '<small>你的掛單</small>' : `<button class="fam-btn" data-mk-buy="${esc(o.id)}">購買</button>`}</td></tr>`).join('')
         : '<tr><td colspan="3">目前沒有掛單</td></tr>';
       $$('[data-mk-buy]', rows).forEach((b) => b.onclick = () => confirmBuy(offers.find((o) => o.id === b.dataset.mkBuy)));
       fillThumbs(rows, offers);
@@ -464,10 +464,10 @@
     }
     const { selling, bought, meta, cards } = await api.call('/market/mine');
     marketFaces = { meta, cards: cards || {} };
-    const sold = (o) => (o.status === 'SOLD' ? `<br><small>賣給 ${esc(o.soldToAid)}・實收 ${coins(o.price - (o.fee || 0))}</small>` : '');
+    const sold = (o) => (o.status === 'SOLD' ? `<br><small>賣給 ${esc(o.soldToAid)}・實收 ${num(o.price - (o.fee || 0))} D</small>` : '');
     const list = [
-      ...selling.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>賣 ${coins(o.price)}${o.buyerAid ? `<br><small>指定 ${esc(o.buyerAid)}</small>` : ''}${sold(o)}</td><td>${o.status === 'OPEN' ? `<button class="fam-btn ghost" data-mk-cancel="${esc(o.id)}">撤單</button>` : `<span class="gift-state">${OFFER_STATE[o.status]}</span>`}</td></tr>`),
-      ...bought.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>買 ${coins(o.price)}<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}</small></td><td><span class="gift-state">已買入</span></td></tr>`),
+      ...selling.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>賣 ${num(o.price)} D${o.buyerAid ? `<br><small>指定 ${esc(o.buyerAid)}</small>` : ''}${sold(o)}</td><td>${o.status === 'OPEN' ? `<button class="fam-btn ghost" data-mk-cancel="${esc(o.id)}">撤單</button>` : `<span class="gift-state">${OFFER_STATE[o.status]}</span>`}</td></tr>`),
+      ...bought.map((o) => `<tr><td>${cardCell(o, `<br><small>#${esc(o.id.slice(0, 8))}</small>`)}</td><td>買 ${num(o.price)} D<br><small>賣家 ${esc(o.seller.nickname || o.seller.aid)}</small></td><td><span class="gift-state">已買入</span></td></tr>`),
     ];
     rows.innerHTML = list.length ? list.join('') : '<tr><td colspan="3">還沒有交易紀錄</td></tr>';
     fillThumbs(rows, [...selling, ...bought]);
@@ -482,10 +482,11 @@
     const e = await api.call('/gifts/eligibility').catch((err) => (toast(err.message), null));
     if (!e) return;
     if (!e.canSend) return toast('VIP 2 以上才能在市集購買');
-    const fee = Math.floor((Math.round(o.price * 100) * e.feeBps) / 10000) / 100;
+    // 雙幣 B 方案：市集用 D鑽成交（整數顆），手續費無條件捨去
+    const fee = Math.floor((o.price * e.feeBps) / 10000);
     const s = openSheet(`<h3>購買卡片</h3><button type="button" class="mk-thumb big" data-mk-zoom="${esc(o.id)}" aria-label="放大檢視 ${esc(o.name)}"></button><div class="gw-card"><div><small>卡片</small><b>${esc(o.name)}</b></div><div><small>稀有度／戰鬥力</small><b>${esc(o.rarity)}・${num(o.power)}</b></div><div><small>賣家</small><b>${esc(o.seller.nickname || o.seller.aid)}</b></div></div>
-      <div class="gw-card"><div><small>你付</small><b>${coins(o.price)}</b></div><div><small>手續費 ${(e.feeBps / 100).toFixed(0)}%（銷毀）</small><b>${coins(fee)}</b></div><div><small>賣家實收</small><b>${coins(Math.round((o.price - fee) * 100) / 100)}</b></div></div>
-      <small>今日剩餘額度 ${coins(e.dailyRemaining)}・可用餘額 ${coins(Math.min(me.mainAvailable, e.giftableNow ?? me.mainAvailable))}</small><button class="fam-btn" data-ok>確認購買</button>`);
+      <div class="gw-card"><div><small>你付</small><b>${num(o.price)} D</b></div><div><small>手續費 ${(e.feeBps / 100).toFixed(0)}%（銷毀）</small><b>${num(fee)} D</b></div><div><small>賣家實收</small><b>${num(o.price - fee)} D</b></div></div>
+      <small>今日剩餘額度 ${num(e.dailyRemaining)} D・可用 D鑽 ${num(Math.min(me.diamonds || 0, e.giftableNow ?? me.diamonds ?? 0))}</small><button class="fam-btn" data-ok>確認購買</button>`);
     fillThumbs(s, [o]);
     $('[data-ok]', s).onclick = async (ev) => {
       ev.target.disabled = true;
@@ -507,11 +508,11 @@
     if (!mine.length) return toast('卡冊裡還沒有卡片');
     if (!ready.length) return toast('只能掛沒在使用、戰鬥力已充滿的卡；先解除使用或充能');
     const s = openSheet(`<h3>掛單賣卡</h3><select name="card">${ready.map((c) => `<option value="${c.id}">${esc(c.name)}（${esc(c.rarity)}・戰鬥力 ${num(c.power)}${c.copies > 1 ? `・持有 ${c.copies} 張` : ''}）</option>`).join('')}</select>
-      <input name="price" type="number" min="0.01" step="0.01" placeholder="開價（G幣）"><input name="to" inputmode="numeric" placeholder="指定買家 UID（可不填）">
+      <input name="price" type="number" min="1" step="1" placeholder="開價（D鑽）"><input name="to" inputmode="numeric" placeholder="指定買家 UID（可不填）">
       <small>掛單期間卡片由平台保管；72 小時沒賣出自動退回，也可以隨時撤單。成交時手續費依買家 VIP 費率由價格內扣。</small><button class="fam-btn" data-ok>確認掛單</button>`);
     $('[data-ok]', s).onclick = async (ev) => {
-      const price = Math.floor(Number($('[name=price]', s).value) * 100) / 100;
-      if (!(price > 0)) return toast('請輸入開價');
+      const price = Math.floor(Number($('[name=price]', s).value));
+      if (!(price > 0)) return toast('請輸入開價（整數 D鑽）');
       ev.target.disabled = true;
       try {
         await api.call('/market/offers', { method: 'POST', body: { cardId: Number($('[name=card]', s).value), price, toAid: $('[name=to]', s).value.trim() || undefined } });
@@ -528,8 +529,8 @@
 
   // ---------- 禮物 ----------
   const KYC_NAMES = ['未驗證', '已綁手機', '證件已驗證', '帳戶已驗證'];
-  /** 本次最多可送：今日剩餘額度、主錢包、扣掉儲值保護後的可送餘額，三者取小（舊後端沒有 giftableNow 時用主錢包）。 */
-  const giftMax = (e) => Math.min(e.dailyRemaining, me.mainAvailable, e.giftableNow ?? me.mainAvailable);
+  /** 雙幣 B 方案：G幣不能送，送禮用 D鑽。本次最多可送：今日剩餘額度、D鑽餘額、扣掉購買保護後的可送顆數，三者取小。 */
+  const giftMax = (e) => Math.min(e.dailyRemaining, me.diamonds || 0, e.giftableNow ?? me.diamonds ?? 0);
   const releaseText = (iso) => {
     const d = new Date(iso);
     return isNaN(d) ? '7 天後' : d.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -538,10 +539,10 @@
     if (!me) return;
     const page = $('[data-gift-subpage="rules"]');
     const e = await api.call('/gifts/eligibility');
-    $('.gift-status b', page).textContent = e.canSend ? coins(giftMax(e)) : '0';
+    $('.gift-status b', page).textContent = e.canSend ? num(giftMax(e)) + ' D' : '0';
     $('.gift-status span', page).textContent = e.canSend ? `手續費 ${(e.feeBps / 100).toFixed(0)}%（由送出金額內扣）` : '目前 VIP 等級尚未開放贈禮';
     const m = (k, text) => { const el = $(`[data-m="${k}"]`, page); if (el) el.textContent = text; };
-    m('cap', e.canSend ? coins(e.dailyRemaining) : 'VIP 2 開放');
+    m('cap', e.canSend ? num(e.dailyRemaining) + ' D' : 'VIP 2 開放');
     m('partners', e.canSend ? `${e.partnersUsed} / ${e.partnerCap} 人` : 'VIP 2 開放');
     // 有效投注只計本金投注（優惠G幣投注不計）
     m('today', e.todayValidWager === undefined ? '—' : coins(e.todayValidWager));
@@ -553,10 +554,10 @@
     if (!detail) { detail = document.createElement('em'); needEl.after(detail); }
     const v = me.vipProgress;
     detail.textContent = e.canSend ? `近 60 日有效投注 ${coins(v.rollingWager)}・VIP ${me.vip.level}` : `近 60 日有效投注 ${coins(v.rollingWager)}，達 VIP 2 即可送禮`;
-    $('.gift-safe', page).textContent = `送禮資格只看有效投注、不看儲值：近 60 日有效投注達 VIP 2 即可送禮。有效投注只計本金投注，優惠G幣投注不計。儲值後 ${e.depositHoldDays ?? 7} 天內，同額 G幣暫時不能送出；每日可送額度取 VIP 與實名等級較低者。新註冊帳號 72 小時內，從其他玩家收到的 G幣有上限（新帳號保護）。`;
+    $('.gift-safe', page).textContent = `G幣只能玩、不能送；玩家之間只流通 D鑽與卡片。送禮資格只看有效投注：近 60 日有效投注達 VIP 2 即可送 D鑽。購買 D鑽後 ${e.depositHoldDays ?? 7} 天內，同額 D鑽暫時不能送出；每日可送額度取 VIP 與實名等級較低者。新註冊帳號 72 小時內，從其他玩家收到的 D鑽有上限（新帳號保護）。綁定鑽石（首購加贈、挖寶、簽到）只能抽卡、不能送。`;
     const phone = me.profile.phoneVerified;
     // 新帳號保護：註冊未滿 72 小時，從其他玩家收到的 G幣有上限
-    m('receive', !phone ? '需綁定手機' : e.newAccount ? `新帳號保護・可再收 ${coins(e.newAccount.receiveRemaining)}` : '已開通');
+    m('receive', !phone ? '需綁定手機' : e.newAccount ? `新帳號保護・可再收 ${num(e.newAccount.receiveRemaining)} D` : '已開通');
     const recvEl = $('[data-m="receive"]', page);
     if (recvEl) {
       let em = $('em', recvEl.parentNode);
@@ -564,7 +565,7 @@
       em.textContent = phone && e.newAccount ? `${releaseText(e.newAccount.until)} 起不再限制` : '';
     }
     // 儲值保護：近 N 天儲值的同額暫時不能送出；實名等級越高，每日可送越多
-    m('hold', e.depositHeld > 0 ? coins(e.depositHeld) : '無');
+    m('hold', e.depositHeld > 0 ? num(e.depositHeld) + ' D' : '無');
     const holdEl = $('[data-m="hold"]', page);
     if (holdEl) {
       let em = $('em', holdEl.parentNode);
@@ -576,7 +577,7 @@
     if (kycEl) {
       let em = $('em', kycEl.parentNode);
       if (!em) { em = document.createElement('em'); kycEl.after(em); }
-      em.textContent = e.kycDailyCap != null && e.vipDailyCap > e.kycDailyCap ? `每日最多 ${coins(e.kycDailyCap)}，完成實名可提高` : '';
+      em.textContent = e.kycDailyCap != null && e.vipDailyCap > e.kycDailyCap ? `每日最多 ${num(e.kycDailyCap)} D，完成實名可提高` : '';
     }
     const lock = $('.gift-lock', page);
     lock.className = 'gift-lock';
@@ -589,7 +590,7 @@
       return;
     }
     lock.className = 'gift-lock gd-send';
-    lock.innerHTML = '<strong>四步驟安全送禮</strong><span>確認對象 → 輸入金額 → 確認明細 → 完成</span><br><button type="button">開始送禮</button>';
+    lock.innerHTML = '<strong>四步驟安全送 D鑽</strong><span>確認對象 → 輸入顆數 → 確認明細 → 完成</span><br><button type="button">開始送禮</button>';
     $('button', lock).onclick = () => giftWizard();
   }
 
@@ -609,11 +610,11 @@
     const { gifts } = await api.call('/gifts?direction=' + direction);
     giftCenterRows.innerHTML = gifts.map((g) => {
       const other = direction === 'send' ? g.receiver_nickname || g.receiver_aid : g.sender_nickname || g.sender_aid;
-      const actions = g.kind === 'INVITE_BONUS' ? `入會G幣<br>${g.status === 'PENDING' ? '等待入會' : esc(GIFT_STATUS[g.status])}`
+      const actions = g.kind === 'INVITE_BONUS' ? `入會D鑽<br>${g.status === 'PENDING' ? '等待入會' : esc(GIFT_STATUS[g.status])}`
         : g.status !== 'PENDING' ? esc(GIFT_STATUS[g.status])
         : direction === 'receive' ? `<button class="gd-act" data-gift="${esc(g.id)}" data-act="accept">接受</button><button class="gd-act gray" data-gift="${esc(g.id)}" data-act="reject">拒收</button>`
         : `${GIFT_STATUS.PENDING}<br><button class="gd-act gray" data-gift="${esc(g.id)}" data-act="cancel">撤回</button>`;
-      return `<tr><td>${esc(g.id.slice(0, 8).toUpperCase())}<br>${time(g.created_at)}</td><td>${esc(other)}<br>${coins(direction === 'send' ? g.amount : g.receive_amount)} 點</td><td class="gift-state">${actions}</td></tr>`;
+      return `<tr><td>${esc(g.id.slice(0, 8).toUpperCase())}<br>${time(g.created_at)}</td><td>${esc(other)}<br>${num(direction === 'send' ? g.amount : g.receive_amount)} D</td><td class="gift-state">${actions}</td></tr>`;
     }).join('') || '<tr><td colspan="3">目前沒有紀錄</td></tr>';
     $$('[data-gift]', giftCenterRows).forEach((b) => (b.onclick = async () => {
       try { await api.call(`/gifts/${b.dataset.gift}/${b.dataset.act}`, { method: 'POST' }); await refresh(); renderGiftCenter(); } catch (err) { toast(err.message); }
@@ -633,13 +634,13 @@
     }
     $$('[data-gift-range]', head).forEach((b) => b.classList.toggle('active', b.dataset.giftRange === range));
     const h = await api.call('/gifts/history?range=' + range);
-    $('[data-sum="sent"]', head).textContent = `${coins(h.sent.amount)}（${h.sent.count} 筆）`;
-    $('[data-sum="received"]', head).textContent = `${coins(h.received.amount)}（${h.received.count} 筆）`;
+    $('[data-sum="sent"]', head).textContent = `${num(h.sent.amount)} D（${h.sent.count} 筆）`;
+    $('[data-sum="received"]', head).textContent = `${num(h.received.amount)} D（${h.received.count} 筆）`;
     $('tbody', page).innerHTML = h.gifts.map((g) => {
       const out = g.direction === 'send';
-      return `<tr><td>${esc(g.id.slice(0, 8).toUpperCase())}<br>${time(g.created_at)}</td><td>${esc(out ? g.receiver_nickname || g.receiver_aid : g.sender_nickname || g.sender_aid)}<br>${coins(out ? g.amount : g.receive_amount)} 點</td><td>${g.kind === 'INVITE_BONUS' ? '入會G幣・' : ''}${out ? '送出' : '收到'}・${esc(GIFT_STATUS[g.status])}</td></tr>`;
+      return `<tr><td>${esc(g.id.slice(0, 8).toUpperCase())}<br>${time(g.created_at)}</td><td>${esc(out ? g.receiver_nickname || g.receiver_aid : g.sender_nickname || g.sender_aid)}<br>${num(out ? g.amount : g.receive_amount)} D</td><td>${g.kind === 'INVITE_BONUS' ? '入會D鑽・' : ''}${out ? '送出' : '收到'}・${esc(GIFT_STATUS[g.status])}</td></tr>`;
     }).join('') || '<tr><td colspan="3">這段期間沒有紀錄</td></tr>';
-    $('.gift-info', page).textContent = '含家族入會G幣；合計只計已完成（對方已接受）的紀錄，時間以台灣時間計算。';
+    $('.gift-info', page).textContent = '含家族入會D鑽；合計只計已完成（對方已接受）的紀錄，時間以台灣時間計算。';
   }
 
   /** 上方錢包的限制點數、待收禮物（原本禮物頁的「錢包」分頁）。 */
@@ -651,7 +652,7 @@
     if (promos) $('[data-w="locked"]', page).textContent = coins(promos.reduce((n, p) => n + p.balance.total, 0) + (me.cardLocked || 0));
     if (received) {
       const pending = received.gifts.filter((g) => g.status === 'PENDING');
-      $('[data-w="pending"]', page).textContent = pending.length ? `${coins(pending.reduce((n, g) => n + g.receive_amount, 0))}（${pending.length} 筆）` : '0';
+      $('[data-w="pending"]', page).textContent = pending.length ? `${num(pending.reduce((n, g) => n + g.receive_amount, 0))} D（${pending.length} 筆）` : '0';
     }
   }
 
@@ -860,10 +861,11 @@
     if (!e.canSend) return toast('目前 VIP 等級尚未開放贈禮');
     if (e.remainingWager > 0) return toast(`尚需有效投注 ${coins(e.remainingWager)} 才能贈禮`);
     const max = giftMax(e);
-    if (!(max > 0) && e.depositHeld > 0) return toast(`儲值後 ${e.depositHoldDays} 天內的 G幣暫時不能送出，${releaseText(e.holdReleaseAt)} 起陸續可送`);
+    if (!(max > 0) && e.depositHeld > 0) return toast(`購買後 ${e.depositHoldDays} 天內的 D鑽暫時不能送出，${releaseText(e.holdReleaseAt)} 起陸續可送`);
+    if (!(max > 0)) return toast('沒有可送的 D鑽（G幣只能玩、不能送）');
     const steps = (n) => `<div class="gw-steps">${['確認對象', '輸入金額', '確認明細', '完成'].map((t, i) => `<span class="${i < n ? 'on' : ''}">${i + 1}. ${t}</span>`).join('')}</div>`;
     const who = (p) => `<div class="gw-card"><div><small>暱稱</small><b>${esc(p.name)}</b></div><div><small>UID</small><b>${esc(p.aid)}</b></div>${p.vip ? `<div><small>VIP／家族</small><b>VIP ${p.vip}・${esc(p.family || '無家族')}</b></div>` : ''}</div>`;
-    const fee = (amt) => Math.floor((Math.round(amt * 100) * e.feeBps) / 10000) / 100;
+    const fee = (amt) => Math.floor((amt * e.feeBps) / 10000);
 
     const pickTarget = () => {
       const s = openSheet(`${steps(1)}<h3>輸入對方 UID</h3><div class="gd-search"><input name="aid" inputmode="numeric" placeholder="對方 UID"><button class="fam-btn" data-find>查詢</button></div><div data-found></div>`);
@@ -878,25 +880,25 @@
       };
     };
     const enterAmount = (to) => {
-      const s = openSheet(`${steps(2)}<h3>送禮給 ${esc(to.name)}</h3><small>本次最多可送 ${coins(max)} G幣（今日額度 ${coins(e.dailyRemaining)}・可送餘額 ${coins(e.giftableNow ?? me.mainAvailable)}${e.depositHeld > 0 ? `・儲值保護中 ${coins(e.depositHeld)}` : ''}）</small>
-        <input name="amount" type="number" min="0.01" step="0.01" placeholder="G幣"><button class="fam-btn" data-next>下一步</button>`);
+      const s = openSheet(`${steps(2)}<h3>送禮給 ${esc(to.name)}</h3><small>本次最多可送 ${num(max)} D鑽（今日額度 ${num(e.dailyRemaining)}・可送 ${num(e.giftableNow ?? me.diamonds ?? 0)}${e.depositHeld > 0 ? `・購買保護中 ${num(e.depositHeld)}` : ''}）</small>
+        <input name="amount" type="number" min="1" step="1" placeholder="D鑽顆數"><button class="fam-btn" data-next>下一步</button>`);
       $('[data-next]', s).onclick = () => {
-        const amt = Math.floor(Number($('[name=amount]', s).value) * 100) / 100;
-        if (!(amt > 0)) return toast('請輸入贈送金額');
-        if (amt > max) return toast(`超過可贈額度 ${coins(max)}`);
+        const amt = Math.floor(Number($('[name=amount]', s).value));
+        if (!(amt > 0)) return toast('請輸入贈送顆數');
+        if (amt > max) return toast(`超過可贈額度 ${num(max)} D`);
         confirmGift(to, amt);
       };
     };
     const confirmGift = (to, amt) => {
       const f = fee(amt);
-      const s = openSheet(`${steps(3)}<h3>確認送禮明細</h3>${who(to)}<div class="gw-card"><div><small>送出</small><b>${coins(amt)}</b></div><div><small>手續費 ${(e.feeBps / 100).toFixed(0)}%</small><b>${coins(f)}</b></div><div><small>對方實收</small><b>${coins(Math.round((amt - f) * 100) / 100)}</b></div></div>
-        <small>對方需在 72 小時內接受，逾期或拒收全額退回</small><button class="fam-btn" data-send>確認送出</button><button class="fam-btn ghost" data-back>修改金額</button>`);
+      const s = openSheet(`${steps(3)}<h3>確認送禮明細</h3>${who(to)}<div class="gw-card"><div><small>送出</small><b>${num(amt)} D</b></div><div><small>手續費 ${(e.feeBps / 100).toFixed(0)}%</small><b>${num(f)} D</b></div><div><small>對方實收</small><b>${num(amt - f)} D</b></div></div>
+        <small>對方需在 72 小時內接受，逾期或拒收全額退回</small><button class="fam-btn" data-send>確認送出</button><button class="fam-btn ghost" data-back>修改顆數</button>`);
       $('[data-back]', s).onclick = () => enterAmount(to);
       $('[data-send]', s).onclick = async (ev) => {
         ev.target.disabled = true;
         const r = await sendGift(to.aid, amt);
         if (!r) { ev.target.disabled = false; return; }
-        const done = openSheet(`${steps(4)}<h3>🎁 已送出</h3><p>對方接受後可收到 ${coins(r.receiveAmount)} G幣</p><button class="fam-btn" data-center>查看禮物中心</button>`);
+        const done = openSheet(`${steps(4)}<h3>🎁 已送出</h3><p>對方接受後可收到 ${num(r.receiveAmount)} D鑽</p><button class="fam-btn" data-center>查看禮物中心</button>`);
         $('[data-center]', done).onclick = () => { sheet.hidden = true; $('#openGift').click(); $('[data-gift-sub="center"]').click(); };
       };
     };
@@ -907,12 +909,12 @@
     const { inviteBonus: b } = await api.call('/families/crests');
     let bonus = b.min;
     const s = openSheet(`<h3>邀請成員</h3><small>輸入對方 UID，對方會在信箱收到邀請信，3 天內未接受即過期</small><input name="aid" inputmode="numeric" placeholder="對方 UID">
-      <label class="fam-check"><input type="checkbox" name="withBonus" checked> 附贈入會G幣</label>
+      <label class="fam-check"><input type="checkbox" name="withBonus" checked> 附贈入會D鑽</label>
       <div class="fam-stepper"><button type="button" data-step="-1" aria-label="減少">▼</button><b data-bonus></b><button type="button" data-step="1" aria-label="增加">▲</button></div>
-      <small>附贈G幣 ${num(b.min)}–${num(b.max)}，先從你的主錢包暫扣；對方接受即入帳（入會後 ${b.lockDays} 天內不可退出），拒絕或過期全額退回</small><button class="fam-btn" data-send>寄出邀請</button>`);
+      <small>附贈 D鑽 ${num(b.min)}–${num(b.max)} 顆，先從你的 D鑽暫扣；對方接受即入帳（入會後 ${b.lockDays} 天內不可退出），拒絕或過期全額退回</small><button class="fam-btn" data-send>寄出邀請</button>`);
     const on = $('[name=withBonus]', s);
     const show = () => {
-      $('[data-bonus]', s).textContent = on.checked ? num(bonus) + ' G幣' : '不附G幣';
+      $('[data-bonus]', s).textContent = on.checked ? num(bonus) + ' D鑽' : '不附D鑽';
       $$('[data-step]', s).forEach((x) => (x.disabled = !on.checked || (x.dataset.step < 0 ? bonus <= b.min : bonus >= b.max)));
     };
     $$('[data-step]', s).forEach((x) => (x.onclick = () => { bonus = Math.min(b.max, Math.max(b.min, bonus + Number(x.dataset.step) * (b.step || Math.max(1, Math.round((b.max - b.min) / 4))))); show(); }));
@@ -920,7 +922,7 @@
     show();
     $('[data-send]', s).onclick = () => {
       const amount = on.checked ? bonus : 0;
-      familyAction('/families/me/invites', { method: 'POST', body: { aid: $('[name=aid]', s).value.trim(), bonus: amount } }, amount ? `已寄出邀請信，暫扣 ${num(amount)} G幣` : '已寄出邀請信');
+      familyAction('/families/me/invites', { method: 'POST', body: { aid: $('[name=aid]', s).value.trim(), bonus: amount } }, amount ? `已寄出邀請信，暫扣 ${num(amount)} D鑽` : '已寄出邀請信');
     };
   }
 
@@ -963,10 +965,11 @@
       return;
     }
     const officer = f.myRole !== 'MEMBER';
-    const [applications, chat, war] = await Promise.all([
+    const [applications, chat, war, ev] = await Promise.all([
       officer ? api.call('/families/me/applications').then((r) => r.applications).catch(() => []) : [],
       api.call('/chat').catch(() => ({ unread: 0 })),
       api.call('/families/war').catch(() => null),
+      api.call('/families/events').catch(() => null),
     ]);
     const c = f.myContribution || {};
     panel.innerHTML = `<div class="clan-detail-head"><div class="clan-crest">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span></div>
@@ -978,16 +981,46 @@
         <button class="fam-btn ghost" data-inbox>私訊</button>
       </div>
       ${war && war.enabled ? `<div class="fam-section"><h4>本週家族戰 <small>${warLeft(war.endsAt)}後結算</small></h4><div class="fam-war"><div><small>目前名次</small><b>${war.mine && war.mine.rank ? '第 ' + war.mine.rank + ' 名' : '未上榜'}</b><small>本週家族流水 ${coins(war.mine ? war.mine.score : 0)}${war.mine && war.mine.toMinScore > 0 ? '・再 ' + coins(war.mine.toMinScore) + ' 達入榜門檻' : war.mine && war.mine.gapToNext ? '・距上一名 ' + coins(war.mine.gapToNext) : ''}</small></div><button class="fam-btn" data-war>排行榜</button></div></div>` : ''}
+      ${familyEventsHtml(ev)}
       <div class="fam-section"><h4>我的貢獻 <small>加入後累計有效投注 ${coins(c.total)}</small></h4><div class="fam-contrib">${CONTRIB.map(([k, t]) => `<div><small>${t}</small><b>${coins(c[k])}</b></div>`).join('')}</div></div>
       ${applications.length ? `<div class="fam-section"><h4>入族申請（${applications.length}）</h4>${applications.map((a) => `<div class="fam-apply"><span>${esc(a.nickname || 'GD會員')} <small>UID ${esc(a.aid)}・VIP ${a.vip_level}</small></span><span><button class="gd-act" data-decide="${esc(a.id)}" data-to="approve">同意</button><button class="gd-act gray" data-decide="${esc(a.id)}" data-to="reject">拒絕</button></span></div>`).join('')}</div>` : ''}
       <div class="clan-members"><h4>我的身分：${ROLE[f.myRole]}　成員 ${f.members.length} / ${f.max_members}　<small>點成員可私訊或送禮</small></h4>${memberRows(f.members, officer)}</div>`;
     bindMemberRows(panel);
     $('[data-room]', panel).onclick = () => openChat('family', '家族聊天室');
     if ($('[data-war]', panel)) $('[data-war]', panel).onclick = () => warSheet(war);
+    if ($('[data-chest]', panel)) $('[data-chest]', panel).onclick = async (e2) => {
+      e2.target.disabled = true;
+      try {
+        const r = await api.call('/families/events/chest/claim', { method: 'POST' });
+        toast(`領到家族寶箱：${coins(r.coins)} G幣${r.diamonds ? `＋${num(r.diamonds)} D鑽` : ''}`);
+        await refresh();
+        loadMyFamily();
+      } catch (err) { toast(err.message); e2.target.disabled = false; }
+    };
     $('[data-inbox]', panel).onclick = () => openInbox();
     if ($('[data-notice]', panel)) $('[data-notice]', panel).onclick = () => noticeSheet(f);
     if ($('[data-invite]', panel)) $('[data-invite]', panel).onclick = () => inviteSheet().catch((err) => toast(err.message));
     $$('[data-decide]', panel).forEach((b) => (b.onclick = () => familyAction(`/families/me/applications/${b.dataset.decide}/${b.dataset.to}`, { method: 'POST' }, b.dataset.to === 'approve' ? '已同意加入' : '已拒絕')));
+  }
+
+  /** 家族活動：今天的寶箱（家族合計流水開檔）、本週 Boss（成員流水 = 傷害）。 */
+  function familyEventsHtml(ev) {
+    if (!ev || !ev.enabled || !ev.chest) return '';
+    const ch = ev.chest, b = ev.bossWeek;
+    const ready = ch.tiers.filter((t) => t.claimable).length;
+    const tiers = ch.tiers.map((t) => `<div class="${t.claimed ? 'on' : ''}"><small>第 ${t.tier} 檔・家族 ${coins(t.wager)}</small><b>${t.claimed ? '已領' : t.opened ? (ch.eligible ? '可領' : '已開') : '未開'}</b><small>${coins(t.coins)} G${t.diamonds ? `＋${num(t.diamonds)} D` : ''}</small></div>`).join('');
+    const chest = `<div class="fam-section"><h4>家族寶箱 <small>今天家族流水 ${coins(ch.familyWager)}・我 ${coins(ch.myWager)}${ch.eligible ? '' : `（滿 ${coins(ch.minMemberWager)} 才能領）`}</small></h4><div class="fam-contrib">${tiers}</div>${ready ? `<button class="fam-btn" data-chest>領取寶箱（${ready}）</button>` : ''}</div>`;
+    if (!b) return chest;
+    const total = ev.boss.stages.length;
+    const cur = b.current;
+    const pct = cur ? Math.max(0, Math.min(100, Math.round((1 - b.hpLeft / cur.hp) * 100))) : 100;
+    const top = b.top.map((t, i) => `${i + 1}. ${esc(t.nickname || t.aid)} ${coins(t.damage)}`).join('　');
+    const last = ev.lastBoss ? `<small>上週打倒 ${ev.lastBoss.defeated} 階・獎池 ${num(ev.lastBoss.poolDiamonds)} D${ev.lastBoss.mine ? `・你分到 ${num(ev.lastBoss.mine.diamonds)} D＋${coins(ev.lastBoss.mine.coins)} G` : ''}</small>` : '';
+    const boss = `<div class="fam-section"><h4>家族 Boss <small>${warLeft(b.endsAt)}後結算・已打倒 ${b.defeated} / ${total}</small></h4>
+      <div class="fam-war"><div><small>${cur ? `第 ${b.defeated + 1} 階・${esc(cur.name)}` : '全部打倒'}</small><b>${cur ? `剩 ${coins(b.hpLeft)}` : '🏆'}</b><small>獎池已累積 ${num(b.poolDiamonds)} D${cur ? `・打倒再加 ${num(cur.diamonds)} D` : ''}・我的傷害 ${coins(b.myDamage)}</small></div></div>
+      <div style="height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin:6px 0"><div style="height:100%;width:${pct}%;border-radius:3px;background:linear-gradient(90deg,#f5c542,#e2572b)"></div></div>
+      <small>每投注 1 G＝1 點傷害；週一結算，獎池依傷害比例分 D鑽（傷害滿 ${coins(ev.boss.minDamage)} 才分），另送參與獎 ${coins(ev.boss.participationCoins)} G。${top ? `<br>傷害榜：${top}` : ''}</small>${last}</div>`;
+    return chest + boss;
   }
 
   $('#openClan').addEventListener('click', async () => { if (!requireLogin()) return; loadMyFamily(); await loadClans(); renderClans($('#clanSearch').value.trim()); });
@@ -1593,7 +1626,7 @@
       try {
         const r = await api.call(`/families/invites/${b.dataset.invite}/${b.dataset.to}`, { method: 'POST' });
         await refresh();
-        toast(b.dataset.to === 'decline' ? '已拒絕邀請' : r.bonus ? `已加入家族並獲得 ${coins(r.bonus)} G幣（${day(r.lockedUntil)} 前不可退出）` : '已加入家族');
+        toast(b.dataset.to === 'decline' ? '已拒絕邀請' : r.bonus ? `已加入家族並獲得 ${num(r.bonus)} D鑽（${day(r.lockedUntil)} 前不可退出）` : '已加入家族');
       } catch (err) { toast(err.message); loadMail().catch(() => {}); }
     }));
     $('.tool-back', page).onclick = () => showTool('');
@@ -1711,7 +1744,7 @@
     const unit = m.metric === 'WAGER' ? coins : num;
     const button = m.state === 'CLAIMABLE' ? `<button class="gd-ms-btn claim" data-ms-claim="${esc(m.id)}">領取</button>`
       : m.state === 'CLAIMED' ? '<button class="gd-ms-btn" disabled>已領取</button>' : `<button class="gd-ms-btn" data-ms-go="${esc(m.gameName || '')}">前往</button>`;
-    return `<article class="gd-ms-card">${missionIcon(m)}<div><b>${esc(m.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(m.progress)}/${unit(m.target)}</em></div><small>${m.period === 'DAILY' ? '每日 24:00 重置' : '每週一 00:00 重置'}${m.endsAt ? `・活動至 ${day(new Date(Date.parse(m.endsAt) - 1).toISOString())}` : ''}</small></div><div class="gd-ms-reward"><i class="gd-ic g"></i><strong>${coins(m.reward)}</strong>${button}</div></article>`;
+    return `<article class="gd-ms-card">${missionIcon(m)}<div><b>${esc(m.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(m.progress)}/${unit(m.target)}</em></div><small>${m.period === 'DAILY' ? '每日 24:00 重置' : '每週一 00:00 重置'}${m.endsAt ? `・活動至 ${day(new Date(Date.parse(m.endsAt) - 1).toISOString())}` : ''}</small></div><div class="gd-ms-reward"><i class="gd-ic ${m.rewardKind === 'DIAMOND' ? 'd' : 'g'}"></i><strong>${coins(m.reward)}</strong>${m.unlocksOffer ? '<small>🔓 解鎖限時方案</small>' : ''}${button}</div></article>`;
   };
   const missionList = (list, tab) => `${list.length ? list.map(missionCard).join('') : '<div class="gd-ms-empty">目前沒有任務</div>'}<button class="gd-ms-all" data-ms-all="${tab}" ${list.some((m) => m.state === 'CLAIMABLE') ? '' : 'disabled'}>全領取</button>`;
 
@@ -1770,9 +1803,22 @@
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await Promise.race([coinBurst(button, $('#openWallet .coin')), new Promise((ok) => setTimeout(ok, 2500))]);
         countUp($('#balance'), from, from + Number(r.coins));
       }
+      if (Number(r.diamonds) > 0) toast(`獲得 ${num(r.diamonds)} D鑽`);
       await refresh();
       await loadMissions();
+      // 重度任務解鎖了限時 D鑽方案：彈窗
+      const offers = r.offers || (r.offer ? [r.offer] : []);
+      if (offers.length) offerPopup(offers[0]);
     } catch (err) { toast(err.message); button.disabled = false; }
+  }
+
+  /** 任務解鎖的限時 D鑽方案彈窗。 */
+  function offerPopup(o) {
+    const left = Date.parse(o.expiresAt) - Date.now();
+    const s = openSheet(`<h3>🔓 解鎖限時方案</h3><div class="gw-card"><div><small>方案</small><b>${esc(o.name)}</b></div><div><small>內容</small><b>${num(o.diamonds)} D鑽</b></div><div><small>價格</small><b>NT$ ${num(o.priceNtd)}</b></div></div>
+      <small>完成任務限定，${left > 0 ? `${Math.max(1, Math.round(left / 3600000))} 小時內` : '限時'}可買一次；D鑽可送禮、在卡片市集交易、抽卡或買月卡。</small><button class="fam-btn" data-go>前往購買</button><button class="fam-btn ghost" data-later>稍後</button>`);
+    $('[data-go]', s).onclick = () => { s.hidden = true; window.GDShop && window.GDShop.openDiamondPlans ? window.GDShop.openDiamondPlans() : $('#openShop')?.click(); };
+    $('[data-later]', s).onclick = () => { s.hidden = true; };
   }
 
   /** 前往：開啟任務指定的遊戲；不限遊戲時回到大廳。 */
@@ -1961,7 +2007,7 @@
     const maxed = t.claimed >= t.times, ready = t.claimable > 0;
     const pct = maxed ? 100 : Math.min(100, Math.floor((t.progress / t.target) * 100));
     const img = catalog.find((g) => g[0] === DR_GAMES[t.game])?.[7];
-    const left = maxed ? '已完成' : ready ? `領 ${coins(t.claimable * t.reward)}` : `${t.metric === 'WAGER' ? coins(t.progress) : num(t.progress)}/${t.metric === 'WAGER' ? coins(t.target) : num(t.target)}`;
+    const left = maxed ? '已完成' : ready ? `領 ${coins(t.claimable * t.reward)}${t.rewardKind === 'DIAMOND' ? ' D' : ''}` : `${t.metric === 'WAGER' ? coins(t.progress) : num(t.progress)}/${t.metric === 'WAGER' ? coins(t.target) : num(t.target)}`;
     return `<button class="gd-dr-task ${ready ? 'ready' : ''} ${maxed ? 'max' : ''}" data-dr-task="${i}"><span class="gd-dr-ring" style="--p:${pct}%"><span>${img ? `<img src="${esc(img)}" alt="">` : `<i>${hubIco(t.game === 'ALL' ? '🎰' : '🎯')}</i>`}</span><b>${Math.min(t.completions, t.times)}/${t.times}</b></span><small>${esc(t.title)}</small><em>${left}</em></button>`;
   };
   function dailyHtml(dd) {
@@ -1997,7 +2043,8 @@
           const r = await api.call(`/missions/daily/tasks/${encodeURIComponent(t.key)}/claim`, { method: 'POST' });
           drSound(r.fragments ? 'done' : 'small');
           if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await Promise.race([coinBurst(b, $('#openWallet .coin')), new Promise((ok) => setTimeout(ok, 2500))]);
-          countUp($('#balance'), from, from + Number(r.coins));
+          if (Number(r.coins) > 0) countUp($('#balance'), from, from + Number(r.coins));
+          if (Number(r.diamonds) > 0) toast(`獲得 ${num(r.diamonds)} D鑽`);
           if (r.card) await showCardWon(r.card, r.state.cycle);
           await refresh();
         } catch (err) { toast(err.message); }
