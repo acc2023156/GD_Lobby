@@ -1950,6 +1950,8 @@
   // 挖寶美術圖（icons/dig/）：1,000 G 一枚金幣、3,000 G 一疊、大獎金幣山、綁定D鑽、碎片、開箱、石頭
   const DIG_IMG = { COINS: 'coin', DIAMONDS: 'diamond', FRAGMENT: 'fragment', CHEST: 'chest-open', EMPTY: 'rock' };
   const digIcon = (c) => `<img src="icons/dig/${c.big ? 'jackpot' : c.kind === 'COINS' && c.amount >= 3000 ? 'coins' : DIG_IMG[c.kind] || 'rock'}.webp" alt="">`;
+  // 開挖次數：剩幾次/最多存幾次，存滿時加 (MAX)
+  const digLeft = (d) => `${d.charges}/${d.maxCharges}${d.charges >= d.maxCharges ? ' (MAX)' : ''}`;
   const FRAG_ICO = '<img class="gd-dig-ico" src="icons/dig/fragment.webp" alt="碎片">';
   const drStyle = document.createElement('style');
   drStyle.textContent = `
@@ -1990,12 +1992,12 @@
     .gd-dig-card{width:min(94vw,440px);border-radius:22px;padding:14px 14px 64px;background:#1a1230;border:3px solid #7a5a2a;color:#fff;position:relative}
     .gd-dig-card h3{margin:0 0 4px;text-align:center;color:#ffd166}.gd-dig-head{display:flex;justify-content:space-between;font-size:13px;color:#e8d2a8;margin-bottom:8px}
     .gd-dig-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border-radius:12px;overflow:hidden;border:3px solid #5a3a1a;box-shadow:0 4px 0 #2a1a0c,0 6px 14px #0008}
-    /* 整片地面：一張地面圖鋪 3×3 格，每格顯示自己那一塊，格子之間不留縫 */
-    .gd-dig-cell{position:relative;aspect-ratio:1;border:0;padding:0;cursor:pointer;font:inherit;color:#fff;background:0 0/300% 300% repeat;box-shadow:inset 1px 1px 0 #ffffff30,inset -1px -1px 0 #00000038}
-    .t-SAND .gd-dig-cell,.t-VOLCANO .gd-dig-cell{background-image:url(icons/dig/ground-sand.webp)}
+    /* 整片地面：一張地面圖蓋滿 5×5，每格顯示自己那一塊，拼起來是同一張圖 */
+    .gd-dig-cell{position:relative;aspect-ratio:1;border:0;padding:0;cursor:pointer;font:inherit;color:#fff;background:0 0/500% 500% no-repeat;box-shadow:inset 1px 1px 0 #ffffff30,inset -1px -1px 0 #00000038}
+    .t-SAND .gd-dig-cell{background-image:url(icons/dig/ground-sand.webp)}
+    .t-VOLCANO .gd-dig-cell{background-image:url(icons/dig/ground-volcano.webp)}
     .t-GRASS .gd-dig-cell{background-image:url(icons/dig/ground-grass.webp)}
     .t-ICE .gd-dig-cell{background-image:url(icons/dig/ground-ice.webp)}
-    .t-VOLCANO .gd-dig-cell:not(.dug){filter:sepia(1) saturate(5) hue-rotate(-35deg) brightness(.42) contrast(1.4)}
     .gd-dig-cell:not(.dug):active{filter:brightness(.85)}
     /* 挖開：比地面低一層的土，上緣有陰影，相鄰的坑連成一片 */
     .gd-dig-cell.dug{cursor:default;background:#9c6a35;box-shadow:inset 0 9px 8px -5px #0009,inset 6px 0 6px -5px #0006;display:grid;place-items:center;align-content:center}
@@ -2069,7 +2071,7 @@
       + `<section class="gd-dr-card">${drArt(c, c.granted)}<div class="gd-dr-info"><h5>第 ${c.no} 期・${esc(c.game.name)}卡片</h5><small>${c.startDay.slice(5).replace('-', '/')}–${c.endDay.slice(5).replace('-', '/')}・剩 ${c.daysLeft} 天</small>`
       + `<div class="gd-dr-frag"><div><span style="width:${Math.floor((frag / c.need) * 100)}%"></span></div><em>${FRAG_ICO} ${frag} / ${c.need}</em></div>`
       + `<small>${c.granted ? '已合成！卡片已放進卡冊' : '碎片：每日挖寶、任務第 5／10 次・期末沒集滿作廢'}</small></div></section>`
-      + `<button class="gd-dr-dig ${dg.charges ? 'hot' : ''}" data-dr-dig><i></i><span><b>每日挖寶</b><small>第 ${dg.mapNo} 張・${TERRAIN[dg.terrain]}・已挖 ${dg.cells.filter((x) => x.dug).length}/25・可挖 ${dg.charges} 次</small></span><em>${dg.charges ? '去挖' : digNext(dg) + ' 補'}</em></button>`
+      + `<button class="gd-dr-dig ${dg.charges ? 'hot' : ''}" data-dr-dig><i></i><span><b>每日挖寶</b><small>大秘寶・已挖 ${dg.cells.filter((x) => x.dug).length}/25・開挖 ${digLeft(dg)}</small></span><em>${dg.charges ? '去挖' : digNext(dg) + ' 補'}</em></button>`
       + `<section class="gd-hub-sec"><h4>可重複任務<small>每個 10 次</small></h4><div class="gd-dr-tasks">${dd.tasks.map(drTask).join('')}</div></section>`;
   }
   /** 可領的任務次數＋可挖次數（給右下鈕紅點） */
@@ -2123,11 +2125,11 @@
   function renderDig(msg = '') {
     const d = digState.dig;
     digLayer.innerHTML = `<div class="gd-dig-card t-${d.terrain}"><h3>每日挖寶・${TERRAIN[d.terrain]}</h3>`
-      + `<div class="gd-dig-head"><span>第 ${d.mapNo} 張・已挖 ${d.cells.filter((x) => x.dug).length}/25</span><span>可挖 <b style="color:#ffd166">${d.charges}</b> 次（最多存 ${d.maxCharges}）</span></div>`
+      + `<div class="gd-dig-head"><span>大秘寶・已挖 ${d.cells.filter((x) => x.dug).length}/25</span><span>開挖 <b style="color:#ffd166">${digLeft(d)}</b></span></div>`
       + `<p class="fam-note" style="margin:2px 0 6px">每天 ${(d.chargeHours || [7, 12, 17, 22]).map((h) => String(h).padStart(2, '0') + ':00').join('、')} 各補 1 次，沒挖可以存著${d.charges < d.maxCharges ? `・下次 ${digNext(d)}` : '・已存滿'}</p>`
       + `<div class="gd-dig-grid">${d.cells.map((c, i) => (c.dug
         ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}"><i>${digIcon(c)}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
-        : `<button class="gd-dig-cell" data-cell="${i}" style="background-position:${(i % 5) * 50}% ${Math.floor(i / 5) * 50}%" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
+        : `<button class="gd-dig-cell" data-cell="${i}" style="background-position:${(i % 5) * 25}% ${Math.floor(i / 5) * 25}%" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
       + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天 07、12、17、22 點各 +1 次・每挖 4 次 ${FRAG_ICO}+1（一期 120 次集滿 30 片換本期卡）・挖完 25 格送 ${coins(d.clearReward.coins)} G 換下一張地圖</div>`
       + `<button class="activity-close" aria-label="關閉挖寶">×</button></div>`;
     $('.activity-close', digLayer).onclick = closeDig;
