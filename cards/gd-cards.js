@@ -391,7 +391,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     v.innerHTML = `<div class="gdc-vhead"><span class="gdc-rar" data-k="rar"></span><span class="gdc-vt" data-k="name"></span><span class="gdc-vcat" data-k="cat"></span><span class="gdc-vpow" data-k="vpow"><small>戰鬥力</small><span data-k="pow"></span></span><button type="button" class="gdc-skip" data-k="skip" hidden>跳過</button><button class="gdc-x" data-k="close" aria-label="關閉">✕</button></div>
 <div class="gdc-stage" data-k="stage"><button type="button" class="gdc-nav prev" data-k="prev" aria-label="上一張" hidden>‹</button><button type="button" class="gdc-nav next" data-k="next" aria-label="下一張" hidden>›</button><div class="gdc-card" data-k="card"><div class="gdc-body"><div class="gdc-face front" data-k="front"><div class="gdc-shine"></div><div class="gdc-glare"></div></div><div class="gdc-face back" data-k="back">${backSVG()}<div class="gdc-shine"></div><div class="gdc-glare"></div></div></div></div></div>
 <div class="gdc-panel">
-<div class="gdc-prow" data-k="userow" hidden><button type="button" class="gdc-use" data-k="use"></button><span class="gdc-left" data-k="left"></span></div>
+<div class="gdc-prow" data-k="userow" hidden><button type="button" class="gdc-use" data-k="use"></button><span class="gdc-left" data-k="left"></span></div><div class="gdc-prow" data-k="growrow" hidden><span class="gdc-left" data-k="grow"></span><button type="button" class="gdc-use off" data-k="star">升星</button><button type="button" class="gdc-use off" data-k="lvl">升級</button></div>
 <div class="gdc-prow"><div class="gdc-zoom"><button type="button" data-k="zm" aria-label="縮小">−</button><input data-k="zoom" type="range" min="50" max="150" value="100" aria-label="縮放"><button type="button" data-k="zp" aria-label="放大">＋</button><output data-k="zout">100%</output></div></div>
 <div class="gdc-prow"><button type="button" class="primary" data-k="flip">⟲ 翻面</button><button type="button" data-k="reset">歸位</button><span class="gdc-count" data-k="idx"></span></div>
 <div class="gdc-hint">拖曳卡片翻轉・在卡片外左右滑動換下一張・雙指／滾輪縮放</div></div>`;
@@ -439,6 +439,8 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     q('prev').onclick = () => step(-1);
     q('next').onclick = () => step(1);
     q('use').onclick = useCard;
+    q('star').onclick = () => grow('star-up');
+    q('lvl').onclick = () => grow('level-up');
     // 陀螺儀預設開啟；iOS 要使用者手勢授權，所以第一次碰觸觀看器時才詢問；沒有陀螺儀就不顯示任何按鈕
     V.gyroAsk = !!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function');
     if (window.DeviceOrientationEvent && !V.gyroAsk) V.gyroGranted = true;
@@ -517,10 +519,34 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
    */
   function showUse(c) {
     const on = !!(view.freeBet && c.owned && !c.song && c.gameKey && opts.onUse), row = V.q('userow'), b = V.q('use');
-    row.hidden = !on; if (!on) return;
+    row.hidden = !on; if (!on) return showGrow(c);
     b.disabled = false; b.classList.toggle('off', !!c.inUse);
     b.textContent = c.inUse ? '解除免費投注' : '使用（免費投注）';
     V.q('left').textContent = c.inUse ? `使用中・剩 ${fmt(c.powerLeft)}` : `可投注 ${fmt(c.powerLeft ?? c.power)} G幣`;
+    showGrow(c);
+  }
+  /** 養卡：星級、等級、經驗；吃重複卡升星、在這張卡的遊戲投注累積經驗升級（o.onGrow 交給大廳呼叫 API）。 */
+  function showGrow(c) {
+    const on = !!(c.owned && !c.song && !c.symbol && c.stars && opts.onGrow), row = V.q('growrow');
+    row.hidden = !on; if (!on) return;
+    const stars = '★'.repeat(c.stars) + '☆'.repeat(5 - c.stars);
+    const xp = c.nextLevelXp ? `Lv.${c.level}・經驗 ${fmt(c.xp)}/${fmt(c.nextLevelXp)}` : `Lv.${c.level}（滿級）`;
+    V.q('grow').textContent = `${stars}　${xp}${c.starCost ? `・升星要 ${c.starCost} 張同卡（持有 ${c.copies}）` : ''}`;
+    V.q('star').disabled = !c.canStarUp; V.q('lvl').disabled = !c.canLevelUp;
+    V.q('star').title = c.starCost ? `吃 ${c.starCost} 張重複卡` : '已 5 星';
+    V.q('lvl').title = '在這張卡的遊戲投注，每 100 G = 1 經驗';
+  }
+  async function grow(kind) {
+    const c = list[idx];
+    if (!c || !opts.onGrow) return;
+    V.q('star').disabled = V.q('lvl').disabled = true;
+    try {
+      const fresh = await opts.onGrow(c, kind);
+      if (fresh) Object.assign(c, fresh);
+      toast(kind === 'star-up' ? `升到 ${c.stars} 星！戰鬥力 ${fmt(c.power)}` : `升到 Lv.${c.level}！戰鬥力 ${fmt(c.power)}`);
+      render();
+    } catch (e) { toast(e?.message || '操作失敗'); }
+    if (V && list[idx] === c) { V.q('pow').textContent = powerText(c); showUse(c); }
   }
   async function useCard() {
     const c = list[idx], b = V.q('use');

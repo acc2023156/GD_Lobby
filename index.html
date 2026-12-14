@@ -472,7 +472,7 @@
   (() => {
     const el = document.getElementById('gdCards'), layer = document.getElementById('profileLayer');
     if (!el || !layer || !window.GD_API) return;
-    const V = '20261215a', MOTTO = el.textContent;
+    const V = '20261215b', MOTTO = el.textContent;
     const load = (src) => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
     let mounted = false, busy = false;
     // 遊戲卡片顯示使用中的卡面也要用到（gd-live.js）
@@ -487,6 +487,8 @@
         const freeBet = window.GDFreeBet && GD_API.isLoggedIn() ? {
           onUse: (c) => window.GDFreeBet.use(c),
           onRelease: async (c) => { await window.GDFreeBet.release(c); },
+          // 養卡：升星／升級後重讀這張卡
+          onGrow: async (c, kind) => { await GD_API.call(`/me/cards/${c.id}/${kind}`, { method: 'POST' }); const d = await GD_API.call('/me/cards'); return d.cards.find((x) => x.id === c.id); },
         } : {};
         el.classList.remove('motto'); GDCards.mount(el, data, freeBet); mounted = true;
       } catch {} finally { busy = false; }
