@@ -315,7 +315,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const box = h('div', 'gdc-songbox'), el = h('div', 'gdc-song gdc-sym');
     if (c.img) { const g = h('div', 'gdc-glyph img'), im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = c.img; g.append(im); el.append(g); }
     else el.append(h('div', 'gdc-glyph', c.glyph || '★'));
-    if (!thumb) el.append(h('b', '', c.name), h('small', '', `充能 +${fmt(c.charge || 0)}`));
+    if (!thumb) el.append(h('b', '', c.name), h('small', '', c.material ? '材料卡・餵卡加經驗' : `充能 +${fmt(c.charge || 0)}`));
     box.append(el); return box;
   }
   async function faceArt(card, opts = {}) {
@@ -328,6 +328,8 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
 
   // ---------- 卡冊 ----------
   let root = null, cards = [], opts = {}, toastEl = null, toastT = 0, styleEl = null;
+  /** AKQJ 材料卡庫存（GET /me/cards 的 materials） */
+  let mats = [];
   function ensureStyle() { if (!styleEl) { styleEl = h('style'); styleEl.id = 'gdc-style'; styleEl.textContent = CSS; document.head.append(styleEl); } }
   function toast(m) {
     if (!toastEl) { toastEl = h('div', 'gdc-toast'); document.body.append(toastEl); }
@@ -391,7 +393,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     v.innerHTML = `<div class="gdc-vhead"><span class="gdc-rar" data-k="rar"></span><span class="gdc-vt" data-k="name"></span><span class="gdc-vcat" data-k="cat"></span><span class="gdc-vpow" data-k="vpow"><small>戰鬥力</small><span data-k="pow"></span></span><button type="button" class="gdc-skip" data-k="skip" hidden>跳過</button><button class="gdc-x" data-k="close" aria-label="關閉">✕</button></div>
 <div class="gdc-stage" data-k="stage"><button type="button" class="gdc-nav prev" data-k="prev" aria-label="上一張" hidden>‹</button><button type="button" class="gdc-nav next" data-k="next" aria-label="下一張" hidden>›</button><div class="gdc-card" data-k="card"><div class="gdc-body"><div class="gdc-face front" data-k="front"><div class="gdc-shine"></div><div class="gdc-glare"></div></div><div class="gdc-face back" data-k="back">${backSVG()}<div class="gdc-shine"></div><div class="gdc-glare"></div></div></div></div></div>
 <div class="gdc-panel">
-<div class="gdc-prow" data-k="userow" hidden><button type="button" class="gdc-use" data-k="use"></button><span class="gdc-left" data-k="left"></span></div><div class="gdc-prow" data-k="growrow" hidden><span class="gdc-left" data-k="grow"></span><button type="button" class="gdc-use off" data-k="star">升星</button><button type="button" class="gdc-use off" data-k="lvl">升級</button></div>
+<div class="gdc-prow" data-k="userow" hidden><button type="button" class="gdc-use" data-k="use"></button><span class="gdc-left" data-k="left"></span></div><div class="gdc-prow" data-k="growrow" hidden><span class="gdc-left" data-k="grow"></span><button type="button" class="gdc-use off" data-k="star">升星</button><button type="button" class="gdc-use off" data-k="lvl">升級</button></div><div class="gdc-prow" data-k="matrow" hidden><span class="gdc-left" data-k="mat"></span><span data-k="matbtns" style="display:flex;gap:6px"></span></div>
 <div class="gdc-prow"><div class="gdc-zoom"><button type="button" data-k="zm" aria-label="縮小">−</button><input data-k="zoom" type="range" min="50" max="150" value="100" aria-label="縮放"><button type="button" data-k="zp" aria-label="放大">＋</button><output data-k="zout">100%</output></div></div>
 <div class="gdc-prow"><button type="button" class="primary" data-k="flip">⟲ 翻面</button><button type="button" data-k="reset">歸位</button><span class="gdc-count" data-k="idx"></span></div>
 <div class="gdc-hint">拖曳卡片翻轉・在卡片外左右滑動換下一張・雙指／滾輪縮放</div></div>`;
@@ -535,15 +537,29 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     V.q('star').disabled = !c.canStarUp; V.q('lvl').disabled = !c.canLevelUp;
     V.q('star').title = c.starCost ? `吃 ${c.starCost} 張重複卡` : '已 5 星';
     V.q('lvl').title = '在這張卡的遊戲投注，每 100 G = 1 經驗';
+    // 材料卡：A／K／Q／J 餵經驗，最多佔總經驗 30%
+    const have = mats.filter((m) => m.qty > 0), mrow = V.q('matrow');
+    mrow.hidden = !have.length || c.level >= 100; if (mrow.hidden) return;
+    V.q('mat').textContent = `材料可餵 ${fmt(c.materialRoom ?? 0)} 經驗${c.tradable === false ? '・5 星不能交易' : ''}`;
+    V.q('matbtns').replaceChildren(...have.map((m) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'gdc-use off'; b.style.padding = '6px 10px';
+      b.textContent = `${m.code}×${m.qty}`; b.title = `每張 +${m.xp} 經驗，一次餵到上限`;
+      b.disabled = !c.materialRoom || c.materialRoom < m.xp;
+      b.onclick = () => grow('feed', m.code);
+      return b;
+    }));
   }
-  async function grow(kind) {
+  async function grow(kind, code) {
     const c = list[idx];
     if (!c || !opts.onGrow) return;
     V.q('star').disabled = V.q('lvl').disabled = true;
     try {
-      const fresh = await opts.onGrow(c, kind);
+      const before = c.xp;
+      const fresh = await opts.onGrow(c, kind, code);
+      if (fresh?.materials) { mats = fresh.materials; delete fresh.materials; }
       if (fresh) Object.assign(c, fresh);
-      toast(kind === 'star-up' ? `升到 ${c.stars} 星！戰鬥力 ${fmt(c.power)}` : `升到 Lv.${c.level}！戰鬥力 ${fmt(c.power)}`);
+      toast(kind === 'star-up' ? `升到 ${c.stars} 星！戰鬥力 ${fmt(c.power)}` : kind === 'feed' ? `經驗 +${fmt(c.xp - before)}` : `升到 Lv.${c.level}！戰鬥力 ${fmt(c.power)}`);
       render();
     } catch (e) { toast(e?.message || '操作失敗'); }
     if (V && list[idx] === c) { V.q('pow').textContent = powerText(c); showUse(c); }
@@ -589,7 +605,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   // ---------- 對外 ----------
   window.GDCards = {
     mount(container, data, o = {}) {
-      ensureStyle(); this.unmount(); opts = o; META = data?.meta || META; cards = data?.cards || [];
+      ensureStyle(); this.unmount(); opts = o; META = data?.meta || META; cards = data?.cards || []; mats = data?.materials || [];
       root = h('section', 'gdc-club'); root.setAttribute('aria-label', 'GD 卡冊');
       container.replaceChildren(root); render(); return root;
     },

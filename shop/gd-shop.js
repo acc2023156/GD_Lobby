@@ -416,7 +416,7 @@
     $$('[data-odds]', gPage).forEach((b) => b.onclick = () => {
       const p = pools.find((x) => String(x.id) === b.dataset.odds), box = $(`[data-odds-box="${b.dataset.odds}"]`, gPage);
       box.hidden = !box.hidden;
-      if (!box.hidden) box.innerHTML = `<table class="gds-odds">${p.odds.rarities.map((r) => `<tr><td>卡片 ${esc(r.rarity)} ${esc(r.name)}（${r.cards} 張，每張 ${pct(r.perCard)}）</td><td>${pct(r.rate)}</td></tr>`).join('')}${(p.odds.symbols || []).map((x) => `<tr><td>${x.img ? `<img src="${esc(x.img)}" alt="">` : ''}符號 ${esc(x.name)}（充能 ${num(x.charge)}）</td><td>${pct(x.rate)}</td></tr>`).join('')}<tr><td>魔曲單曲（${p.odds.songs} 首，每首 ${pct(p.odds.perSong)}；附充能券）</td><td>${pct(p.odds.songRate)}</td></tr></table>`;
+      if (!box.hidden) box.innerHTML = `<table class="gds-odds">${p.odds.rarities.map((r) => `<tr><td>卡片 ${esc(r.rarity)} ${esc(r.name)}（${r.cards} 張，每張 ${pct(r.perCard)}）</td><td>${pct(r.rate)}</td></tr>`).join('')}${(p.odds.symbols || []).map((x) => `<tr><td>${x.img ? `<img src="${esc(x.img)}" alt="">` : ''}${MATXP[x.name] ? `材料卡 ${esc(x.name)}（養卡經驗 +${MATXP[x.name]}）` : `符號 ${esc(x.name)}（充能 ${num(x.charge)}）`}</td><td>${pct(x.rate)}</td></tr>`).join('')}<tr><td>魔曲單曲（${p.odds.songs} 首，每首 ${pct(p.odds.perSong)}；附充能券）</td><td>${pct(p.odds.songRate)}</td></tr></table>`;
     });
     $('[data-history]', gPage).onclick = async () => {
       const box = $('[data-history-box]', gPage); box.hidden = !box.hidden;
@@ -560,7 +560,9 @@
   const songCard = (s) => ({ id: 'song-' + s.id, song: true, name: s.title, album: s.album, src: s.src, cover: s.cover, rarity: '單曲' });
   /** 觀看器用的符號卡（抽到直接進充能池）。 */
   const GLYPH = { BONUS: 'B', WILD: 'W', M1: 'M1', M2: 'M', AKQJ: 'A', T9: '10' };
-  const symbolCard = (d) => ({ id: 'sym-' + d.id, symbol: true, name: d.symbol.name, img: d.symbol.img || null, glyph: GLYPH[d.symbol.code] || d.symbol.code.replace(/^[A-Z]+_/, '').slice(0, 2), charge: d.symbol.charge, rarity: '符號' });
+  /** AKQJ 材料卡：抽到進材料庫（卡冊放大檢視裡餵卡），不充能。數值同 GDBO card-growth.ts MATERIAL_XP */
+  const MATXP = { J: 50, Q: 80, K: 120, A: 200 };
+  const symbolCard = (d) => ({ id: 'sym-' + d.id, symbol: true, name: d.symbol.name, img: d.symbol.img || null, glyph: GLYPH[d.symbol.code] || d.symbol.code.replace(/^[A-Z]+_/, '').slice(0, 2), charge: d.symbol.charge, material: d.symbol.material || null, rarity: d.symbol.material ? '材料' : '符號' });
   const asView = (d) => (d.kind === 'CARD' ? d.card : d.kind === 'SYMBOL' ? symbolCard(d) : songCard(d.song));
   const SONG_FX = { rank: .35, gold: false, colors: ['#c79bff', '#7ad8ff', '#ffffff'], rare: false };
   /** 稀有卡：金色粒子之外再加白光一閃、畫面震一下、手機震動（iPhone 瀏覽器不支援震動）與稀有音效。 */
@@ -622,7 +624,7 @@
   /** 全部結果：卡牌牆（卡面＋稀有度光框，單曲是 CD）；點卡片進 3D 觀看器，點 CD 試聽。 */
   function showResults(r, meta) {
     const l = ensureLayer(), list = r.draws.map(asView), cards = list.filter((c) => !c.song && !c.symbol);
-    const cell = (d, i) => `<div class="gds-cell gds-mini${isRare(d) ? ' rare' : ''}" style="animation-delay:${i * 0.06}s"><button type="button" class="gds-art" data-i="${i}" aria-label="${esc(list[i].name)}"><span class="gds-tags">${d.pity ? '<em class="pity">保底</em>' : ''}${d.duplicate || d.kind === 'SYMBOL' ? '' : '<em>NEW</em>'}</span></button><b>${esc(list[i].name)}</b><small>${d.kind === 'SYMBOL' ? `充能 +${num(d.charge)}` : d.kind === 'SONG' ? `充能券 ${num(d.charge)}` : d.coins ? `+${num(d.coins)} G幣` : ''}</small>${d.kind === 'SYMBOL' ? '' : `<button type="button" class="gds-sh" data-share="${i}">分享</button>`}</div>`;
+    const cell = (d, i) => `<div class="gds-cell gds-mini${isRare(d) ? ' rare' : ''}" style="animation-delay:${i * 0.06}s"><button type="button" class="gds-art" data-i="${i}" aria-label="${esc(list[i].name)}"><span class="gds-tags">${d.pity ? '<em class="pity">保底</em>' : ''}${d.duplicate || d.kind === 'SYMBOL' ? '' : '<em>NEW</em>'}</span></button><b>${esc(list[i].name)}</b><small>${d.kind === 'SYMBOL' ? (d.symbol?.material ? `材料卡・經驗 +${MATXP[d.symbol.material]}` : `充能 +${num(d.charge)}`) : d.kind === 'SONG' ? `充能券 ${num(d.charge)}` : d.coins ? `+${num(d.coins)} G幣` : ''}</small>${d.kind === 'SYMBOL' ? '' : `<button type="button" class="gds-sh" data-share="${i}">分享</button>`}</div>`;
     l.innerHTML = `<h3>抽獎結果</h3><div class="gds-sum">${r.charge ? `充能池 +${num(r.charge)}・` : ''}${r.coins ? `獲得 ${IC('G')} ${num(r.coins)}・` : ''}剩餘 ${IC('D')} ${num(r.diamonds)}</div><div class="gds-res">${r.draws.map(cell).join('')}</div><button type="button" class="gds-close">關閉</button>`;
     l.hidden = false;
     $('.gds-close', l).onclick = () => { stopAudio(); l.hidden = true; endDrawMusic(); };
