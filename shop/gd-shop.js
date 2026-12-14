@@ -141,12 +141,17 @@
     grid.innerHTML = (kind === 'GCOIN' ? monthCardsHtml() : '') + (list.length ? list.map((p, i) => {
       const badge = p.badge && p.firstAvailable !== false ? `<em class="gds-badge">${esc(p.badge)}</em>` : '';
       const amount = `${IC(kind === 'DIAMOND' ? 'D' : 'G')}${num(p.credit)}${p.credit !== p.amount + p.bonus ? `<span class="gds-old">${num(p.amount + p.bonus)}</span>` : ''}`;
-      const price = `NT$ ${num(p.priceNtd)}${p.soldOut ? '・已達限購' : ''}`;
+      // 雙幣 B 方案：D鑽只有新手（註冊 14 天內）與任務解鎖的限時方案
+      const left = p.offerEndsAt ? Date.parse(p.offerEndsAt) - Date.now() : 0;
+      const ends = left > 0 ? (left > 86400000 ? `剩 ${Math.ceil(left / 86400000)} 天` : `剩 ${Math.max(1, Math.ceil(left / 3600000))} 小時`) : '';
+      const tag = p.access === 'NEWBIE' ? `新手限定・${ends}` : p.access === 'UNLOCK' ? `任務解鎖・${ends}` : '';
+      const price = `NT$ ${num(p.priceNtd)}${p.soldOut ? '・已達限購' : ''}${tag ? `<br><small>${tag}</small>` : ''}`;
       const [back, tier] = tierOf(p, list.length - 1 - i);
       return `<button class="credit-option gds-tier" data-product="${p.id}" style="--back:url(shop/card-backs/card_back_${back}.svg)"${p.soldOut ? ' disabled' : ''}>${badge}<span class="gds-tier-info"><small>${tier}</small><b>${amount}</b><span>${price}</span></span></button>`;
     }).join('')
-      : '<p class="shop-note">目前沒有上架的方案</p>');
+      : `<p class="shop-note">${kind === 'DIAMOND' ? 'D鑽是限定販售：新手註冊 14 天內可買一次雙倍方案；完成重度投注任務或家族 Boss 後會解鎖限時方案。D鑽也可以從任務、家族寶箱、家族 Boss 取得。' : '目前沒有上架的方案'}</p>`);
     $$('[data-mc-claim]', grid).forEach((b) => b.onclick = () => claimMonthCard(b));
+    $$('[data-mc-dia]', grid).forEach((b) => b.onclick = () => buyCardWithDiamonds(b));
     $$('[data-product]', grid).forEach((b) => b.onclick = () => {
       selected = products.find((p) => String(p.id) === b.dataset.product); order = null;
       if (!selected) return;
@@ -175,21 +180,36 @@
     if (!list.length) return '';
     const cls = (t) => (t === 'GOLD' ? 'gold' : 'dragon');
     const card = (c) => {
-      const buy = `<button type="button" data-product="${c.productId}"${c.active ? ' class="renew"' : ''}>${c.active ? `續購 NT$${num(c.priceNtd)}` : `NT$ ${num(c.priceNtd)} 購買`}</button>`;
+      const buy = `<button type="button" data-product="${c.productId}"${c.active ? ' class="renew"' : ''}>${c.active ? `續購 NT$${num(c.priceNtd)}` : `NT$ ${num(c.priceNtd)} 購買`}</button>`
+        + (monthCards ? `<button type="button" class="renew" data-mc-dia="${c.productId}" data-dia="${c.priceNtd * 10}">${IC('D')}${num(c.priceNtd * 10)} 購買</button>` : '');
       const claim = c.active ? `<button type="button" class="claim" data-mc-claim="${esc(c.type)}"${c.claimedToday ? ' disabled' : ''}>${c.claimedToday ? '今日已領' : `領取 ${num(c.daily)}`}</button>` : '';
       return `<div class="gds-mc-card ${cls(c.type)}"><h4>${esc(c.name)}<em>${esc(c.badge || '月卡')}</em></h4>
         <div class="gds-mc-total">${c.days} 天共可得<b>${IC('G')}${num(c.total)}</b></div>
         <ul><li>立即獲得 <b>${num(c.instant)}</b></li><li>每天登入領 <b>${num(c.daily)}</b></li></ul>
         <div class="gds-mc-st${c.active ? ' on' : ''}">${c.active ? `生效中・剩 ${c.daysLeft} 天` : '每天要登入領，沒領作廢'}</div>${claim}${buy}</div>`;
     };
-    const locked = monthCards && monthCards.giftLocked > 0 ? `尚需投注 <b>${num(monthCards.giftLocked)}</b> G幣才能送出。` : '';
-    return `<div class="gds-mc">${list.map(card).join('')}<p class="gds-mc-note">同一種月卡只有一張生效，再買延長天數。月卡 G幣可以直接下注，投注同額後才能贈送或在卡片市集使用。${locked}</p></div>`;
+    return `<div class="gds-mc">${list.map(card).join('')}<p class="gds-mc-note">同一種月卡只有一張生效，再買延長天數。也可以用 D鑽購買（台幣價 × 10 顆）。G幣只能玩、不能送；玩家之間只流通 D鑽與卡片。</p></div>`;
   }
   async function loadMonthCards() {
     if (!logged()) { monthCards = null; return; }
     try { monthCards = await call('/me/month-cards'); } catch (e) { return; }
     if (kind === 'GCOIN' && shopView === 'plans') renderProducts();
     return monthCards;
+  }
+  /** 用 D鑽買月卡（不算儲值）。 */
+  async function buyCardWithDiamonds(b) {
+    if (!logged()) return toast('請先登入');
+    if (!confirm(`用 ${num(b.dataset.dia)} D鑽購買這張月卡？`)) return;
+    b.disabled = true;
+    try {
+      const r = await call('/me/month-cards/buy-with-diamonds', { method: 'POST', body: { productId: Number(b.dataset.mcDia) }, idempotent: true });
+      toast(`購買成功 +${num(r.coins)} G幣，剩 ${num(r.diamondBalance)} D鑽`);
+      refreshWallet();
+    } catch (e) {
+      toast(e.code === 'ERR_INSUFFICIENT_DIAMONDS' ? 'D鑽不足' : e.message);
+      b.disabled = false;
+    }
+    loadMonthCards();
   }
   async function claimMonthCard(b) {
     if (!logged()) return toast('請先登入');
@@ -658,5 +678,12 @@
     kind = 'GCOIN'; shopView = 'plans';
     renderProducts(); loadProducts();
   }
-  window.GDShop = { loadProducts, loadGacha, openShare, openGacha, openDiamond: openGacha, openGcoin };
+  /** 打開商城 D鑽方案頁（任務解鎖限時方案後的彈窗用）。 */
+  function openDiamondPlans() {
+    if (!openShopBtn) return;
+    openShopBtn.click();
+    kind = 'DIAMOND'; shopView = 'plans';
+    renderProducts(); loadProducts();
+  }
+  window.GDShop = { loadProducts, loadGacha, openShare, openGacha, openDiamond: openGacha, openGcoin, openDiamondPlans };
 })();
