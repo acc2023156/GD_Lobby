@@ -28,6 +28,8 @@
     const [div, unit] = n >= 1e9 ? [1e9, 'B'] : n >= 1e6 ? [1e6, 'M'] : [1, ''];
     return unit ? (Math.floor((n / div) * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 }) + unit : coins(n);
   };
+  /** 挖寶下次補次數的時間（今天就顯示 HH:MM，隔天加「明天」）。 */
+  const digNext = (d) => { if (!d || !d.nextChargeAt) return '下個時段'; const t = new Date(d.nextChargeAt), hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; return t.toDateString() === new Date().toDateString() ? hm : `明天 ${hm}`; };
   const time = (iso) => { const d = new Date(iso); return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const toast = (msg) => alert(msg);
   const ROLE = { LEADER: '家族長', VICE: '副家族長', MEMBER: '一般成員' };
@@ -1131,11 +1133,30 @@
     if (!body || !chatTarget) return;
     try { await api.call(`/chat/${encodeURIComponent(chatTarget)}`, { method: 'POST', body: { body } }); input.value = ''; emojiPanel.hidden = true; await pollChat(); } catch (err) { toast(err.message); }
   };
-  /** 本週投注榜：每列帶所屬家族（[暱稱, 頭像, 投注, 家族, VIP]）。 */
+  /** 本週個人排行（依 VIP 分組，前幾名分 D鑽、拿專屬卡池資格）：每列 [暱稱, 頭像, 投注, 名次獎勵, VIP]。 */
+  let rankWeekly = null;
   async function loadBetBoard() {
-    const { board } = await api.call('/social/leaderboard/bet');
-    rankData.bet = board.map((p) => [p.nickname || 'GD會員', p.family_crest || '🎲', coins(p.total), p.family_name || '無家族', p.vip_level]);
+    rankWeekly = await api.call('/families/rank');
+    rankData.bet = (rankWeekly.standings || []).map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), '🎲', coins(p.wager), p.prize ? `預估 ${num(p.prize)} D鑽` : `VIP ${p.vip}`, p.vip]);
   }
+  /** 個人排行分頁上方：我的分組、獎池、我的名次、上週結果、專屬卡池資格。 */
+  window.GDRankExtra = (tab) => {
+    const box = $('#rankExtra');
+    if (!box) return;
+    const r = rankWeekly;
+    if (tab !== 'bet' || !r || !r.enabled) { box.innerHTML = ''; return; }
+    if (!r.band) { box.innerHTML = '<p class="fam-note">你的 VIP 等級目前沒有開放排行</p>'; return; }
+    const m = r.mine || {};
+    const myLine = m.rank ? `我目前第 <b>${m.rank}</b> 名・本週投注 ${coins(m.wager)}${m.prize ? `・預估 ${num(m.prize)} D鑽` : m.toPrize ? `・再 ${coins(m.toPrize)} 進獎勵名次` : ''}`
+      : `本週投注 ${coins(m.wager || 0)}${m.toMinWager ? `・再 ${coins(m.toMinWager)} 入榜` : m.toPrize ? `・再 ${coins(m.toPrize)} 進獎勵名次` : ''}`;
+    const lw = r.lastWeek && r.lastWeek.mine ? `<br>上週你第 ${r.lastWeek.mine.rank} 名，得到 ${num(r.lastWeek.mine.diamonds)} D鑽` : '';
+    const passes = [r.passes.RANK ? `排行榜專屬池（到 ${time(r.passes.RANK)}）` : '', r.passes.FAMILY ? `家族榮耀池（到 ${time(r.passes.FAMILY)}）` : ''].filter(Boolean);
+    box.innerHTML = `<div class="fam-section"><h4>${esc(r.band.name)} <small>VIP ${r.band.minVip}–${r.band.maxVip}・${warLeft(r.endsAt)}後結算</small></h4>
+      <div class="fam-war"><div><small>本組獎池</small><b>${num(r.pool)} D鑽</b><small>${myLine}${lw}</small></div>${passes.length ? '<button class="fam-btn" data-rank-pool>去專屬卡池</button>' : ''}</div>
+      <p class="fam-note">每週一 00:00 起算本金投注，同 VIP 組互相比。獎池 = 本組投注換算 D鑽，前 ${r.shares.length} 名依 ${r.shares.join('／')}% 分；投注滿 ${coins(r.minWager)} 才入榜。前 ${r.passTop} 名可抽「排行榜專屬池」${r.passDays} 天${r.familyPassTop ? `；家族戰前 ${r.familyPassTop} 名家族、自己投注滿 ${coins(r.familyPassMinWager)} 的成員可抽「家族榮耀池」` : ''}。${passes.length ? `<br>你的資格：${passes.join('、')}` : ''}</p></div>`;
+    const go = $('[data-rank-pool]', box);
+    if (go) go.onclick = () => { $('#rankLayer').hidden = true; window.GDShop?.openGacha?.(); };
+  };
   $('#openRank').addEventListener('click', async () => { if (!me) return; await Promise.all([loadClans(), loadBetBoard().catch(() => {})]); renderRank(); });
 
   // 設定裡不放關注／聊天（從玩家卡片、家族成員進入聊天）
@@ -2016,7 +2037,7 @@
       + `<section class="gd-dr-card">${drArt(c, c.granted)}<div class="gd-dr-info"><h5>第 ${c.no} 期・${esc(c.game.name)}卡片</h5><small>${c.startDay.slice(5).replace('-', '/')}–${c.endDay.slice(5).replace('-', '/')}・剩 ${c.daysLeft} 天</small>`
       + `<div class="gd-dr-frag"><div><span style="width:${Math.floor((frag / c.need) * 100)}%"></span></div><em>${FRAG_ICO} ${frag} / ${c.need}</em></div>`
       + `<small>${c.granted ? '已合成！卡片已放進卡冊' : '碎片：每日挖寶、任務第 5／10 次・期末沒集滿作廢'}</small></div></section>`
-      + `<button class="gd-dr-dig ${dg.charges ? 'hot' : ''}" data-dr-dig><i></i><span><b>每日挖寶</b><small>第 ${dg.mapNo} 張・${TERRAIN[dg.terrain]}・已挖 ${dg.cells.filter((x) => x.dug).length}/25・可挖 ${dg.charges} 次</small></span><em>${dg.charges ? '去挖' : '明天再來'}</em></button>`
+      + `<button class="gd-dr-dig ${dg.charges ? 'hot' : ''}" data-dr-dig><i></i><span><b>每日挖寶</b><small>第 ${dg.mapNo} 張・${TERRAIN[dg.terrain]}・已挖 ${dg.cells.filter((x) => x.dug).length}/25・可挖 ${dg.charges} 次</small></span><em>${dg.charges ? '去挖' : digNext(dg) + ' 補'}</em></button>`
       + `<section class="gd-hub-sec"><h4>可重複任務<small>每個 10 次</small></h4><div class="gd-dr-tasks">${dd.tasks.map(drTask).join('')}</div></section>`;
   }
   /** 可領的任務次數＋可挖次數（給右下鈕紅點） */
@@ -2071,6 +2092,7 @@
     const d = digState.dig;
     digLayer.innerHTML = `<div class="gd-dig-card t-${d.terrain}"><h3>每日挖寶・${TERRAIN[d.terrain]}</h3>`
       + `<div class="gd-dig-head"><span>第 ${d.mapNo} 張・已挖 ${d.cells.filter((x) => x.dug).length}/25</span><span>可挖 <b style="color:#ffd166">${d.charges}</b> 次（最多存 ${d.maxCharges}）</span></div>`
+      + `<p class="fam-note" style="margin:2px 0 6px">每天 ${(d.chargeHours || [7, 12, 17, 22]).map((h) => String(h).padStart(2, '0') + ':00').join('、')} 各補 1 次，沒挖可以存著${d.charges < d.maxCharges ? `・下次 ${digNext(d)}` : '・已存滿'}</p>`
       + `<div class="gd-dig-grid">${d.cells.map((c, i) => (c.dug
         ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}"><i>${digIcon(c)}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
         : `<button class="gd-dig-cell" data-cell="${i}" style="background-position:${(i % 5) * 50}% ${Math.floor(i / 5) * 50}%" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
@@ -2082,18 +2104,18 @@
   function openDig(dd) {
     digState = dd;
     digLayer.hidden = false;
-    renderDig(dd.dig.charges ? '點一格開挖！' : '今天的次數用完了，明天登入再來');
+    renderDig(dd.dig.charges ? '點一格開挖！' : `次數用完了，${digNext(dd.dig)} 補 1 次`);
   }
   async function digCell(btn, cell) {
     if (digBusy) return;
-    if (!digState.dig.charges) { renderDig('今天的次數用完了，明天登入再來'); drSound('rock'); return; }
+    if (!digState.dig.charges) { renderDig(`次數用完了，${digNext(digState.dig)} 補 1 次`); drSound('rock'); return; }
     digBusy = true;
     btn.classList.add('hit');
     drSound('dig');
     try {
       const [r] = await Promise.all([api.call('/missions/daily/dig', { method: 'POST', body: { cell } }), new Promise((ok) => setTimeout(ok, 340))]);
       const k = r.reward.kind;
-      const label = k === 'COINS' || k === 'CHEST' ? `${k === 'CHEST' ? '寶箱開出' : '挖到'} ${coins(r.reward.amount)} G幣！` : k === 'DIAMONDS' ? `挖到 ${num(r.reward.amount)} 綁定D鑽！` : k === 'FRAGMENT' ? '挖到卡片碎片！' : '只有石頭…明天再試試';
+      const label = k === 'COINS' || k === 'CHEST' ? `${k === 'CHEST' ? '寶箱開出' : '挖到'} ${coins(r.reward.amount)} G幣！` : k === 'DIAMONDS' ? `挖到 ${num(r.reward.amount)} 綁定D鑽！` : k === 'FRAGMENT' ? '挖到卡片碎片！' : '只有石頭…下次再試試';
       // 清圖時先顯示這張圖挖完的樣子，再換圖
       digState = r.cleared ? { ...r.state, dig: { ...digState.dig, cells: digState.dig.cells.map((c, i) => (i === cell ? { dug: true, ...r.reward } : c)), charges: r.state.dig.charges } } : r.state;
       renderDig(label);
