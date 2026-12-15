@@ -838,6 +838,12 @@
     .rank-subtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 6px}
     .rank-subtabs .fam-btn{background:#1b2250;color:#aeb8e8;border:1px solid #4d5688}
     .rank-subtabs .fam-btn.on{background:linear-gradient(100deg,#783dff,#ff3d9e);color:#fff;border-color:#ff6ec7;box-shadow:0 0 12px #ff3d9e66}
+    .glory-me{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;padding:12px;border:1px solid #ff6ec7;border-radius:16px;background:linear-gradient(135deg,#2a1f6a,#141b42 70%);box-shadow:inset 0 0 22px #ff3d9e33}
+    .glory-badge{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-size:40px;background:radial-gradient(circle,#3a2f8a,#141b42);border:3px solid #ffd166;box-shadow:0 0 14px #ffd16666}.glory-badge img{width:100%;height:100%;object-fit:contain}
+    .glory-me b{font-size:20px;color:#ffd166}.glory-me small{display:block;color:#aeb8e8;font-size:12px;line-height:1.5}
+    .glory-bar{height:8px;border-radius:5px;background:#0b1030;overflow:hidden;margin:6px 0 2px}.glory-bar i{display:block;height:100%;background:linear-gradient(90deg,#783dff,#ff3d9e,#ffd166)}
+    .glory-src{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.glory-src span{border-radius:10px;background:#1b2250;border:1px solid #35406d;padding:6px 2px;text-align:center;font-size:11px;color:#aeb8e8}.glory-src b{display:block;font-size:15px;color:#fff}
+    .glory-tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.glory-tiers span{border-radius:10px;background:#151d42;border:1px solid #35406d;padding:6px;font-size:11px;color:#aeb8e8;text-align:center}.glory-tiers span.on{border-color:#ffd166;color:#ffd166;box-shadow:0 0 8px #ffd16655}.glory-tiers b{display:block;color:#fff;font-size:13px}
     .rank-top3{align-items:end;gap:10px;margin:8px 0 14px}
     .rank-podium{position:relative;display:grid;justify-items:center;gap:2px;padding:16px 6px 12px;border:1px solid #4d5688;border-radius:16px;background:linear-gradient(180deg,#23296a,#141b42);color:#e6e9ff;box-shadow:inset 0 0 18px #783dff33}
     .rank-podium:nth-child(1){order:2;padding-top:22px;border-color:#ffd166;background:linear-gradient(180deg,#4a2a6e,#1b1640);box-shadow:0 0 18px #ffd16655,inset 0 0 20px #ffd16633}
@@ -1267,6 +1273,9 @@
     const box = $('#rankExtra');
     if (!box) return;
     const r = rankWeekly;
+    if (tab === 'clan') { renderGlory(box); return; }
+    const note = $('.rank-heading span:last-child');
+    if (note) note.textContent = '每 10 分鐘更新';
     if (tab !== 'bet' || !r || !r.enabled) { box.innerHTML = ''; return; }
     const tabs = rankBoards && rankBoards.enabled ? `<nav class="rank-subtabs">${Object.entries(BET_PERIODS).map(([k, n]) => `<button class="fam-btn${k === betPeriod ? ' on' : ''}" data-bet-period="${k}">${n}</button>`).join('')}</nav>` : '';
     const bindTabs = () => box.querySelectorAll('[data-bet-period]').forEach((b) => b.onclick = () => { betPeriod = b.dataset.betPeriod; fillBet(); renderRank(); });
@@ -1298,7 +1307,41 @@
     const go = $('[data-rank-pool]', box);
     if (go) go.onclick = () => { $('#rankLayer').hidden = true; window.GDShop?.openGacha?.(); };
   };
-  $('#openRank').addEventListener('click', async () => { if (!me) return; await Promise.all([loadClans(), loadBetBoard().catch(() => {})]); renderRank(); });
+  /** 賽季榮耀榜（GDBO /families/rank/glory）：段位徽章、積分來源、本季前 50 名、上季結果。段位圖示在 icons/glory/ 還沒放圖前用 emoji。 */
+  let glory = null;
+  const GLORY_EMOJI = { BRONZE: '🥉', SILVER: '🥈', GOLD: '🥇', PLATINUM: '💠', DIAMOND: '💎', KING: '👑' };
+  const gloryIcon = (key) => (window.GD_GLORY_ART ? `icons/glory/tier_${String(key).toLowerCase()}.png` : GLORY_EMOJI[key] || '🏅');
+  const tierName = (key) => ((glory && glory.tiers.find((t) => t.key === key)) || {}).name || key;
+  async function loadGlory() {
+    glory = await api.call('/families/rank/glory');
+    rankData.clan = (glory.top || []).map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), gloryIcon(p.tier), `${num(p.points)} 分`, `${tierName(p.tier)}・VIP ${p.vip}`, p.vip]);
+  }
+  function renderGlory(box) {
+    const heading = $('#rankHeading'), note = $('.rank-heading span:last-child');
+    if (note) note.textContent = '每小時更新';
+    if (!glory) { box.innerHTML = '<p class="fam-note">登入後顯示榮耀榜</p>'; return; }
+    if (heading) heading.textContent = `${glory.name}榮耀榜`;
+    const g = glory, m = g.me, b = m.breakdown || {};
+    const cur = g.tiers.find((t) => t.key === m.tier) || g.tiers[0];
+    const next = m.next && g.tiers.find((t) => t.key === m.next.tier);
+    const pct = next ? Math.max(0, Math.min(100, Math.round((m.points - cur.min) * 100 / Math.max(1, next.min - cur.min)))) : 100;
+    const badge = (key) => { const i = gloryIcon(key); return i.endsWith('.png') ? `<img src="${i}" alt="">` : i; };
+    const when = g.started ? `本季剩 ${warLeft(g.endsAt)}` : `第 1 季 ${time(g.startsAt)} 開始`;
+    const src = [['投注', b.wager], ['活躍', b.activity], ['名次', b.ranking], ['家族戰', b.family], ['養卡', b.cards], ['拍賣', b.market], ['上季帶入', b.carry]]
+      .map(([k, v]) => `<span><b>${num(v || 0)}</b>${k}</span>`).join('');
+    const reward = (t) => [t.diamonds ? `${num(t.diamonds)} D鑽` : '', t.card ? '限定卡' : '', Object.entries(t.materials || {}).map(([k, q]) => `${k}×${q}`).join(' ')].filter(Boolean).join('＋') || '—';
+    const tiers = g.tiers.slice().reverse().map((t) => `<span class="${t.key === m.tier ? 'on' : ''}"><b>${badge(t.key).startsWith('<') ? '' : badge(t.key)} ${esc(t.name)}</b>${num(t.min)} 分起<br>${reward(t)}</span>`).join('');
+    const top = g.topBonus.map((x, i) => `${i && g.topBonus[i - 1].to + 1 < x.to ? `${g.topBonus[i - 1].to + 1}–${x.to}` : x.to} 名 ${num(x.diamonds)}`).join('、');
+    const l = g.last;
+    const last = l ? `<p class="fam-note">${esc(l.name)}：${l.me ? `你第 ${l.me.rank} 名・${esc(tierName(l.me.tier))}，得到 ${num(l.me.diamonds)} D鑽${l.me.card ? '＋賽季限定卡' : ''}` : '你沒有上榜'}${l.top && l.top.length ? `<br>前三名：${l.top.slice(0, 3).map((t) => esc(t.nickname || 'GD會員')).join('、')}` : ''}${l.settled ? '' : '（結算中）'}</p>` : '';
+    box.innerHTML = `<div class="fam-section"><div class="glory-me"><div class="glory-badge">${badge(m.tier)}</div><div>
+        <b>${esc(tierName(m.tier))}・${num(m.points)} 分</b><small>${m.rank ? `本季第 ${m.rank} 名・` : ''}${when}</small>
+        <div class="glory-bar"><i style="width:${pct}%"></i></div><small>${next ? `再 ${num(m.next.need)} 分升${esc(next.name)}` : '已是最高段位'}</small></div></div>
+      <div class="glory-src">${src}</div>
+      <div class="glory-tiers">${tiers}</div>
+      <p class="fam-note">每季 ${g.seasonDays} 天，季末依段位發獎，鑽石以上另得賽季限定卡；本季前幾名再加：${top} D鑽。投注每 1 萬 G 得 1 分（每天最多 200 分）、簽到、挖寶、各排行榜前 10 名、家族戰、卡片升星升級、專屬卡、集齊五福、拍賣賣出都能加分。下一季從降兩級的段位起跑。</p>${last}</div>`;
+  }
+  $('#openRank').addEventListener('click', async () => { if (!me) return; await Promise.all([loadClans(), loadBetBoard().catch(() => {}), loadGlory().catch(() => {})]); renderRank(); });
 
   // 設定裡不放關注／聊天（從玩家卡片、家族成員進入聊天）
   const friendsItem = $('[data-tool="friends"]');
