@@ -846,6 +846,10 @@
     .rank-podium .clan-crest{width:52px;height:52px;margin:6px 0 10px;font-size:26px}
     .rank-podium:nth-child(1) .clan-crest{width:64px;height:64px;font-size:32px}
     .rank-podium strong{font-size:22px;color:#ffd166;text-shadow:0 0 10px #ffd16688}
+    .rank-podium strong.medal{width:44px;height:44px;margin:-4px 0 2px;font-size:0;background:url(family/medal_1.webp) center/contain no-repeat}
+    .rank-podium:nth-child(1) strong.medal{width:54px;height:54px}
+    .rank-podium:nth-child(2) strong.medal{background-image:url(family/medal_2.webp)}
+    .rank-podium:nth-child(3) strong.medal{background-image:url(family/medal_3.webp)}
     .rank-podium:nth-child(2) strong{color:#e3e8ff;text-shadow:0 0 10px #c9d2ff88}
     .rank-podium:nth-child(3) strong{color:#f0a66e;text-shadow:0 0 10px #d08a5588}
     .rank-podium small{max-width:100%;color:#c9d0f5}
@@ -2105,11 +2109,14 @@
     .t-ICE .gd-dig-cell{background-image:url(icons/dig/ground-ice.webp)}
     .gd-dig-cell:not(.dug):active{filter:brightness(.85)}
     /* 挖開：比地面低一層的土，上緣有陰影，相鄰的坑連成一片 */
-    .gd-dig-cell.dug{cursor:default;background:#9c6a35;box-shadow:inset 0 9px 8px -5px #0009,inset 6px 0 6px -5px #0006;display:grid;place-items:center;align-content:center}
-    .t-GRASS .gd-dig-cell.dug{background:#7a4a24}.t-ICE .gd-dig-cell.dug{background:#4f7ea6}.t-VOLCANO .gd-dig-cell.dug{background:#3a1f1a}
+    .gd-dig-cell.dug{cursor:default;background-color:#9c6a35;box-shadow:inset 0 10px 9px -5px #000b,inset 7px 0 7px -5px #0008,inset -2px -2px 3px #ffffff1a;display:grid;place-items:center;align-content:center}
+    .t-SAND .gd-dig-cell.dug{background-image:url(icons/dig/ground-sand-under.webp)}
+    .t-GRASS .gd-dig-cell.dug{background-color:#7a4a24;background-image:url(icons/dig/ground-grass-under.webp)}
+    .t-ICE .gd-dig-cell.dug{background-color:#4f7ea6;background-image:url(icons/dig/ground-ice-under.webp)}
+    .t-VOLCANO .gd-dig-cell.dug{background-color:#3a1f1a;background-image:url(icons/dig/ground-volcano-under.webp)}
     .gd-dig-cell.dug i{display:block;width:72%;line-height:0}.gd-dig-cell.dug i img{width:100%;height:auto;filter:drop-shadow(0 2px 2px #0008)}
     .gd-dig-cell.dug small{position:absolute;left:0;right:0;bottom:1px;font-size:10px;color:#ffd166;font-weight:900;line-height:1.1;text-shadow:0 0 3px #000,0 1px 2px #000}
-    .gd-dig-cell.dug.big{background-image:radial-gradient(#ffd16688,transparent 70%)}
+    .gd-dig-cell.dug.big:before{content:'';position:absolute;inset:0;background:radial-gradient(#ffd16688,transparent 70%);pointer-events:none}
     .gd-dig-cell.hit{animation:gdDigHit .32s steps(4)}
     .gd-dig-cell.pop i{animation:gdDigPop .5s cubic-bezier(.2,1.6,.4,1)}
     @keyframes gdDigHit{0%{transform:translate(0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-1px)}100%{transform:translate(0)}}
@@ -2233,7 +2240,7 @@
       + `<div class="gd-dig-head"><span>大秘寶・已挖 ${d.cells.filter((x) => x.dug).length}/25</span><span>開挖 <b style="color:#ffd166">${digLeft(d)}</b></span></div>`
       + `<p class="fam-note" style="margin:2px 0 6px">每天 ${(d.chargeHours || [7, 12, 17, 22]).map((h) => String(h).padStart(2, '0') + ':00').join('、')} 各補 1 次，沒挖可以存著${d.charges < d.maxCharges ? `・下次 ${digNext(d)}` : '・已存滿'}</p>`
       + `<div class="gd-dig-grid">${d.cells.map((c, i) => (c.dug
-        ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}"><i>${digIcon(c)}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
+        ? `<div class="gd-dig-cell dug ${c.big ? 'big' : ''}" style="background-position:${(i % 5) * 25}% ${Math.floor(i / 5) * 25}%"><i>${digIcon(c)}</i>${c.amount && c.kind !== 'FRAGMENT' ? `<small>${c.kind === 'DIAMONDS' ? num(c.amount) : compact(c.amount)}</small>` : ''}</div>`
         : `<button class="gd-dig-cell" data-cell="${i}" style="background-position:${(i % 5) * 25}% ${Math.floor(i / 5) * 25}%" aria-label="挖第 ${i + 1} 格"></button>`)).join('')}</div>`
       + `<div class="gd-dig-msg">${msg}</div><div class="gd-dig-legend">每天 07、12、17、22 點各 +1 次・每挖 4 次 ${FRAG_ICO}+1（一期 120 次集滿 30 片換本期卡）・挖完 25 格送 ${coins(d.clearReward.coins)} G 換下一張地圖</div>`
       + `<button class="activity-close" aria-label="關閉挖寶">×</button></div>`;
