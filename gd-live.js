@@ -843,7 +843,7 @@
     .glory-me b{font-size:20px;color:#ffd166}.glory-me small{display:block;color:#aeb8e8;font-size:12px;line-height:1.5}
     .glory-bar{height:8px;border-radius:5px;background:#0b1030;overflow:hidden;margin:6px 0 2px}.glory-bar i{display:block;height:100%;background:linear-gradient(90deg,#783dff,#ff3d9e,#ffd166)}
     .glory-src{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.glory-src span{border-radius:10px;background:#1b2250;border:1px solid #35406d;padding:6px 2px;text-align:center;font-size:11px;color:#aeb8e8}.glory-src b{display:block;font-size:15px;color:#fff}
-    .glory-tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.glory-tiers span{border-radius:10px;background:#151d42;border:1px solid #35406d;padding:6px;font-size:11px;color:#aeb8e8;text-align:center}.glory-tiers span.on{border-color:#ffd166;color:#ffd166;box-shadow:0 0 8px #ffd16655}.glory-tiers b{display:block;color:#fff;font-size:13px}
+    .glory-tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.glory-tiers span{border-radius:10px;background:#151d42;border:1px solid #35406d;padding:6px;font-size:11px;color:#aeb8e8;text-align:center}.glory-tiers span.on{border-color:#ffd166;color:#ffd166;box-shadow:0 0 8px #ffd16655}.glory-tiers b{display:block;color:#fff;font-size:13px}.glory-ti{display:block;width:44px;height:44px;margin:0 auto 2px}.glory-ti img{width:100%;height:100%;object-fit:contain}
     .rank-top3{align-items:end;gap:10px;margin:8px 0 14px}
     .rank-podium{position:relative;display:grid;justify-items:center;gap:2px;padding:16px 6px 12px;border:1px solid #4d5688;border-radius:16px;background:linear-gradient(180deg,#23296a,#141b42);color:#e6e9ff;box-shadow:inset 0 0 18px #783dff33}
     .rank-podium:nth-child(1){order:2;padding-top:22px;border-color:#ffd166;background:linear-gradient(180deg,#4a2a6e,#1b1640);box-shadow:0 0 18px #ffd16655,inset 0 0 20px #ffd16633}
@@ -1307,10 +1307,10 @@
     const go = $('[data-rank-pool]', box);
     if (go) go.onclick = () => { $('#rankLayer').hidden = true; window.GDShop?.openGacha?.(); };
   };
-  /** 賽季榮耀榜（GDBO /families/rank/glory）：段位徽章、積分來源、本季前 50 名、上季結果。段位圖示在 icons/glory/ 還沒放圖前用 emoji。 */
+  /** 賽季榮耀榜（GDBO /families/rank/glory）：段位徽章（icons/glory/tier_<段位>.png）、積分來源、本季前 50 名、上季結果。 */
   let glory = null;
-  const GLORY_EMOJI = { BRONZE: '🥉', SILVER: '🥈', GOLD: '🥇', PLATINUM: '💠', DIAMOND: '💎', KING: '👑' };
-  const gloryIcon = (key) => (window.GD_GLORY_ART ? `icons/glory/tier_${String(key).toLowerCase()}.png` : GLORY_EMOJI[key] || '🏅');
+  const GLORY_TIERS = ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'KING'];
+  const gloryIcon = (key) => (GLORY_TIERS.includes(key) ? `icons/glory/tier_${key.toLowerCase()}.png` : '🏅');
   const tierName = (key) => ((glory && glory.tiers.find((t) => t.key === key)) || {}).name || key;
   async function loadGlory() {
     glory = await api.call('/families/rank/glory');
@@ -1330,7 +1330,7 @@
     const src = [['投注', b.wager], ['活躍', b.activity], ['名次', b.ranking], ['家族戰', b.family], ['養卡', b.cards], ['拍賣', b.market], ['上季帶入', b.carry]]
       .map(([k, v]) => `<span><b>${num(v || 0)}</b>${k}</span>`).join('');
     const reward = (t) => [t.diamonds ? `${num(t.diamonds)} D鑽` : '', t.card ? '限定卡' : '', Object.entries(t.materials || {}).map(([k, q]) => `${k}×${q}`).join(' ')].filter(Boolean).join('＋') || '—';
-    const tiers = g.tiers.slice().reverse().map((t) => `<span class="${t.key === m.tier ? 'on' : ''}"><b>${badge(t.key).startsWith('<') ? '' : badge(t.key)} ${esc(t.name)}</b>${num(t.min)} 分起<br>${reward(t)}</span>`).join('');
+    const tiers = g.tiers.slice().reverse().map((t) => `<span class="${t.key === m.tier ? 'on' : ''}"><i class="glory-ti">${badge(t.key)}</i><b>${esc(t.name)}</b>${num(t.min)} 分起<br>${reward(t)}</span>`).join('');
     const top = g.topBonus.map((x, i) => `${i && g.topBonus[i - 1].to + 1 < x.to ? `${g.topBonus[i - 1].to + 1}–${x.to}` : x.to} 名 ${num(x.diamonds)}`).join('、');
     const l = g.last;
     const last = l ? `<p class="fam-note">${esc(l.name)}：${l.me ? `你第 ${l.me.rank} 名・${esc(tierName(l.me.tier))}，得到 ${num(l.me.diamonds)} D鑽${l.me.card ? '＋賽季限定卡' : ''}` : '你沒有上榜'}${l.top && l.top.length ? `<br>前三名：${l.top.slice(0, 3).map((t) => esc(t.nickname || 'GD會員')).join('、')}` : ''}${l.settled ? '' : '（結算中）'}</p>` : '';
