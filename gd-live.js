@@ -17,7 +17,7 @@
     const st = document.createElement('style');
     st.textContent = `.gd-hico-in{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;object-fit:contain;margin-right:2px;filter:drop-shadow(0 1px 1px #0007)}
     .tool-item span .gd-hico,.payment-method span .gd-hico{display:inline-block;width:28px;height:28px;vertical-align:middle}
-    .gd-logo i .gd-hico{width:1.15em;height:1.15em}.clan-empty .crest .gd-hico{width:62px;height:62px}`;
+    .gd-logo i .gd-hico{width:1.45em;height:1.45em}.clan-empty .crest .gd-hico{width:62px;height:62px}`;
     document.head.appendChild(st);
   }
   /** G幣金額：後端已捨去到小數兩位，有小數才顯示兩位。 */
@@ -185,8 +185,8 @@
     .profile-list li.vip-row{grid-template-columns:minmax(76px,.6fr) minmax(150px,2fr)}`;
   document.head.appendChild(profileStyle);
 
-  // 沒有家族時顯示 GD＋龍標
-  const GD_LOGO = `<span class="gd-logo" aria-label="GD"><i>${hubIco('🐉')}</i><b>GD</b></span>`;
+  // 沒有家族時顯示龍標
+  const GD_LOGO = `<span class="gd-logo" aria-label="GD"><i>${hubIco('🐉')}</i></span>`;
   function renderAvatars() {
     const crest = me?.family?.crest;
     const html = crest ? `<span class="fam-crest-icon">${familyIcon(esc(crest))}</span>` : GD_LOGO;
@@ -830,7 +830,32 @@
     .clan-empty .crest>*{display:none}
     .clan-empty strong{color:#ffd166}
     .clan-search input{background:#0d1430;border:1px solid #4d5688;color:#f8faff}
-    .clan-search input::placeholder{color:#7d84a6}`;
+    .clan-search input::placeholder{color:#7d84a6}
+    /* ---- 排行榜：GD 夜店風 ---- */
+    .rank-card{background:linear-gradient(180deg,#0d1430cc,#0d1430ee),url(family/bg.webp) center/cover}
+    .rank-tabs{background:#111838;border-color:#35406d}
+    .rank-heading{color:#aeb8e8}
+    .rank-subtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 6px}
+    .rank-subtabs .fam-btn{background:#1b2250;color:#aeb8e8;border:1px solid #4d5688}
+    .rank-subtabs .fam-btn.on{background:linear-gradient(100deg,#783dff,#ff3d9e);color:#fff;border-color:#ff6ec7;box-shadow:0 0 12px #ff3d9e66}
+    .rank-top3{align-items:end;gap:10px;margin:8px 0 14px}
+    .rank-podium{position:relative;display:grid;justify-items:center;gap:2px;padding:16px 6px 12px;border:1px solid #4d5688;border-radius:16px;background:linear-gradient(180deg,#23296a,#141b42);color:#e6e9ff;box-shadow:inset 0 0 18px #783dff33}
+    .rank-podium:nth-child(1){order:2;padding-top:22px;border-color:#ffd166;background:linear-gradient(180deg,#4a2a6e,#1b1640);box-shadow:0 0 18px #ffd16655,inset 0 0 20px #ffd16633}
+    .rank-podium:nth-child(2){order:1;border-color:#c9d2ff}
+    .rank-podium:nth-child(3){order:3;border-color:#d08a55}
+    .rank-podium .clan-crest{width:52px;height:52px;margin:6px 0 10px;font-size:26px}
+    .rank-podium:nth-child(1) .clan-crest{width:64px;height:64px;font-size:32px}
+    .rank-podium strong{font-size:22px;color:#ffd166;text-shadow:0 0 10px #ffd16688}
+    .rank-podium:nth-child(2) strong{color:#e3e8ff;text-shadow:0 0 10px #c9d2ff88}
+    .rank-podium:nth-child(3) strong{color:#f0a66e;text-shadow:0 0 10px #d08a5588}
+    .rank-podium small{max-width:100%;color:#c9d0f5}
+    .rank-podium b{color:#ffd166;font-size:17px}
+    .rank-row{background:#151d42e6;border:1px solid #2c3566;box-shadow:none;color:#f8faff}
+    .rank-number{color:#ff8fd0}
+    .rank-avatar{background:radial-gradient(circle,#3a1c7a,#120c33 72%)}
+    .rank-avatar img{width:80%;height:80%;margin:10%;object-fit:contain}
+    .rank-row small{color:#aeb8e8}
+    .rank-score{color:#ffd166}`;
   document.head.appendChild(familyStyle);
   clanDetail.prepend($('#clanBack'));
 
