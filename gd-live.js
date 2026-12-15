@@ -734,7 +734,7 @@
     .war-row{grid-template-columns:30px 40px 1fr auto}.war-row.plain{grid-template-columns:30px 1fr auto}.war-crest{width:40px;height:40px;display:grid;place-items:center;font-size:24px}.war-crest img{width:100%;height:100%;object-fit:contain}
     .war-row .war-name{display:grid;gap:1px;min-width:0;text-align:left}.war-row .war-name b{color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.war-row .war-name small{font-size:11px}.war-row>b{color:#ffd166;font-size:14px}
     .war-row .war-prize{color:#ff8fd0}.war-head{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 10px}.war-head div{border-radius:10px;background:#1b2250;border:1px solid #35406d;padding:7px 4px;text-align:center}.war-head small{display:block;color:#8d97c7;font-size:11px}.war-head b{color:#ffd166;font-size:15px}
-    .war-how{border:1px solid #4d5688;border-radius:12px;background:#111838;padding:8px 10px;margin:0 0 10px}.war-how summary{cursor:pointer;color:#ffd166;font-weight:900}.war-how ol{margin:6px 0 0;padding-left:20px;color:#d7ddff;font-size:12px;line-height:1.7}
+    .war-how{border:1px solid #4d5688;border-radius:12px;background:#111838;padding:8px 10px;margin:0 0 10px}.war-how summary{cursor:pointer;color:#ffd166;font-weight:900}.war-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0 2px}.war-steps figure{margin:0;display:grid;gap:3px;text-align:center}.war-steps img{width:100%;aspect-ratio:1;border-radius:9px;border:1px solid #ffd16655;object-fit:cover;display:block}.war-steps b{display:block;color:#ffd166;font-size:11px}.war-steps small{display:block;color:#aeb8e8;font-size:10px}.war-how ol{margin:6px 0 0;padding-left:20px;text-align:left;color:#d7ddff;font-size:12px;line-height:1.7}
     .player-head{display:grid;justify-items:center;gap:4px}.player-head small{display:block;opacity:.9}
     .player-info div{background:#1b2250;border:1px solid #35406d}.player-info small{color:#aeb8e8}.player-info b{color:#ffd166;word-break:break-all}
     .fam-apply{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#151d42;border-radius:9px;padding:8px 10px;margin-bottom:6px}
@@ -743,7 +743,7 @@
     .fam-sheet{z-index:90}
     .fam-btn:disabled{opacity:.45;cursor:not-allowed}
     .gd-chat form[hidden]{display:none}
-    .fam-sheet>div{width:min(360px,100%);background:linear-gradient(155deg,#171f49,#0d1430);border:2px solid #783dff;border-radius:18px;padding:18px;display:grid;gap:10px;color:#f8faff;text-align:center}
+    .fam-sheet>div{width:min(360px,100%);background:#120d3a;border:0;border-radius:18px;border-image:url(icons/popup/modal_frame.webp) 108 fill/54px/10px stretch;padding:24px 22px;display:grid;gap:10px;color:#f8faff;text-align:center}
     .fam-sheet h3{margin:0;color:#ffd166}
     .fam-sheet input{font:inherit;padding:10px;border-radius:10px;border:1px solid #4d5688;background:#0d1430;color:#f8faff}
     .gd-chat>div{width:min(460px,100%);height:min(640px,calc(100dvh - 32px));display:flex;flex-direction:column;background:linear-gradient(155deg,#171f49,#0d1430);border:2px solid #783dff;border-radius:22px;overflow:hidden;color:#f8faff}
@@ -918,7 +918,7 @@
   // 家族戰：每週比家族成員的有效投注，前幾名發 D鑽，依成員流水比例直接發給成員
   const warLeft = (iso) => { const ms = Math.max(0, Date.parse(iso) - Date.now()); const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000); return d ? `${d} 天 ${h} 小時` : `${h} 小時`; };
   /** 家族戰玩法（家族頁、排行榜共用） */
-  const warHow = (w, open) => `<details class="war-how"${open ? ' open' : ''}><summary>家族戰怎麼玩</summary><ol>
+  const warHow = (w, open) => `<details class="war-how"${open ? ' open' : ''}><summary>家族戰怎麼玩</summary><div class="war-steps">${[['加入家族', '自動參戰'], ['一起投注', '累積流水'], ['前三名', '週一結算'], ['分 D鑽', '依貢獻發']].map(([a, b], i) => `<figure><img src="icons/popup/war_how_${i + 1}.webp" alt="" loading="lazy"><figcaption><b>${a}</b><small>${b}</small></figcaption></figure>`).join('')}</div><ol>
       <li>加入家族就自動參戰，不用報名。</li>
       <li>每週一 00:00 到週日 24:00，成員的有效投注加總成「家族流水」（優惠金幣、卡片戰鬥力投注不算）。</li>
       <li>家族流水滿 ${coins(w.minScore)} 才入榜；週一結算，第 ${w.rewards.map((_, i) => i + 1).join('、')} 名得 ${w.rewards.map(num).join('／')} D鑽。</li>

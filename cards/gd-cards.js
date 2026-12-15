@@ -19,6 +19,7 @@
  */
 (() => {
   'use strict';
+  const SCRIPT_SRC = (document.currentScript && document.currentScript.src) || location.href;
   if (window.GDCards) return;
 
   /** 卡冊資料全部來自後台（GDBO GET /cards、/me/cards 的 meta）：系列、稀有度（名稱與配色）、效果組合。這裡只有後台資料缺漏時的備用值。 */
@@ -335,7 +336,9 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   const hhmm = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const cooling = (c) => !!(c.cooldownUntil && Date.parse(c.cooldownUntil) > Date.now());
   const EXCL = { RANK: '排行榜專屬', FAMILY: '家族專屬', GLORY: '賽季限定' };
-  function ensureStyle() { if (!styleEl) { styleEl = h('style'); styleEl.id = 'gdc-style'; styleEl.textContent = CSS; document.head.append(styleEl); } }
+  // 卡片檢視背景：跟著腳本位置找圖（後台從大廳網域載入也找得到）
+  const STAGE = (() => { try { return new URL('stage.webp', SCRIPT_SRC).href; } catch { return ''; } })();
+  function ensureStyle() { if (!styleEl) { styleEl = h('style'); styleEl.id = 'gdc-style'; styleEl.textContent = CSS + (STAGE ? `.gdc-viewer{background:#0a0814 url("${STAGE}") center/auto 100% no-repeat}` : ''); document.head.append(styleEl); } }
   function toast(m) {
     if (!toastEl) { toastEl = h('div', 'gdc-toast'); document.body.append(toastEl); }
     toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 1600);
