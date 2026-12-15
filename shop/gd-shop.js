@@ -323,9 +323,8 @@
       if (o.expiresAt && !left(o.expiresAt)) { firstOffer = null; ftdBtn.hidden = true; clearInterval(ftdTimer); return; }
       ftdBtn.innerHTML = `<small>${esc(o.title || '首儲優惠')}</small><b>${head}</b>${o.expiresAt ? `<time>${left(o.expiresAt)}</time>` : '<time>限首次儲值</time>'}`;
     };
-    tick();
-    ftdBtn.hidden = false;
-    if (o.expiresAt) ftdTimer = setInterval(tick, 1000);
+    // 大廳右下的首儲方塊入口已移除（營運決定）；優惠仍在商城內
+    ftdBtn.hidden = true;
   }
   async function loadFirstOffer() {
     if (!logged()) { firstOffer = null; renderFirstOffer(); return; }
