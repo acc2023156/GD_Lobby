@@ -729,6 +729,12 @@
     .war-row.me{background:#ff3d9e22;border-radius:8px}
     .war-row em{font-style:normal;font-weight:900;color:#ffd166;text-align:center}
     .war-row small{color:#8d97c7}
+    .war-row{grid-template-columns:30px 40px 1fr auto}.war-row.plain{grid-template-columns:30px 1fr auto}.war-crest{width:40px;height:40px;display:grid;place-items:center;font-size:24px}.war-crest img{width:100%;height:100%;object-fit:contain}
+    .war-row .war-name{display:grid;gap:1px;min-width:0;text-align:left}.war-row .war-name b{color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.war-row .war-name small{font-size:11px}.war-row>b{color:#ffd166;font-size:14px}
+    .war-row .war-prize{color:#ff8fd0}.war-head{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 10px}.war-head div{border-radius:10px;background:#1b2250;border:1px solid #35406d;padding:7px 4px;text-align:center}.war-head small{display:block;color:#8d97c7;font-size:11px}.war-head b{color:#ffd166;font-size:15px}
+    .war-how{border:1px solid #4d5688;border-radius:12px;background:#111838;padding:8px 10px;margin:0 0 10px}.war-how summary{cursor:pointer;color:#ffd166;font-weight:900}.war-how ol{margin:6px 0 0;padding-left:20px;color:#d7ddff;font-size:12px;line-height:1.7}
+    .player-head{display:grid;justify-items:center;gap:4px}.player-head small{display:block;opacity:.9}
+    .player-info div{background:#1b2250;border:1px solid #35406d}.player-info small{color:#aeb8e8}.player-info b{color:#ffd166;word-break:break-all}
     .fam-apply{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#151d42;border-radius:9px;padding:8px 10px;margin-bottom:6px}
     .fam-sheet,.gd-chat{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#050817d9}
     .fam-sheet[hidden],.gd-chat[hidden]{display:none}
@@ -874,7 +880,7 @@
     if (!me) return;
     const { families } = await api.call('/families');
     clans.splice(0, clans.length, ...families.map((f) => [f.name, f.crest || '⚔️', String(f.level), num(f.exp), `${f.member_count} / ${f.max_members}`, f.slogan || '', f.id]));
-    rankData.family = families.map((f) => [f.name, f.crest || '⚔️', num(f.exp)]);
+    rankData.family = families.map((f) => [f.name, f.crest || '⚔️', num(f.exp), '', 0, [['家族聲望', num(f.exp)], ['家族等級', `Lv.${f.level}`], ['成員', `${f.member_count} / ${f.max_members}`], ['口號', f.slogan || '—']]]);
   }
 
   window.showClan = async function (c) {
@@ -909,13 +915,29 @@
 
   // 家族戰：每週比家族成員的有效投注，前幾名發 D鑽，依成員流水比例直接發給成員
   const warLeft = (iso) => { const ms = Math.max(0, Date.parse(iso) - Date.now()); const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000); return d ? `${d} 天 ${h} 小時` : `${h} 小時`; };
+  /** 家族戰玩法（家族頁、排行榜共用） */
+  const warHow = (w, open) => `<details class="war-how"${open ? ' open' : ''}><summary>家族戰怎麼玩</summary><ol>
+      <li>加入家族就自動參戰，不用報名。</li>
+      <li>每週一 00:00 到週日 24:00，成員的有效投注加總成「家族流水」（優惠金幣、卡片戰鬥力投注不算）。</li>
+      <li>家族流水滿 ${coins(w.minScore)} 才入榜；週一結算，第 ${w.rewards.map((_, i) => i + 1).join('、')} 名得 ${w.rewards.map(num).join('／')} D鑽。</li>
+      <li>D鑽依成員本週投注比例直接發給每個人，自己本週投注滿 ${coins(w.minMemberWager || 0)} 才分得到。</li>
+      <li>多找成員一起玩、互相送禮衝流水；家族戰前幾名的成員還能抽「家族榮耀池」專屬卡。</li></ol></details>`;
   function warSheet(w) {
     const myId = w.mine && w.mine.familyId;
-    const rewardOf = (rank) => w.rewards[rank - 1] ? `<small>+${num(w.rewards[rank - 1])} D鑽</small>` : '';
-    const rows = w.standings.length ? w.standings.map((s) => `<div class="war-row ${s.familyId === myId ? 'me' : ''}"><em>${s.rank}</em><span>${familyIcon(esc(s.crest || '⚔️'))} ${esc(s.name)} <small>${s.members} 人參戰</small> ${s.score >= w.minScore ? rewardOf(s.rank) : '<small>未達門檻</small>'}</span><b>${coins(s.score)}</b></div>`).join('') : '<p class="fam-note">本週還沒有家族上榜</p>';
-    const top = w.mine && w.mine.top.length ? `<h4>本家族貢獻榜</h4>${w.mine.top.map((t, i) => `<div class="war-row"><em>${i + 1}</em><span>${esc(t.nickname || 'GD會員')} <small>UID ${esc(t.aid)}</small></span><b>${coins(t.wager)}</b></div>`).join('')}<p class="fam-note">我本週貢獻 ${coins(w.mine.myWager)}</p>` : '';
-    const last = w.lastWeek.results.length ? `<h4>上週結果</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}"><em>${r.rank}</em><span>${esc(r.name)} ${r.diamonds ? `<small>+${num(r.diamonds)} D鑽</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
-    openSheet(`<h3>家族戰排行榜</h3><p class="fam-note">每週一 00:00 起算，比家族成員的有效投注（優惠金幣、卡片戰鬥力投注不計）。家族流水達 ${coins(w.minScore)} 才入榜；第 ${w.rewards.map((_, i) => i + 1).join('、')} 名獎勵 ${w.rewards.map(num).join('／')} D鑽，依成員本週流水比例直接發給成員（自己投注滿 ${coins(w.minMemberWager || 0)} 才分）。${warLeft(w.endsAt)}後結算。${w.lastWeek.myDiamonds ? `<br>上週你分到 ${num(w.lastWeek.myDiamonds)} D鑽` : ''}</p>${rows}${top}${last}`);
+    const reward = (rank) => w.rewards[rank - 1] || 0;
+    const crest = (c) => `<i class="war-crest">${familyIcon(esc(c || '⚔️'))}</i>`;
+    const rows = w.standings.length ? w.standings.map((s) => `<div class="war-row ${s.familyId === myId ? 'me' : ''}"><em>${s.rank}</em>${crest(s.crest)}<span class="war-name"><b>${esc(s.name)}</b><small>${s.members} 人參戰・${s.score >= w.minScore ? (reward(s.rank) ? `<span class="war-prize">+${num(reward(s.rank))} D鑽</span>` : '已入榜') : `再 ${coins(w.minScore - s.score)} 入榜`}</small></span><b>${coins(s.score)}</b></div>`).join('') : '<p class="fam-note">本週還沒有家族上榜</p>';
+    const m = w.mine;
+    let head = '';
+    if (m) {
+      const pot = m.rank && m.score >= w.minScore ? reward(m.rank) : 0;
+      const share = pot && m.myWager >= (w.minMemberWager || 0) && m.score > 0 ? Math.floor(pot * m.myWager / m.score) : 0;
+      head = `<div class="war-head"><div><small>我的家族</small><b>${m.rank ? '第 ' + m.rank + ' 名' : '未上榜'}</b></div><div><small>我本週貢獻</small><b>${coins(m.myWager)}</b></div><div><small>預估分到</small><b>${share ? num(share) + ' D' : '—'}</b></div></div>
+        <p class="fam-note">${m.toMinScore > 0 ? `家族再 ${coins(m.toMinScore)} 入榜` : m.gapToNext ? `距上一名 ${coins(m.gapToNext)}` : '目前領先'}${m.myWager < (w.minMemberWager || 0) ? `・自己再投 ${coins((w.minMemberWager || 0) - m.myWager)} 才分得到 D鑽` : ''}</p>`;
+    }
+    const top = m && m.top.length ? `<h4>本家族貢獻榜</h4>${m.top.map((t, i) => `<div class="war-row plain"><em>${i + 1}</em><span class="war-name"><b>${esc(t.nickname || 'GD會員')}</b><small>UID ${esc(t.aid)}</small></span><b>${coins(t.wager)}</b></div>`).join('')}` : '';
+    const last = w.lastWeek.results.length ? `<h4>上週結果${w.lastWeek.myDiamonds ? ` <small>你分到 ${num(w.lastWeek.myDiamonds)} D鑽</small>` : ''}</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}"><em>${r.rank}</em>${crest(r.crest)}<span class="war-name"><b>${esc(r.name)}</b>${r.diamonds ? `<small class="war-prize">+${num(r.diamonds)} D鑽</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
+    openSheet(`<h3>家族戰排行榜</h3><p class="fam-note">${warLeft(w.endsAt)}後結算</p>${head}${warHow(w, !m || !m.myWager)}${rows}${top}${last}`);
   }
 
   function noticeSheet(f) {
@@ -1066,7 +1088,7 @@
       const pending = req?.status === 'PENDING';
       const status = pending ? `<p class="fam-note">「${esc(req.crest)} ${esc(req.name)}」建立申請審核中（已暫扣 ${coins(req.fee)} G幣）</p>`
         : req?.status === 'REJECTED' ? `<p class="fam-note">上次申請「${esc(req.name)}」未通過${req.note ? '：' + esc(req.note) : ''}，手續費已退回</p>` : '';
-      panel.innerHTML = `<div class="clan-empty"><div><div class="crest">${hubIco('⚔️')}</div><strong>尚未加入家族</strong><p>申請建立自己的家族，或到「所有家族」申請加入。<br>收到家族邀請信時，可在信箱直接加入。</p>${status}
+      panel.innerHTML = `<div class="clan-empty"><div><div class="crest">${hubIco('⚔️')}</div><strong>尚未加入家族</strong><p>申請建立自己的家族，或到「所有家族」申請加入。<br>收到家族邀請信時，可在信箱直接加入。<br>加入後自動參加每週家族戰：成員一起投注衝排名，前幾名家族的成員分 D鑽。</p>${status}
         <div class="fam-actions">${!me ? '' : pending ? '<button class="fam-btn danger" data-cancel>撤回申請</button>' : '<button class="fam-btn" data-create>申請建立家族</button>'}<button class="fam-btn ghost" data-browse>瀏覽所有家族</button></div></div></div>`;
       const create = $('[data-create]', panel);
       if (create) create.onclick = () => createSheet().catch((err) => toast(err.message));
@@ -1091,7 +1113,7 @@
         ${officer ? '<button class="fam-btn" data-invite>＋ 邀請成員</button>' : ''}
         <button class="fam-btn ghost" data-inbox>私訊</button>
       </div>
-      ${war && war.enabled ? `<div class="fam-section"><h4>本週家族戰 <small>${warLeft(war.endsAt)}後結算</small></h4><div class="fam-war"><div><small>目前名次</small><b>${war.mine && war.mine.rank ? '第 ' + war.mine.rank + ' 名' : '未上榜'}</b><small>本週家族流水 ${coins(war.mine ? war.mine.score : 0)}${war.mine && war.mine.toMinScore > 0 ? '・再 ' + coins(war.mine.toMinScore) + ' 達入榜門檻' : war.mine && war.mine.gapToNext ? '・距上一名 ' + coins(war.mine.gapToNext) : ''}</small></div><button class="fam-btn" data-war>排行榜</button></div></div>` : ''}
+      ${war && war.enabled ? `<div class="fam-section"><h4>本週家族戰 <small>${warLeft(war.endsAt)}後結算</small></h4><div class="fam-war"><div><small>目前名次</small><b>${war.mine && war.mine.rank ? '第 ' + war.mine.rank + ' 名' : '未上榜'}</b><small>本週家族流水 ${coins(war.mine ? war.mine.score : 0)}${war.mine && war.mine.toMinScore > 0 ? '・再 ' + coins(war.mine.toMinScore) + ' 達入榜門檻' : war.mine && war.mine.gapToNext ? '・距上一名 ' + coins(war.mine.gapToNext) : ''}</small></div><button class="fam-btn" data-war>排行榜</button></div><p class="fam-note">加入家族自動參戰：成員投注累積成家族流水，週一結算前 ${war.rewards.length} 名分 D鑽・我本週貢獻 ${coins(war.mine ? war.mine.myWager : 0)}</p></div>` : ''}
       ${familyEventsHtml(ev)}
       <div class="fam-section"><h4>我的貢獻 <small>加入後累計有效投注 ${coins(c.total)}</small></h4><div class="fam-contrib">${CONTRIB.map(([k, t]) => `<div><small>${t}</small><b>${coins(c[k])}</b></div>`).join('')}</div></div>
       ${applications.length ? `<div class="fam-section"><h4>入族申請（${applications.length}）</h4>${applications.map((a) => `<div class="fam-apply"><span>${esc(a.nickname || 'GD會員')} <small>UID ${esc(a.aid)}・VIP ${a.vip_level}</small></span><span><button class="gd-act" data-decide="${esc(a.id)}" data-to="approve">同意</button><button class="gd-act gray" data-decide="${esc(a.id)}" data-to="reject">拒絕</button></span></div>`).join('')}</div>` : ''}
@@ -1245,11 +1267,14 @@
   /** 本週個人排行（依 VIP 分組，前幾名分 D鑽、拿專屬卡池資格）：每列 [暱稱, 頭像, 投注, 名次獎勵, VIP]。 */
   let rankWeekly = null, rankBoards = null, betPeriod = 'WEEK';
   const BET_PERIODS = { WEEK: '週榜', DAILY: '日榜', MONTHLY: '月榜', BIGWIN: '大獎榜' };
-  const wagerRows = (list) => (list || []).map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), '🎲', coins(p.wager), p.prize ? `預估 ${num(p.prize)} D鑽` : `VIP ${p.vip}`, p.vip]);
+  const BET_LABEL = { WEEK: '本週投注', DAILY: '今日投注', MONTHLY: '本月投注' };
+  const wagerRows = (list) => (list || []).map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), '🎲', coins(p.wager), p.prize ? `預估 ${num(p.prize)} D鑽` : `VIP ${p.vip}`, p.vip,
+    [[BET_LABEL[betPeriod] || '投注', coins(p.wager)], ['預估獎勵', p.prize ? `${num(p.prize)} D鑽` : '未進獎勵名次'], ['VIP 等級', `VIP ${p.vip}`], ['UID', p.aid || '—']]]);
   function fillBet() {
     if (betPeriod === 'WEEK' || !rankBoards) { rankData.bet = wagerRows(rankWeekly && rankWeekly.standings); return; }
     if (betPeriod === 'BIGWIN') {
-      rankData.bet = rankBoards.bigwin.standings.map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), '💥', `${num(p.multi)} 倍`, `${esc(gameName(p.game))} 押 ${coins(p.wager)} 贏 ${coins(p.payout)}${p.prize ? `・${num(p.prize)} D鑽` : ''}`, 0]);
+      rankData.bet = rankBoards.bigwin.standings.map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), '💥', `${num(p.multi)} 倍`, `${esc(gameName(p.game))} 押 ${coins(p.wager)} 贏 ${coins(p.payout)}${p.prize ? `・${num(p.prize)} D鑽` : ''}`, 0,
+        [['贏分倍數', `${num(p.multi)} 倍`], ['遊戲', gameName(p.game)], ['押注／贏分', `${coins(p.wager)}／${coins(p.payout)}`], ['獎勵', p.prize ? `${num(p.prize)} D鑽` : '—']]]);
       return;
     }
     rankData.bet = wagerRows(rankBoards[betPeriod === 'DAILY' ? 'daily' : 'monthly'].standings);
@@ -1314,7 +1339,8 @@
   const tierName = (key) => ((glory && glory.tiers.find((t) => t.key === key)) || {}).name || key;
   async function loadGlory() {
     glory = await api.call('/families/rank/glory');
-    rankData.clan = (glory.top || []).map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), gloryIcon(p.tier), `${num(p.points)} 分`, `${tierName(p.tier)}・VIP ${p.vip}`, p.vip]);
+    rankData.clan = (glory.top || []).map((p) => [(p.me ? '★ ' : '') + (p.nickname || 'GD會員'), gloryIcon(p.tier), `${num(p.points)} 分`, `${tierName(p.tier)}・VIP ${p.vip}`, p.vip,
+      [['段位', tierName(p.tier)], ['榮耀積分', `${num(p.points)} 分`], ['VIP 等級', `VIP ${p.vip}`], ['UID', p.aid || '—']]]);
   }
   function renderGlory(box) {
     const heading = $('#rankHeading'), note = $('.rank-heading span:last-child');
