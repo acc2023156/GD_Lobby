@@ -208,7 +208,7 @@
   <div class="rank-card">
     <nav class="rank-tabs"><button class="rank-tab active" data-rank="family">家族排行</button><button class="rank-tab" data-rank="bet">個人排行</button><button class="rank-tab" data-rank="clan">榮耀榜</button></nav>
     <section class="rank-board"><div class="rank-heading"><span id="rankHeading">本週家族排行</span><span>每 10 分鐘更新</span></div><div id="rankExtra"></div><div class="rank-top3" id="rankTop3"></div><div class="rank-list" id="rankList"></div></section>
-    <aside class="player-layer" id="playerLayer" hidden><article class="player-card"><header class="player-head"><div class="player-avatar" id="playerAvatar">B</div><b id="playerName">GD 玩家</b><small id="playerRank">排名 #1</small></header><div class="player-body"><div class="player-info"><div><small>所屬家族</small><b id="playerClan">GD Alliance</b></div><div><small>VIP 等級</small><b id="playerVip">VIP 8</b></div><div><small>本週投注</small><b id="playerBet">0</b></div><div><small>玩家標籤</small><b>研究展示</b></div></div><button class="player-back">返回排行榜</button></div></article></aside>
+    <aside class="player-layer" id="playerLayer" hidden><article class="player-card"><header class="player-head"><div class="player-avatar" id="playerAvatar">B</div><b id="playerName">GD 玩家</b><small id="playerRank">排名 #1</small></header><div class="player-body"><div class="player-info" id="playerInfo"></div><button class="player-back">返回排行榜</button></div></article></aside>
     <button class="rank-close" aria-label="關閉家族排行">×</button>
   </div>
 </section>
@@ -233,7 +233,7 @@
     <button class="wallet-close" aria-label="關閉錢包">×</button>
   </div>
 </section>
-<script src="gd-api.js?v=20261217d"></script>
+<script src="gd-api.js?v=20261217e"></script>
 <script>
   const catalog=[
     ['急速百家','🎴','#a72831','#4b1018','poker','','','speed_baccarat_TCH.webp'],['21點','♠️','#5a2c75','#241038','poker','','','blackjack_TCH.webp'],['三路百家','🃏','#b0392e','#521513','poker','','','3_road_baccarat_TCH.webp'],['急速龍虎','🐯','#513285','#1f153f','poker','','','speed_dragon_tiger_TCH.webp'],['射龍門','🎯','#d94d26','#7d170e','poker','','','inbetween_TCH.webp'],['經典龍虎','🐉','#7b2d75','#351236','poker','','','classic_dragon_tiger_TCH.webp'],
@@ -381,7 +381,7 @@
   activityBack.onclick=()=>{activityList.classList.remove('hidden');eventDetail.classList.remove('active');activityBack.classList.remove('show')};
   const rankLayer=document.querySelector('#rankLayer'),rankTop3=document.querySelector('#rankTop3'),rankList=document.querySelector('#rankList'),rankHeading=document.querySelector('#rankHeading'),playerLayer=document.querySelector('#playerLayer');const FAMILY_CREST_IMG={'⚔️':'icons/hub/crest','🛡️':'icons/hub/shield','🔥':'icons/hub/fire','🐉':'family/crest_dragon','🐯':'family/crest_tiger','🦅':'family/crest_phoenix','👑':'family/crest_crown','💎':'family/crest_diamond','⭐':'family/icon_level','🎲':'family/crest_dice','💰':'family/crest_coins','🌹':'family/crest_rose'};const crestTier=l=>Number(l)>=7?'gold':Number(l)>=4?'silver':'bronze';const familyIcon=icon=>String(icon).endsWith('.png')?`<img src="${icon}" alt="">`:FAMILY_CREST_IMG[icon]?`<img src="${FAMILY_CREST_IMG[icon]}.webp" alt="">`:icon;const rankData={family:[],bet:[],clan:[]};let activeRank='family';
   function renderRank(){const entries=rankData[activeRank],labels={family:'本週家族排行',bet:'本週個人排行',clan:'賽季榮耀榜'};rankHeading.textContent=labels[activeRank];if(window.GDRankExtra)window.GDRankExtra(activeRank);if(!entries.length){rankTop3.innerHTML='';rankList.innerHTML=`<div class="gift-blank">${activeRank==='family'?'登入後顯示家族排行':activeRank==='clan'?'本季還沒有人得分':'排行榜即將開放'}</div>`;return}rankTop3.innerHTML=entries.slice(0,3).map((p,i)=>`<button class="rank-podium" data-player="${i}"><span class="clan-crest" data-tier="${['gold','silver','bronze'][i]}">${familyIcon(p[1])}</span><strong class="medal" aria-label="第${i+1}名">#${i+1}</strong><small>${p[0]}</small>${p[3]?`<small>${p[3]}</small>`:''}<b>${p[2]}</b></button>`).join('');rankList.innerHTML=entries.slice(3).map((p,i)=>`<button class="rank-row" data-player="${i+3}"><span class="rank-number">${i+4}</span><span class="rank-avatar">${familyIcon(p[1])}</span><span><b>${p[0]}</b><small>${activeRank==='family'?'家族貢獻':(p[3]||'本週投注')}</small></span><span class="rank-score">${p[2]}</span></button>`).join('');document.querySelectorAll('[data-player]').forEach(button=>button.onclick=()=>showPlayer(entries[Number(button.dataset.player)],Number(button.dataset.player)+1));}
-  function showPlayer(p,rank){document.querySelector('#playerAvatar').innerHTML=familyIcon(p[1]);document.querySelector('#playerName').textContent=p[0];document.querySelector('#playerRank').textContent='排名 #'+rank;document.querySelector('#playerClan').textContent=p[3]||(activeRank==='bet'?'無家族':p[0]);document.querySelector('#playerVip').textContent=p[4]?'VIP '+p[4]:'—';document.querySelector('#playerBet').textContent=p[2];playerLayer.hidden=false;}
+  function showPlayer(p,rank){document.querySelector('#playerAvatar').innerHTML=familyIcon(p[1]);document.querySelector('#playerName').textContent=p[0];document.querySelector('#playerRank').textContent='第 '+rank+' 名';const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);const fields=p[5]||[['分數',p[2]],['VIP 等級',p[4]?'VIP '+p[4]:'—']];document.querySelector('#playerInfo').innerHTML=fields.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');playerLayer.hidden=false;}
   document.querySelector('#openRank').onclick=()=>{rankLayer.hidden=false;renderRank()};document.querySelector('.rank-close').onclick=()=>rankLayer.hidden=true;document.querySelector('.player-back').onclick=()=>playerLayer.hidden=true;document.querySelectorAll('.rank-tab').forEach(tab=>tab.onclick=()=>{activeRank=tab.dataset.rank;document.querySelectorAll('.rank-tab').forEach(x=>x.classList.toggle('active',x===tab));renderRank()});
   const shopLayer=document.querySelector('#shopLayer'),creditGrid=document.querySelector('#creditGrid'),shopBack=document.querySelector('.shop-back');const methods=[['<img class="gd-hico" src="icons/hub/bank.webp" alt="">','銀行轉帳','提供匯款資訊'],['<img class="gd-hico" src="icons/hub/card.webp" alt="">','信用卡','第三方金流頁'],['<img class="gd-hico" src="icons/hub/wallet.webp" alt="">','電子錢包','行動支付示意'],['<img class="gd-hico" src="icons/hub/store.webp" alt="">','超商代碼','產生繳費代碼'],['▣','QR 付款','展示 QR 付款頁'],['$','加密資產','僅作流程示意']];let shopStep='plans';
   document.querySelector('#paymentMethods').innerHTML=methods.map((m,i)=>`<button class="payment-method" data-method="${i}"><span>${m[0]}</span><b>${m[1]}</b><small>${m[2]}</small></button>`).join('');
@@ -473,7 +473,7 @@
   (() => {
     const el = document.getElementById('gdCards'), layer = document.getElementById('profileLayer');
     if (!el || !layer || !window.GD_API) return;
-    const V = '20261217d', MOTTO = el.textContent;
+    const V = '20261217e', MOTTO = el.textContent;
     const load = (src) => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
     let mounted = false, busy = false;
     // 遊戲卡片顯示使用中的卡面也要用到（gd-live.js）
@@ -518,7 +518,7 @@
     status.hidden = false;
   }, true);
 </script>
-<script src="gd-live.js?v=20261217d"></script>
+<script src="gd-live.js?v=20261217e"></script>
 <script>
   // 遊戲介紹：第一次點分頁才載入 gd-guide.js（內容多，玩家進大廳時不用先下載）
   (()=>{const tab=document.querySelector('[data-activity-tab="guide"]'),panel=document.querySelector('[data-activity-panel="guide"]');if(!tab||!panel)return;let state='';
