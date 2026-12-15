@@ -789,7 +789,48 @@
     .gw-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:11px;color:#7d84a6}
     .gw-steps span{border-top:3px solid #35406d;padding-top:4px}.gw-steps span.on{color:#ffd166;font-weight:900;border-color:#ffd166}
     .gw-card{background:#151d42;border-radius:12px;padding:10px 12px;text-align:left;display:grid;gap:6px}
-    .gw-card div{display:flex;justify-content:space-between;gap:8px}.gw-card small{color:#aeb8e8}.gw-card b{color:#ffd166}`;
+    .gw-card div{display:flex;justify-content:space-between;gap:8px}.gw-card small{color:#aeb8e8}.gw-card b{color:#ffd166}
+    /* ---- 家族面板：GD 夜店風（美術 family/*.webp） ---- */
+    .clan-card{background:linear-gradient(180deg,#0d1430cc,#0d1430ee),url(family/bg.webp) center/cover}
+    .clan-detail{background:linear-gradient(180deg,#0d1430aa,#0d1430f0),url(family/bg.webp) center/cover;color:#f8faff}
+    .clan-detail-head{position:relative;padding:34px 16px 20px;background:linear-gradient(180deg,#0d143022 40%,#0d1430f2),url(family/banner.webp) center top/cover;color:#fff;text-shadow:0 2px 6px #000c}
+    .clan-detail-head h3{font-size:22px;color:#ffe7a3;letter-spacing:1px}
+    .clan-detail-head span{color:#d9c8ff}
+    .clan-crest{position:relative;overflow:visible;background:radial-gradient(circle,#3a1c7a,#120c33 72%);border:0}
+    .clan-crest img{position:relative;z-index:1;width:78%;height:78%;margin:11%;object-fit:contain;filter:drop-shadow(0 2px 4px #000a)}
+    .clan-crest[data-tier]:after{content:'';position:absolute;inset:-22%;z-index:2;pointer-events:none;background:url(family/frame_bronze.webp) center/contain no-repeat}
+    .clan-crest[data-tier=silver]:after{background-image:url(family/frame_silver.webp)}
+    .clan-crest[data-tier=gold]:after{inset:-24% -44%;background-image:url(family/frame_gold.webp)}
+    .clan-detail-head .clan-crest{width:84px;height:84px;margin:4px auto 16px;border:0;font-size:40px}
+    .clan-row{grid-template-columns:64px 1fr auto;padding:12px 14px;border:1px solid #3a3f7a;background:linear-gradient(100deg,#1b1f52,#121a3fee)}
+    .clan-row .clan-crest{width:46px;height:46px;margin:auto;font-size:22px}
+    .clan-row b{color:#fff;font-size:17px}
+    .clan-row small{color:#aeb8e8}
+    .clan-detail-stats{gap:8px;padding:6px 14px 14px}
+    .clan-detail-stats div{position:relative;background:linear-gradient(160deg,#22296099,#141b42ee);border:1px solid #4d5688;border-radius:14px;padding:44px 6px 10px;box-shadow:inset 0 0 14px #783dff33}
+    .clan-detail-stats div:before{content:'';position:absolute;top:6px;left:50%;width:44px;height:34px;transform:translateX(-50%);background:url(family/icon_level.webp) center/contain no-repeat}
+    .clan-detail-stats div:nth-child(2):before{background-image:url(family/icon_rep.webp)}
+    .clan-detail-stats div:nth-child(3):before{background-image:url(family/icon_members.webp)}
+    [data-clan-panel=mine] .clan-detail-stats div:nth-child(3):before{background-image:url(family/crest_coins.webp)}
+    .clan-detail-stats small{color:#aeb8e8}
+    .clan-detail-stats b{color:#ffd166;font-size:20px;text-shadow:0 0 8px #ffd16655}
+    .clan-members h4{color:#ffd166}
+    .clan-member{border-radius:12px;background:#151d42e6}
+    .clan-member.leader{border-color:#ffd16699;box-shadow:inset 0 0 12px #ffd16622}
+    .clan-member .fam-contrib-n{color:#ffd166}
+    .fam-role{border-radius:0;padding:10px 12px 4px 22px;margin-left:2px;color:#fff;font-weight:900;text-shadow:0 1px 2px #000a;background:url(family/badge_member.webp) center/100% 100% no-repeat}
+    .fam-role.leader{background-image:url(family/badge_leader.webp);color:#ffe7a3;text-shadow:0 1px 2px #000}
+    .fam-role.vice{background-image:url(family/badge_vice.webp)}
+    .fam-notice{background:linear-gradient(135deg,#2a1756,#1a1640);color:#e6e9ff;border:1px solid #ff3d9e55;box-shadow:0 0 12px #ff3d9e22}
+    .fam-notice:before{border-bottom-color:#ff3d9e88}
+    .fam-notice b{color:#ff8fd0}
+    .fam-notice button{background:#ff3d9e}
+    .clan-empty{color:#aeb8e8}
+    .clan-empty .crest{width:min(260px,70vw);height:180px;border:0;border-radius:0;background:url(family/empty.webp) center/contain no-repeat}
+    .clan-empty .crest>*{display:none}
+    .clan-empty strong{color:#ffd166}
+    .clan-search input{background:#0d1430;border:1px solid #4d5688;color:#f8faff}
+    .clan-search input::placeholder{color:#7d84a6}`;
   document.head.appendChild(familyStyle);
   clanDetail.prepend($('#clanBack'));
 
@@ -804,6 +845,7 @@
   window.showClan = async function (c) {
     const f = await api.call('/families/' + c[6]);
     $('#detailCrest').innerHTML = familyIcon(esc(f.crest || '⚔️'));
+    $('#detailCrest').dataset.tier = crestTier(f.level);
     $('#detailName').textContent = f.name;
     $('#detailSlogan').textContent = f.slogan || '';
     $('#detailLevel').textContent = f.level;
@@ -822,13 +864,13 @@
   const memberState = (m) => (m.online ? '<span class="fam-state">在線</span>' : m.today ? '<span class="fam-state today">今日</span>' : '<span class="fam-state off">離線</span>');
 
   /** 成員列表（依貢獻排序，族長戴皇冠）；點 UID 開啟私訊／送禮（自己除外）。 */
-  const memberRows = (members, manage) => members.map((m) => `<div class="clan-member">
+  const memberRows = (members, manage) => members.map((m) => `<div class="clan-member${m.role === 'LEADER' ? ' leader' : ''}">
       <button class="fam-who" data-member="${esc(m.aid)}" data-name="${esc(m.nickname || m.aid)}" data-role="${m.role}"${manage ? ' data-manage' : ''}>
-        <i class="fam-dot${m.online ? ' on' : ''}"></i><span><b>${m.role === 'LEADER' ? `${hubIn('👑')} ` : ''}${esc(m.nickname || 'GD會員')}</b> <span class="fam-role">${ROLE[m.role]}</span><br><span class="fam-uid">UID ${esc(m.aid)}</span>　<small>VIP ${m.vip_level}</small>　${memberState(m)}</span>
+        <i class="fam-dot${m.online ? ' on' : ''}"></i><span><b>${esc(m.nickname || 'GD會員')}</b> <span class="fam-role ${String(m.role).toLowerCase()}">${ROLE[m.role]}</span><br><span class="fam-uid">UID ${esc(m.aid)}</span>　<small>VIP ${m.vip_level}</small>　${memberState(m)}</span>
       </button><small class="fam-contrib-n">貢獻 ${num(m.contribution)}</small></div>`).join('');
 
   /** 會長公告泡泡；editable 時顯示編輯按鈕。 */
-  const noticeBubble = (f, editable) => `<div class="fam-notice"><b>${hubIn('📢')} 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || '家族長尚未發布公告')}</div>`;
+  const noticeBubble = (f, editable) => `<div class="fam-notice"><b><img class="gd-hico-in" src="family/icon_notice.webp" alt=""> 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || '家族長尚未發布公告')}</div>`;
 
   // 家族戰：每週比家族成員的有效投注，前幾名發 D鑽，依成員流水比例直接發給成員
   const warLeft = (iso) => { const ms = Math.max(0, Date.parse(iso) - Date.now()); const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000); return d ? `${d} 天 ${h} 小時` : `${h} 小時`; };
@@ -1006,7 +1048,7 @@
       api.call('/families/events').catch(() => null),
     ]);
     const c = f.myContribution || {};
-    panel.innerHTML = `<div class="clan-detail-head"><div class="clan-crest">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span></div>
+    panel.innerHTML = `<div class="clan-detail-head"><div class="clan-crest" data-tier="${crestTier(f.level)}">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span></div>
       ${noticeBubble(f, officer)}
       <div class="clan-detail-stats"><div><small>家族等級</small><b>${f.level}</b></div><div><small>家族聲望</small><b>${num(f.exp)}</b></div><div><small>家族公款</small><b>${coins(f.fund)}</b></div></div>
       <div class="fam-actions">
