@@ -726,7 +726,9 @@
     .fam-war{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #6a4b16;border-radius:14px;padding:10px 12px;background:linear-gradient(135deg,#3a2608,#1a1430)}
     .fam-war b{color:#ffd166;font-size:20px}.fam-war small{display:block;color:#d9c79a;font-size:12px}
     .war-row{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid #2b3566}
-    .war-row.me{background:#ff3d9e22;border-radius:8px}
+    .war-row.me{background:none;border-radius:8px;border-image:url(icons/popup/row_frame.webp) 70 fill/14px stretch}
+    .war-medal img{width:30px;height:30px;object-fit:contain;display:block;margin:auto}
+    .war-title{position:relative;aspect-ratio:3/1;margin:-12px -6px -4px;background:url(icons/popup/war_title.webp) center/contain no-repeat}.war-title b{position:absolute;left:0;right:0;top:59%;transform:translateY(-50%);font-size:clamp(16px,5vw,21px);color:#ffe9a8;text-shadow:0 2px 3px #2a0650,0 0 8px #000a;letter-spacing:2px}
     .war-row em{font-style:normal;font-weight:900;color:#ffd166;text-align:center}
     .war-row small{color:#8d97c7}
     .war-row{grid-template-columns:30px 40px 1fr auto}.war-row.plain{grid-template-columns:30px 1fr auto}.war-crest{width:40px;height:40px;display:grid;place-items:center;font-size:24px}.war-crest img{width:100%;height:100%;object-fit:contain}
@@ -926,7 +928,8 @@
     const myId = w.mine && w.mine.familyId;
     const reward = (rank) => w.rewards[rank - 1] || 0;
     const crest = (c) => `<i class="war-crest">${familyIcon(esc(c || '⚔️'))}</i>`;
-    const rows = w.standings.length ? w.standings.map((s) => `<div class="war-row ${s.familyId === myId ? 'me' : ''}"><em>${s.rank}</em>${crest(s.crest)}<span class="war-name"><b>${esc(s.name)}</b><small>${s.members} 人參戰・${s.score >= w.minScore ? (reward(s.rank) ? `<span class="war-prize">+${num(reward(s.rank))} D鑽</span>` : '已入榜') : `再 ${coins(w.minScore - s.score)} 入榜`}</small></span><b>${coins(s.score)}</b></div>`).join('') : '<p class="fam-note">本週還沒有家族上榜</p>';
+    const medal = (n) => (n >= 1 && n <= 3 ? `<em class="war-medal"><img src="icons/popup/rank_${n}.webp" alt="${n}"></em>` : `<em>${n}</em>`);
+    const rows = w.standings.length ? w.standings.map((s) => `<div class="war-row ${s.familyId === myId ? 'me' : ''}">${medal(s.rank)}${crest(s.crest)}<span class="war-name"><b>${esc(s.name)}</b><small>${s.members} 人參戰・${s.score >= w.minScore ? (reward(s.rank) ? `<span class="war-prize">+${num(reward(s.rank))} D鑽</span>` : '已入榜') : `再 ${coins(w.minScore - s.score)} 入榜`}</small></span><b>${coins(s.score)}</b></div>`).join('') : '<p class="fam-note">本週還沒有家族上榜</p>';
     const m = w.mine;
     let head = '';
     if (m) {
@@ -936,8 +939,8 @@
         <p class="fam-note">${m.toMinScore > 0 ? `家族再 ${coins(m.toMinScore)} 入榜` : m.gapToNext ? `距上一名 ${coins(m.gapToNext)}` : '目前領先'}${m.myWager < (w.minMemberWager || 0) ? `・自己再投 ${coins((w.minMemberWager || 0) - m.myWager)} 才分得到 D鑽` : ''}</p>`;
     }
     const top = m && m.top.length ? `<h4>本家族貢獻榜</h4>${m.top.map((t, i) => `<div class="war-row plain"><em>${i + 1}</em><span class="war-name"><b>${esc(t.nickname || 'GD會員')}</b><small>UID ${esc(t.aid)}</small></span><b>${coins(t.wager)}</b></div>`).join('')}` : '';
-    const last = w.lastWeek.results.length ? `<h4>上週結果${w.lastWeek.myDiamonds ? ` <small>你分到 ${num(w.lastWeek.myDiamonds)} D鑽</small>` : ''}</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}"><em>${r.rank}</em>${crest(r.crest)}<span class="war-name"><b>${esc(r.name)}</b>${r.diamonds ? `<small class="war-prize">+${num(r.diamonds)} D鑽</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
-    openSheet(`<h3>家族戰排行榜</h3><p class="fam-note">${warLeft(w.endsAt)}後結算</p>${head}${warHow(w, !m || !m.myWager)}${rows}${top}${last}`);
+    const last = w.lastWeek.results.length ? `<h4>上週結果${w.lastWeek.myDiamonds ? ` <small>你分到 ${num(w.lastWeek.myDiamonds)} D鑽</small>` : ''}</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}">${medal(r.rank)}${crest(r.crest)}<span class="war-name"><b>${esc(r.name)}</b>${r.diamonds ? `<small class="war-prize">+${num(r.diamonds)} D鑽</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
+    openSheet(`<div class="war-title"><b>家族戰排行榜</b></div><p class="fam-note">${warLeft(w.endsAt)}後結算</p>${head}${warHow(w, !m || !m.myWager)}${rows}${top}${last}`);
   }
 
   function noticeSheet(f) {
