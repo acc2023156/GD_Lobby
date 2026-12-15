@@ -334,7 +334,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   let slots = null, bless = null;
   const hhmm = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const cooling = (c) => !!(c.cooldownUntil && Date.parse(c.cooldownUntil) > Date.now());
-  const EXCL = { RANK: '排行榜專屬', FAMILY: '家族專屬' };
+  const EXCL = { RANK: '排行榜專屬', FAMILY: '家族專屬', GLORY: '賽季限定' };
   function ensureStyle() { if (!styleEl) { styleEl = h('style'); styleEl.id = 'gdc-style'; styleEl.textContent = CSS; document.head.append(styleEl); } }
   function toast(m) {
     if (!toastEl) { toastEl = h('div', 'gdc-toast'); document.body.append(toastEl); }
