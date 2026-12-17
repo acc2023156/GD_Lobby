@@ -1,0 +1,29 @@
+header #album{position:absolute;top:calc(100% + 10px);right:0;min-height:40px;font:800 14px system-ui;color:#ffe19a;padding:7px 13px;border:2px solid #ffda85;background:linear-gradient(#563778,#251d47)}
+dialog.legendBook{box-sizing:border-box;top:0;width:min(95vw,425px);padding:15px 12px 12px;max-height:95dvh;overflow:auto;background:radial-gradient(ellipse at top,#55368c,#201e45 64%,#131b35);color:#ffebbc;border:3px solid #ffd68a;box-shadow:0 0 0 4px #171735, inset 0 0 0 3px #896141}
+.legendBook h2{font-size:23px;letter-spacing:2px;margin:0 0 5px}
+.legendBook .dismiss{position:absolute;right:10px;top:9px;min-height:37px;width:37px;font-size:23px;padding:0;background:#231c46;color:#fff4db;border:1px solid #dbb786;box-shadow:none}
+.legendBook progress{accent-color:#ffbe41;width:58%;height:12px;margin-right:12px}
+.legendBook div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.legendBook div button{min-width:0;padding:6px 0 9px;border-radius:16px;background:radial-gradient(#fff,#ffdc8d);border:2px solid #ffdc80;color:#462143;font:900 15px system-ui;box-shadow:0 3px #9d6938,inset 0 0 0 2px #fff9df}
+.legendBook small{display:inline-block;border-radius:20px;padding:2px 13px;background:#4b296d;color:#fff1cd}
+.legendBook figure{margin:4px auto;width:min(27vw,14dvh,115px);aspect-ratio:1;background:url(cities.webp) 0 0/400% 300%;clip-path:inset(0 round 12%);filter:drop-shadow(0 0 4px #ffad19)}
+.legendBook button:disabled{background:radial-gradient(#d6ccfa,#837eac);border-color:#948ec2;box-shadow:0 3px #12152b;color:#211f3f}
+.legendBook button:disabled figure{filter:brightness(0)}
+.legendBook button:disabled small{background:#302e53;color:white}
+.legendBook p{font-size:14px;margin:14px 0 0;color:#e9defa}.legendBook div{position:static;transform:none;aspect-ratio:auto;filter:none}.legendBook b{all:unset;font-weight:900}.legendBook .dismiss{bottom:auto;height:37px}
+.legendBook menu{display:flex;gap:5px;margin:10px 0 5px;padding:4px;background:#0f1838;border-radius:24px}
+.legendBook menu button{min-height:36px;flex:1;background:none;padding:4px;color:#ded6ff;font:bold 15px system-ui;border:0;box-shadow:none}
+.legendBook menu button[aria-pressed=true]{background:linear-gradient(#fff3ac,#ffc255);color:#482044}
+.legendBook figure{width:min(26vw,12dvh,105px)}
+dialog.adventures{background:radial-gradient(ellipse at top,#136872,#103355 68%,#10233c)}
+.adventures div{grid-template-columns:repeat(3,1fr);gap:9px 6px}
+.adventures div button{font-size:clamp(12px,3.5vw,15px);padding:4px 0 6px;border-radius:13px}
+.adventures small{padding:2px 6px;font-size:12px;background:#005864}
+.adventures button:disabled{background:radial-gradient(#d4eef6,#82a9c3);border-color:#8fb7ca}
+.adventures button:disabled small{background:#294962}
+.adventures figure{background-image:url(trip-cards.webp);width:min(21vw,10dvh,90px)}
+.adventures figure{width:min(20vw,8.6dvh,88px)}.adventures p{font-size:13px}
+.legendBook menu button{font-size:clamp(12px,3.7vw,15px);white-space:nowrap}
+dialog.island{background:radial-gradient(ellipse at top,#834128,#4a2032 70%,#231a36)}
+.island figure{background-image:url(cards.webp);background-size:300% 200%}
+.island small{background:#8f371c}
