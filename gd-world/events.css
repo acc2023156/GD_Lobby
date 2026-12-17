@@ -1,0 +1,19 @@
+article em{border-radius:15%;background:radial-gradient(circle at 35% 28%,#fff 15%,#fff6dc 62%,#ead4a8);box-shadow:inset 0 0 0 2px #75401b,inset 0 0 0 4px #ffdf84,inset 0 0 0 6px #d68c31,inset 0 0 0 8px #fff2c0;padding:11px}
+article u{background:radial-gradient(circle at 35% 28%,#5e799d,#152745 50%,#07152e);box-shadow:inset 0 2px 3px #0007,0 1px white}
+article em:first-child u,article em:nth-child(4) u{background:radial-gradient(circle at 35% 30%,#ff7e50,#da250a 55%,#861511)}
+aside{background:radial-gradient(circle,#ffe49977 0%,#09224299 40%)}
+aside::after{content:attr(data-text);position:absolute;top:calc(50% + 105px);padding:9px 22px;background:#122847ef;color:#ffedbe;border:2px solid #ffd261;border-radius:40px;font:900 22px system-ui}
+section .finish{position:absolute;left:66%;top:21%;width:28%;aspect-ratio:1;background:url(items.webp) 0 0/200% 200%;filter:drop-shadow(1px 3px 2px #0016);animation:bob 2s infinite}
+.finish label{position:absolute;bottom:-18%;left:50%;translate:-50%;font:bold 15px system-ui;color:#fff;background:#ab291b;border:2px solid #ffca5b;white-space:nowrap;border-radius:16px;padding:2px 12px}
+dialog.travelCard{top:0;padding:19px 15px 24px;border:4px solid #ffc962;box-shadow:0 0 0 4px #142744,0 16px 44px #03193288,inset 0 0 0 3px white;background:radial-gradient(circle at 50% 30%,#fffdf3,#ffeab5 70%,#fbc766);max-height:85dvh;overflow:auto;animation:deal .32s ease-out}
+@keyframes deal{from{opacity:.1;transform:translateY(35px) rotate(-6deg) scale(.76)}}
+.travelCard figure{width:min(49vw,23dvh,195px);aspect-ratio:1;margin:12px auto 0;background:url(items.webp) 0 0/200% 200%;filter:drop-shadow(0 5px 4px #77462244)}
+.travelCard h2{margin:5px auto;font-size:29px}
+.travelCard small{padding:4px 24px;border-radius:15px;color:white;background:#163657;letter-spacing:3px}
+.travelCard strong{display:block;color:#a83b19;font-size:23px;margin:12px auto}
+.travelCard button{width:85%}
+
+.travelCard small{background:var(--accent,#163657)}.travelCard strong{color:var(--accent,#a83b19);font-size:clamp(17px,5.5vw,23px)}.travelCard p{text-wrap:pretty}
+dialog.travelCard.legend{background:radial-gradient(circle at 50% 30%,#fffef9,#f2e2ff 65%,#c3a1ef);border-color:#edbd60}.legend small{letter-spacing:1px}.legend button{background:linear-gradient(#8550be,#46206c);color:white;border-color:#31184f}
+section mark.finish{width:22%;transform:translate(-29%,-87%);animation:none;background-color:transparent;z-index:1}
+section mark.finish label{bottom:-34%;left:30%;font-size:13px;padding:1px 8px}

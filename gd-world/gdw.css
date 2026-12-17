@@ -1,0 +1,54 @@
+/* GDW-DEMO-03 新增元件樣式：全部限定在 .gdw-* 之下，並先還原原型的全域樣式（span、button、div、section、dialog…）。 */
+
+/* 手機直式：原型的 2160px 地圖會把版面撐寬，鎖住外層捲動讓鏡頭以真實視窗計算 */
+html:has(body.play) { overflow: hidden; height: 100%; }
+body.play { position: fixed; inset: 0; overflow: hidden; }
+
+/* 底部列：擲骰為主按鈕，任務／建設為小按鈕 */
+footer button.gdw-roll { flex: 1 1 auto; }
+footer button.gdw-side { flex: 0 0 auto; font-size: 15px; padding: 8px 10px; min-height: 50px; background: linear-gradient(#ffffff, #ffe6b1); color: #132747; }
+@media (max-width: 380px) { footer button.gdw-side { font-size: 13px; padding: 6px 8px; } }
+
+/* 建設徽章：掛在標題列左下，與右側圖鑑按鈕對稱 */
+header .gdw-chip { position: absolute; top: calc(100% + 10px); left: 0; right: auto; bottom: auto; min-height: 40px; font: 800 14px system-ui; color: #4a2a00; padding: 7px 12px; border: 2px solid #8a5a16; background: linear-gradient(#fff6c9, #ffc94d); }
+header .gdw-chip:disabled { opacity: .7; }
+
+/* 面板 */
+dialog.gdw-sheet { box-sizing: border-box; top: 0; width: min(94vw, 420px); max-height: 92dvh; overflow: auto; padding: 0; text-align: left; border: 3px solid #ffd27a; border-radius: 22px; background: linear-gradient(#fffdf3, #ffeec4); color: #152349; box-shadow: 0 0 0 4px #142744, 0 16px 44px #03193288; font: 600 15px system-ui, "Microsoft JhengHei", sans-serif; }
+.gdw-sheet :is(header, section, div, span, button, p, h2, h3, ul, li, b, em, small, i) { all: revert; }
+.gdw-sheet .gdw-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; background: #142744; color: #ffe7a8; }
+.gdw-sheet .gdw-head h2 { margin: 0; font: 900 19px system-ui, "Microsoft JhengHei", sans-serif; letter-spacing: 1px; }
+.gdw-sheet .gdw-x { all: revert; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #ffd27a; background: #22375c; color: #fff; font-size: 22px; cursor: pointer; }
+.gdw-sheet .gdw-body { display: block; padding: 12px 14px 16px; }
+.gdw-sheet h3 { margin: 12px 0 6px; font-size: 15px; color: #7a3d10; }
+.gdw-sheet .gdw-stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.gdw-sheet .gdw-stats span { background: #142744; color: #fff; border-radius: 14px; padding: 4px 10px; font-size: 13px; }
+.gdw-sheet .gdw-stats b { color: #ffd36b; }
+.gdw-sheet .gdw-list, .gdw-sheet .gdw-family { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gdw-sheet .gdw-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; background: #fff; border: 2px solid #f1d38f; border-radius: 14px; padding: 6px 8px; }
+.gdw-sheet .gdw-list li small { display: block; color: #6b6f80; font-size: 12px; font-weight: 500; }
+.gdw-sheet .gdw-list li em { font-style: normal; color: #6b6f80; font-size: 13px; }
+.gdw-sheet .gdw-btn { font: 800 14px system-ui, "Microsoft JhengHei", sans-serif; min-height: 38px; padding: 6px 12px; border-radius: 18px; border: 2px solid #112646; background: linear-gradient(#ffffff, #ffe6b1); color: #132747; cursor: pointer; touch-action: manipulation; }
+.gdw-sheet .gdw-btn.gdw-go { background: linear-gradient(#fff690, #ffa00f); color: #4a2400; }
+.gdw-sheet .gdw-btn.gdw-ghost { background: transparent; border-color: #a36b2c; color: #7a3d10; }
+.gdw-sheet .gdw-btn:disabled { opacity: .45; cursor: default; }
+.gdw-sheet .gdw-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.gdw-sheet .gdw-note { margin: 8px 0 0; font-size: 12px; font-weight: 500; color: #5c5f6e; line-height: 1.5; }
+.gdw-sheet .gdw-city { margin: 0 0 8px; font-size: 16px; }
+.gdw-sheet .gdw-lv { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.gdw-sheet .gdw-badge { background: #b5281a; color: #fff; border-radius: 10px; padding: 2px 8px; font-weight: 900; }
+.gdw-sheet .gdw-next { color: #6b6f80; font-size: 13px; }
+.gdw-sheet .gdw-done { color: #13794f; font-weight: 900; }
+.gdw-sheet .gdw-bar { display: block; height: 12px; border-radius: 8px; background: #e7d6ad; overflow: hidden; }
+.gdw-sheet .gdw-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffa00f, #ffd36b); }
+.gdw-sheet .gdw-family li { display: grid; grid-template-columns: 3em 1fr 2.4em; gap: 8px; align-items: center; font-size: 14px; }
+.gdw-sheet .gdw-family li b { text-align: right; }
+.gdw-sheet .gdw-family li.gdw-me span { color: #b5281a; font-weight: 900; }
+
+.gdw-toast { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); z-index: 99; margin: 0; padding: 8px 16px; border-radius: 20px; background: #142744f0; color: #ffe7a8; font: 800 14px system-ui, "Microsoft JhengHei", sans-serif; max-width: 88vw; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.gdw-toast.show { opacity: 1; }
+
+/* Demo 標示：固定在最上方，不擋操作 */
+.gdw-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 98; margin: 0; padding: 2px 6px; text-align: center; font: 800 11px system-ui, "Microsoft JhengHei", sans-serif; letter-spacing: 1px; color: #ffe7a8; background: #3a2a00e6; border-bottom: 1px solid #e0a526; pointer-events: none; }
+body.play > header { top: calc(3% + 14px); }
+.gdw-banner a{pointer-events:auto;padding:4px 10px}body.play>header{top:max(26px,3%)}
