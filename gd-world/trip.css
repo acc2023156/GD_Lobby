@@ -1,0 +1,38 @@
+main div[data-city] b{top:-10%!important;white-space:nowrap}
+main div[data-city] i{clip-path:inset(1% 1% 14%);mask-image:linear-gradient(black 68%,transparent 86%)}
+#pawn i.front{background:url(diagonal.png) center/contain no-repeat}
+header span{font-size:14px;padding:10px}
+aside{position:fixed;inset:0;z-index:20;background:#09224288;display:grid;place-items:center;perspective:650px;pointer-events:all}
+aside[hidden],section[hidden]{display:none}
+article{width:92px;height:92px;transform-style:preserve-3d;transition:transform .95s cubic-bezier(.17,.63,.29,1)}
+article em{position:absolute;inset:0;background:radial-gradient(white 35%,#fff2d0 80%,#dfac66);border-radius:13px;box-shadow:inset 0 0 0 2px #a9804c;display:grid;grid-template-columns:repeat(3,1fr);padding:9px;place-items:center;backface-visibility:hidden}
+article u{background:#152443;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 3px 4px #0008}
+article em:first-child u{background:#ed3220;width:31px;height:31px}
+section{position:fixed;inset:0;z-index:10;background:#07243c;display:grid;place-items:center;font:900 19px system-ui;color:#112646}
+section figure{margin:0;position:relative;height:min(100dvh,175vw);aspect-ratio:4/7;overflow:hidden}
+section picture{position:absolute;inset:0 0 auto;height:200%;transition:transform .48s linear}
+.spirit{position:absolute;z-index:3;width:112px;aspect-ratio:1;transform:translate(-50%,-103%);transition:top .32s,left .32s;pointer-events:none;font-style:normal}
+.spirit i{background-image:url(gods.webp);background-size:300% 100%;animation:bob 1.6s ease-in-out infinite}
+.s1 i{background-position:50% 0}
+.s2 i{background-position:100% 0}
+.spirit label{position:absolute;left:50%;top:-28%;transform:translateX(-50%);white-space:nowrap;font:900 23px system-ui;color:#fff7db;background:#182846ed;border:2px solid #ffcd67;border-radius:18px;padding:1px 10px}
+.following label{background:#93451a}
+@keyframes bob{50%{translate:0 -5%}}
+dialog{background:linear-gradient(#fffdf3,#ffe3a0);text-align:center;color:#152349;border:4px solid #142440;border-radius:26px;width:min(70vw,300px);overflow:visible;margin:auto;top:15%;font:800 17px system-ui}
+dialog::backdrop{background:#07254399}
+dialog .spirit{width:175px;left:50%;top:26px}
+dialog button{background:linear-gradient(#fff690,#ffa00f);padding:10px 30px}
+dialog p{margin:8px}
+section h2,section p{position:absolute;left:5%;width:90%;box-sizing:border-box;margin:0;text-align:center;border-radius:20px;line-height:1.6;background:#092443e8;color:white;padding:8px}
+section h2{top:3%;font-size:21px}
+section p{bottom:3%;font-size:16px}
+section button{margin:7px 3px 2px;background:linear-gradient(#fff6be,#ffad16);color:#442307}
+section output{position:absolute;width:30%;aspect-ratio:1;transform:translate(-50%,-50%);transition:top .48s linear,left .48s linear;filter:drop-shadow(0 5px 4px #001a)}
+section output i{background-image:url(fleet.png);background-size:200% 200%;transition:transform .18s ease-out;clip-path:inset(0.4% 4%)}
+section h2{font-size:clamp(15px,4.5vw,19px)}
+section nav{display:grid;gap:8px;width:min(90vw,380px);color:white;text-align:center}
+section nav button{color:#142344;margin:0}
+#guide{font-size:15px;padding:7px 12px}
+header{gap:4px}header button{font-size:15px;padding:8px 10px}
+@media(max-width:380px){header span,header button,#guide{font-size:13px;padding:7px}}
+
