@@ -159,6 +159,10 @@
       var r = Eco.syncResources(state, wood, money, pos);
       if (r.changed) persist(r.state);
     },
+    saveRace: function (race,wood,money,pos) {
+      const r=Eco.syncResources(state,wood,money,pos);
+      persist({...r.state,race:{...race}});
+    },
     diceLabel: function () { return '🎲　擲骰子（' + state.dice.held + '）'; },
     hud: function (wood, money) { return '🎲 ' + state.dice.held + ' · E 能量 ' + money + ' · R 合金 ' + wood; },
     /** 擲骰前扣一顆；沒有骰子就打開任務。回傳 true 才可以擲。 */
