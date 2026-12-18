@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gd-lobby-v65-gdw01';
+const CACHE_NAME = 'gd-lobby-v65-gdw01-sw2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -43,7 +43,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   // gdclub.cc 上大廳在根目錄，遊戲（SLOTS、SHA 遊戲）也在同網址：遊戲的檔案與 API 不經過大廳的 service worker
   // （GD_Pachislot 的 GET /api/state、/api/config 沒副檔名，以前會掉進下面的「快取優先」，一直拿到第一次的舊回應）
-  if (/^\/(slots|seth-slot|Plinko|MINES|Crash|Dice|PaiGowTiles|HomeRun|LittleMary|MJW|mahjong-fortune-slot|Nobunaga|GD_Fishing|GD_Pachislot)(\/|$)/.test(url.pathname)) return;
+  if (/^\/(slots|seth-slot|Plinko|MINES|Crash|Dice|PaiGowTiles|HomeRun|LittleMary|MJW|mahjong-fortune-slot|Nobunaga|GD_Fishing|GD_Pachislot|gd-world)(\/|$)/.test(url.pathname)) return;
   // 音效與音樂（mp3 等）不經過 service worker：瀏覽器播放時用分段（Range）請求，手機（iPhone）拿到快取的整檔回應會播不出來
   if (request.destination === 'audio' || request.destination === 'video' || request.headers.has('range') || /\.(mp3|m4a|wav|ogg|aac)$/i.test(url.pathname)) return;
 
@@ -52,6 +52,8 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(request.url, { cache: 'no-store', credentials: 'same-origin' })
         .then(response => {
+          // 伺服器轉址過（例如 xxx.html → xxx）：service worker 把轉址後的回應交給頁面載入，瀏覽器會判定錯誤（顯示無法開啟網頁），改成回一個真正的轉址
+          if (response.redirected) return Response.redirect(response.url, 302);
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
           return response;
