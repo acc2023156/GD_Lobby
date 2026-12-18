@@ -30,7 +30,8 @@
   function cityLabels() {
     document.querySelectorAll('[data-city]').forEach(function (el) {
       var lv = el.querySelector('.cityLevel');
-      if (lv) lv.textContent = 'LV.' + state.family.levels[Family.cities.indexOf(el.dataset.city)];
+      var i = Family.cities.indexOf(el.dataset.city);
+      if (lv) lv.textContent = Family.unowned(i) ? '可購地' : 'LV.' + state.family.levels[i];
     });
   }
   function applyRemote(withWallet, draw) {
@@ -151,7 +152,7 @@
   function openBuild(){familySheet(sheet)}
   function chipText(){
     const f=state.family
-    return '🏯 '+Family.cities[f.target]+' Lv.'+f.levels[f.target]
+    return '🏯 '+Family.cities[f.target]+(Family.unowned(f.target)?' 購地':' Lv.'+f.levels[f.target])
   }
   function refreshChip() { if (chip) chip.textContent = chipText(); }
 
@@ -200,6 +201,10 @@
         if(lv)lv.textContent='LV.'+state.family.levels[Family.cities.indexOf(el.dataset.city)]
       })
     },
+    /** 街區購地、升級（只有線上）：同一個 key 重送不重扣 */
+    landAct(action,body,key){
+      return flush().then(()=>srv.act(action,body,key)).then(r=>{applyRemote(idle);return r})
+    },
     patch: function (fields) {persist({...state,...fields})},
     saveRace: function (race,wood,money,pos) {
       const r=Eco.syncResources(state,wood,money,pos);
@@ -232,12 +237,13 @@
   };
 
   // 已登入大廳的測試帳號：切到線上家族；之後每分鐘（閒置時）重新讀取 E 回復與族友進度
-  if (srv) srv.start().then(function (ok) {
-    if (!ok) return;
+  if (srv) GDW.ready = srv.start().then(function (ok) {
+    if (!ok) return false;
     applyRemote(true);
     toast('已連線家族「' + srv.remote.family.name + '」· 線上試玩');
     setInterval(function () {
       if (idle && !flushing && !document.hidden) srv.refresh().then(function () { if (idle && !flushing) applyRemote(true); }, function () {});
     }, 60000);
+    return true;
   });
 })();

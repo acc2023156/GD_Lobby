@@ -159,7 +159,8 @@
       return ctx;
     }
     document.addEventListener('pointerdown', function (e) {
-      var el = e.target.closest && e.target.closest('button,a[href],[data-op],.forkArrow,summary,label');
+      var at = e.composedPath ? e.composedPath()[0] : e.target; // 街區畫面在 Shadow DOM 內
+      var el = at.closest && at.closest('button,a[href],[data-op],.forkArrow,summary,label');
       if (!el || el.disabled || el.matches('[data-gd-audio]')) { ready(); return; }
       if (!ready()) return;
       if (!buffer) { pending = Date.now(); return; } // 第一次點：音效載好就補播

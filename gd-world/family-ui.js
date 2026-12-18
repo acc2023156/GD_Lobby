@@ -10,6 +10,7 @@ function familySheet(sheet){
  function render(note=''){
   const s=GDW.state,f=s.family,t=s.dice.today,r=f.target,city=F.cities[r],lv=f.levels[r]
   const req=F.need(f),have=F.amounts(f)
+  const buy=F.unowned(r),mark=i=>F.unowned(i)?'未購地':'Lv.'+f.levels[i]
   const ready=req&&have.every((v,i)=>v>=req[i])
   const can=f.role===2||(f.role===1&&f.delegate)
   const missing=req?req.map((v,i)=>Math.max(0,v-have[i])):[]
@@ -18,7 +19,7 @@ function familySheet(sheet){
    '<p class="gdw-stats"><span>我的 E '+s.wallet+'</span><span>R 合金 '+s.wood+'</span><span>強化 '+s.alloy+'</span></p>'+
    '<div class="tabs">'+['委託','倉庫','改造','週榜'].map((x,i)=>button(x,'tab',i,i!==tab)).join('')+'</div>'
   if(tab===0){
-   html+='<article class="blueprint"><h3>'+city+'　LV.'+lv+(req?' → '+(lv+1):' · 已滿級')+'</h3>'
+   html+='<article class="blueprint"><h3>'+city+(buy?'　購地':'　LV.'+lv+(req?' → '+(lv+1):' · 已滿級'))+'</h3>'
    if(req)html+=req.map((v,i)=>'<p>'+labels[i]+'<strong>'+have[i]+' / '+v+'</strong></p><progress value="'+Math.min(have[i],v)+'" max="'+(v||1)+'"></progress>').join('')
    html+='</article>'
    if(req){
@@ -29,14 +30,14 @@ function familySheet(sheet){
     html+='<p><label><input type="checkbox" data-op="reserve" '+(f.reserve?'checked':'')+'>保留 60 E</label> <label><input type="checkbox" data-op="keep" '+(f.keep?'checked':'')+'>每種留 1 件</label></p><small>特產先用低稀有度，僅補缺口。捐出後保留圖鑑。</small>'
    }
    if(f.role){
-    html+='<h3>指定城建 · 自動發布缺料委託</h3><div class="towns">'+F.cities.map((x,i)=>button(x+' '+f.levels[i],'target',i,i!==r)).join('')+'</div>'
+    html+='<h3>指定城建 · 自動發布缺料委託</h3><div class="towns">'+F.cities.map((x,i)=>button(x+' '+mark(i),'target',i,i!==r)).join('')+'</div>'
     if(f.role===2)html+='<p><label><input type="checkbox" data-op="delegate" '+(f.delegate?'checked':'')+'>授權副族長升級</label></p>'
-    html+=button(ready?'從倉庫扣料升級':'等待材料','upgrade',0,can&&ready)
+    html+=buy?button(ready?'選地購入':'看看空地','land'):button(ready?'從倉庫扣料升級':'等待材料','upgrade',0,can&&ready)
    }
-   html+='<p>'+button('開始冒險','leave')+' '+button('領取骰子','tasks')+'</p>'
+   html+='<p>'+button('開始冒險','leave')+' '+button('六都街區','land')+' '+button('領取骰子','tasks')+'</p>'
   }
   if(tab===1){
-   html+='<h3>共同倉庫 · 僅供建設</h3><p>能源 '+f.energy+' E　合金 '+f.metal+' R　強化 '+f.alloy+'</p><ul class="gdw-list">'+F.cities.map((c,i)=>'<li>'+c+' Lv.'+f.levels[i]+'<strong>'+F.count(f.items,i)+' 件</strong></li>').join('')+'</ul><h3>最近紀錄</h3>'
+   html+='<h3>共同倉庫 · 僅供建設</h3><p>能源 '+f.energy+' E　合金 '+f.metal+' R　強化 '+f.alloy+'</p><ul class="gdw-list">'+F.cities.map((c,i)=>'<li>'+c+' '+mark(i)+'<strong>'+F.count(f.items,i)+' 件</strong></li>').join('')+'</ul><h3>最近紀錄</h3>'
    html+=f.record.map(line=>'<p class="ledger"></p>').join('')
   }
   if(tab===2&&GDW.online)html+='<p>線上家族試玩暫不開放製作，請用倉庫捐獻與城建。</p>'
@@ -62,6 +63,7 @@ function familySheet(sheet){
  }
  function act(op,n){
   if(op==='leave')return dialog.close()
+  if(op==='land'){dialog.close();return GDWLand.open(GDW.state.family.target)}
   if(op==='tasks'){dialog.close();return GDW.openTasks()}
   if(op==='tab'){tab=n;dialog.scrollTop=0;return render()}
   if(op==='grade'){grade=n;return render()}

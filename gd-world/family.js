@@ -42,7 +42,17 @@ const Family=(()=>{
  }
  function count(items,r){return Array.from({length:18},(_,j)=>items[r*18+j]||0).reduce((a,b)=>a+b,0)}
  function amounts(f){return [f.energy,f.metal,count(f.items,f.target),f.alloy]}
- function need(f){return costs[f.levels[f.target]-1]}
+ // 線上時以伺服器為準：指定城市還沒有地＝購地材料，有地＝升級材料
+ function need(f){
+  const online=window.GDWServer&&GDWServer.online&&GDWServer.remote.family
+  if(online)return online.need?[online.need.energy,online.need.metal,online.need.goods,online.need.alloy]:undefined
+  return costs[f.levels[f.target]-1]
+ }
+ /** 線上且該城還沒購地（後端未提供土地資料時視為已有地） */
+ function unowned(i){
+  const online=window.GDWServer&&GDWServer.online&&GDWServer.remote.family
+  return !!(online&&online.lands)&&!online.lands.some(l=>l.city===i)
+ }
  function take(items,r,n,keep){
   let used=0,score=0
   for(let j=0;j<18&&used<n;j++){
@@ -114,5 +124,5 @@ const Family=(()=>{
   if(msg)log(f,roles[f.role]+' · '+msg+(score?'　+'+score+' 貢獻':''))
   return s
  }
- return {cities,costs,roles,tiers,tier,init,advance,count,amounts,need,change,day}
+ return {cities,costs,roles,tiers,tier,init,advance,count,amounts,need,unowned,change,day}
 })()
