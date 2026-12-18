@@ -140,6 +140,7 @@ function play(){
  ui(eventConfig.rolling)
  left=await toss()
  rollOp=null
+ window.GDWSound&&GDWSound.depart()
  next()
  },'gdw-roll'],['任務',GDW.openTasks,'gdw-side'],['家族',GDW.openBuild,'gdw-side']]
  GDW.setRerender(()=>ui(msg,idle()))
@@ -184,6 +185,7 @@ function play(){
  center()
  const a=nodes[current],b=nodes[v]
  face(angle(a,b));ui('前往'+dest(v)+'　·　'+dirs[facing]+'行')
+ window.GDWSound&&GDWSound.step('train',435)
  let start=performance.now()
  async function frame(t){
  let k=Math.min(1,Math.max(0,(t-start)/435))

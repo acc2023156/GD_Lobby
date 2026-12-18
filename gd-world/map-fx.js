@@ -152,6 +152,7 @@
     var ctx = null, buffer = null, loading = null, pending = 0;
     function vol() { var a = window.GDAudio; return a && typeof a.sfx === 'number' ? a.sfx : 1; }
     function ready() {
+      if (!ctx && window.GDWSound) ctx = GDWSound.ctx();
       if (!ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); }
       if (ctx.state === 'suspended') ctx.resume();
       if (!loading) loading = fetch('ui_click.mp3').then(function (r) { return r.arrayBuffer(); }).then(function (a) { return new Promise(function (ok, no) { ctx.decodeAudioData(a, ok, no); }); }).then(function (b) { buffer = b; if (Date.now() - pending < 400) play(); }, function () {});

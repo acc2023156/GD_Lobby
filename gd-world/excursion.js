@@ -138,7 +138,7 @@ function excursion(trip,done,preview=false){
   wallet-=power.step
   GDW.patch({wallet})
  }
- step++;show();await delay(500)}
+ step++;show();window.GDWSound&&GDWSound.step(['boat','train','sub','rocket'][trip.bg],880);await delay(950)}
  if(step<total)return turn()
  const event=trip.events[Math.floor(Math.random()*trip.events.length)]
  bar.textContent=eventConfig.finish
