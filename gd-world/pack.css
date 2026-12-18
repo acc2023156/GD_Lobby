@@ -1,0 +1,35 @@
+.kit,.itemPic{display:inline-block;width:32px;aspect-ratio:1;background:url(kit.webp) no-repeat 0 0/300% 300%;vertical-align:middle;pointer-events:none;text-decoration:none}
+.itemPic{background-size:600% 600%}
+main button.forkArrow,main button.forkArrow.direct{border:0;background:transparent url(kit.webp) 50% 0/300% 300%;box-shadow:none;rotate:var(--turn);translate:-50% -50%;transform:none;filter:drop-shadow(1px 5px 3px #021633aa)}
+main button.forkArrow.direct{background-position:0 0;filter:drop-shadow(0 0 9px #ffe166)}
+main button.forkArrow:before{display:none}
+main .bagPin{width:51px;translate:28% -112%;z-index:2;filter:drop-shadow(1px 3px 2px #38100099)}
+.bagPin .kit{width:100%}
+body.play>header span,body.play>header button,#satchel,#raceGoal,footer small{background:linear-gradient(#22405c,#0c213b);color:#ffefbd;border:2px solid #e7b55f;box-shadow:inset 0 1px #fff5,0 3px 0 #09172b}
+body.play>header span{font-size:13px;padding:5px;white-space:normal;min-width:114px}
+header span .kit{width:24px;margin:0 3px}
+body.play>header button{font-size:13px;padding:5px 7px;min-height:40px;white-space:nowrap}
+#satchel{position:fixed;right:max(3%,calc(50% - 230px));top:178px;bottom:auto;z-index:6;min-height:40px;padding:3px 9px;font-size:14px}
+#raceGoal:before,.gdw-roll:before,footer .gdw-side:first-of-type:before,footer .gdw-roll+.gdw-side:before{content:'';display:inline-block;width:29px;aspect-ratio:1;vertical-align:middle;margin-right:5px;background:url(kit.webp) 100% 0/300% 300%}
+#raceGoal{padding:3px 12px;top:max(125px,calc(3% + 98px))}
+footer .gdw-roll:before{background-position:100% 50%}
+footer .gdw-roll+.gdw-side:before{background-position:100% 100%}
+footer button.gdw-roll{font-size:17px}
+dialog.goodsBook{box-sizing:border-box;width:min(96vw,425px);top:0;max-height:94dvh;overflow:auto;padding:15px 11px;border:3px solid #f4ce7c;background:linear-gradient(#203e5c,#0a1b34);color:#ffedbf;box-shadow:0 0 0 4px #061429}
+.goodsBook h2{margin:0;font-size:22px}
+.goodsBook p{font-size:14px;line-height:1.55}
+.goodsBook button{position:static;padding:5px 9px;color:#502600;font-size:14px;min-height:39px;border:1px solid #f7c36a}
+.goodsBook .quit{position:absolute;top:10px;right:10px;bottom:auto;width:38px;font-size:21px}
+.goodsBook menu,.goodsBook ul{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:0;margin:10px 0}
+.goodsBook menu button[aria-pressed=false]{background:#122842;color:#e2f1ff;border-color:#446180}
+.goodsBook li{display:grid;position:relative;justify-items:center;list-style:none;font-size:13px;padding:6px 0;border-radius:12px;border:1px solid #5c7593;background:#132944}
+.goodsBook li.owned{border-color:#ffce60;background:radial-gradient(#956330,#3e2b33)}
+.goodsBook li small{position:absolute;top:1px;right:1px;background:#0e1e35e8;padding:1px 5px;border-radius:8px}
+.goodsBook li .itemPic{width:min(16vw,8.4dvh,68px)}
+.goodsBook li.missing .itemPic{filter:saturate(.35);opacity:.52}
+.goodsBook .prize{background:#0c192b;border-radius:12px;padding:6px;color:#ffcf60;font-size:17px}
+.prize .itemPic{width:58px;margin-right:10px}
+.goodsBook>.kit{width:84px}
+@media(max-height:560px){#satchel{top:114px}#raceGoal{top:auto;bottom:99px}}main button.forkArrow{width:118px;height:118px}
+.gdw-banner{letter-spacing:0}
+@media(max-width:380px){body.play>header span{font-size:12px;padding:4px;min-width:0}header span .kit{width:20px}footer button.gdw-roll{font-size:15px}}

@@ -73,7 +73,7 @@ function tileType(id){
 function mapCard(id){
  const cfg=eventConfig,idx=tileType(id),base=cfg.tiles[idx],entry=drawIsland(idx)
  const amount=entry.choices?entry.choices[Math.floor(Math.random()*entry.choices.length)]:entry.amount
- const energy=Math.max(-wallet,entry.energy||0)
+ const energy=Math.max(-Math.max(0,wallet),entry.energy||0)
  const effects=[]
  if(amount)effects.push(cfg.unit+' +'+amount)
  if(entry.energy)effects.push(cfg.coin+' '+(energy>0?'+':'')+energy)

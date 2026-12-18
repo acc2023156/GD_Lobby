@@ -28,7 +28,7 @@ async function visitCity(city,left){
  await dealCard(local,city+' · '+cfg.arrive,eventConfig.unit+' '+signed(local.wood),extra?cfg.discover:action)
  if(extra){
   const first=album.collect(city)
-  const amount=Math.max(-wallet,myth.delta)
+  const amount=Math.max(-Math.max(0,wallet),myth.delta)
   await dealCard({...myth,legend:true},city+' · '+(first?albumText.first:cfg.legend),eventConfig.coin+' '+signed(amount),action)
   wallet+=amount
  }

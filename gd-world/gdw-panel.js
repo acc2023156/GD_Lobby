@@ -78,7 +78,7 @@
         redraw();
       };
       body.querySelector('[data-reset]').onclick = function () {
-        if (!window.confirm('重置骰子、R 合金、E 能量與建設？圖鑑會保留。')) return;
+        if (!window.confirm('重置骰子、R 合金、E 能量、背包與建設？圖鑑會保留。')) return;
         persist(Eco.create(cfg));
         location.reload();
       };
@@ -114,6 +114,7 @@
         b.onclick = function () {
           body.querySelectorAll('[data-inv]').forEach(function (x) { x.disabled = true; });
           var n = b.getAttribute('data-inv') === 'all' ? state.wood : 1;
+          energyTick();
           var r = Eco.invest(state, n, opId('invest'), cfg);
           if (r.error) toast(r.error.message);
           else {
@@ -159,10 +160,16 @@
       var r = Eco.syncResources(state, wood, money, pos);
       if (r.changed) persist(r.state);
     },
-    diceLabel: function () { return '🎲　擲骰子（' + state.dice.held + '）'; },
+    patch: function (fields) {persist({...state,...fields})},
+    saveRace: function (race,wood,money,pos) {
+      const r=Eco.syncResources(state,wood,money,pos);
+      persist({...r.state,race:{...race}});
+    },
+    diceLabel: function () { return '擲骰子（' + state.dice.held + '）'; },
     hud: function (wood, money) { return '🎲 ' + state.dice.held + ' · E 能量 ' + money + ' · R 合金 ' + wood; },
     /** 擲骰前扣一顆；沒有骰子就打開任務。回傳 true 才可以擲。 */
     spend: function (id) {
+      energyTick();
       var r = Eco.spendDie(state, id, cfg);
       if (r.error) { toast(r.error.message); if (r.error.code === 'ERR_NO_DICE') openTasks(); return false; }
       if (r.duplicate) return false;
