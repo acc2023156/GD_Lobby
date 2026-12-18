@@ -1,0 +1,18 @@
+dialog.guild{width:min(96vw,455px)}
+.guild .gdw-head{position:sticky;top:0;z-index:1}
+.guild .topline,.guild .blueprint p{display:flex;justify-content:space-between;align-items:center;margin:4px 0}
+.guild .topline{margin-bottom:12px}
+.guild select{font:inherit;padding:4px;border:1px solid #cca862;border-radius:8px}
+.guild .tabs,.guild .towns{display:grid;gap:4px;grid-template-columns:repeat(4,1fr);margin-bottom:10px}
+.guild .towns{grid-template-columns:repeat(3,1fr)}
+.guild .gdw-btn{padding:6px;font-size:14px;margin:1px}
+.guild .gdw-btn:disabled{opacity:.48}
+.guild .tabs:first-of-type button:disabled,.guild button[data-op=tab]:disabled,.guild button[data-op=target]:disabled,.guild button[data-op=grade]:disabled,.guild button[data-op=area]:disabled{background:#1e415d;color:white;opacity:1}
+.guild .blueprint{position:static;display:block;width:auto;height:auto;transform:none;background:linear-gradient(130deg,#16365a,#194654);border:2px solid #d39a46;border-radius:16px;color:white;padding:10px 15px;font-size:14px}
+.guild .blueprint h3{color:#ffd277;font-size:19px;margin:0 0 8px}
+.guild progress{width:100%;height:9px;accent-color:#ffbd41}
+.guild .gdw-body p{margin:7px 0}
+.guild .feedback:not(:empty){position:sticky;bottom:0;padding:10px;border-radius:12px;background:#194458;color:#fff2ba}
+.guild .ledger{border-bottom:1px solid #ccab64;padding:6px}
+.guild input{accent-color:#225777}
+.guild .itemPic{width:45px}
