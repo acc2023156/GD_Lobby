@@ -13,6 +13,7 @@ function energyInfo(){
  return {level,rate,cap:cfg.caps[level-1]}
 }
 function energyTick(now=Date.now()){
+ if(GDW.online)return // 線上家族：E 由伺服器每小時回復
  const {rate,cap}=energyInfo(),stamp=GDW.state.energyAt??now
  const hours=Math.floor((now-stamp)/3600000)
  if(hours>0&&wallet<cap)wallet=Math.min(cap,wallet+hours*rate)

@@ -126,7 +126,7 @@ function play(){
  energyTick()
  if(wallet<=0)return pack.energy()
  rollOp=GDW.newOp('roll')
- if(!GDW.spend(rollOp)){rollOp=null;return}
+ if(!(await GDW.spend(rollOp))){rollOp=null;return}
  GDW.setRerender(null)
  center();roaming=true
  if(overview)zoom.click()

@@ -13,8 +13,8 @@ function familySheet(sheet){
   const ready=req&&have.every((v,i)=>v>=req[i])
   const can=f.role===2||(f.role===1&&f.delegate)
   const missing=req?req.map((v,i)=>Math.max(0,v-have[i])):[]
-  const role='<label>試玩身分 <select id="role">'+F.roles.map((x,i)=>'<option value="'+i+'" '+(i===f.role?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'
-  let html='<div class="topline"><strong>旭日家族 Lv.'+f.level+'</strong>'+role+'</div>'+
+  const role=GDW.online?'<span>我的職位 '+F.roles[f.role]+'</span>':'<label>試玩身分 <select id="role">'+F.roles.map((x,i)=>'<option value="'+i+'" '+(i===f.role?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'
+  let html='<div class="topline"><strong>'+(GDW.online?f.name:'旭日家族')+' Lv.'+f.level+'</strong>'+role+'</div>'+
    '<p class="gdw-stats"><span>我的 E '+s.wallet+'</span><span>R 合金 '+s.wood+'</span><span>強化 '+s.alloy+'</span></p>'+
    '<div class="tabs">'+['委託','倉庫','改造','週榜'].map((x,i)=>button(x,'tab',i,i!==tab)).join('')+'</div>'
   if(tab===0){
@@ -39,7 +39,8 @@ function familySheet(sheet){
    html+='<h3>共同倉庫 · 僅供建設</h3><p>能源 '+f.energy+' E　合金 '+f.metal+' R　強化 '+f.alloy+'</p><ul class="gdw-list">'+F.cities.map((c,i)=>'<li>'+c+' Lv.'+f.levels[i]+'<strong>'+F.count(f.items,i)+' 件</strong></li>').join('')+'</ul><h3>最近紀錄</h3>'
    html+=f.record.map(line=>'<p class="ledger"></p>').join('')
   }
-  if(tab===2){
+  if(tab===2&&GDW.online)html+='<p>線上家族試玩暫不開放製作，請用倉庫捐獻與城建。</p>'
+  else if(tab===2){
    html+='<h3>整備工坊 · 今日 '+t.crafts+' / 2</h3>'+button('強化合金 · 100 E ＋ 3 R','craft',-1,t.crafts<2&&s.wallet>=100&&s.wood>=3)
    html+='<h3>今日到訪城市</h3><div class="towns">'+t.visited.map(i=>button(F.cities[i],'area',i,i!==area)).join('')+'</div>'
    if(area!==undefined){
@@ -49,13 +50,14 @@ function familySheet(sheet){
    }else html+='<p>進站後可製作當地特產。</p>'
   }
   if(tab===3){
-   html+='<h3>本週家族貢獻 · 模擬族友</h3><ul class="gdw-list">'+f.weekly.map((score,i)=>({score,name:i?GDW.cfg.friends[i-1].name:'我'})).sort((a,b)=>b.score-a.score).map((x,i)=>'<li>'+(i+1)+'　'+x.name+'<strong>'+x.score+' 點</strong></li>').join('')+'</ul><p>10 E 或 1 R 合金各 1 點，強化合金 10 點。特產 N／R／SR／SSR 各 1／3／8／20 點。</p><small>週一重算貢獻，城建與倉庫保留。試玩資料不計入正式週結算。</small>'
+   const rows=GDW.online?f.weeklyRows:f.weekly.map((score,i)=>({score,name:i?GDW.cfg.friends[i-1].name:'我'}))
+   html+='<h3>本週家族貢獻 · '+(GDW.online?'家族成員':'模擬族友')+'</h3><ul class="gdw-list">'+rows.sort((a,b)=>b.score-a.score).map((x,i)=>'<li>'+(i+1)+'　'+x.name+'<strong>'+x.score+' 點</strong></li>').join('')+'</ul><p>10 E 或 1 R 合金各 1 點，強化合金 10 點。特產 N／R／SR／SSR 各 1／3／8／20 點。</p><small>週一重算貢獻，城建與倉庫保留。試玩資料不計入正式週結算。</small>'
   }
   html+='<p class="feedback" role="status"></p>'
   body.innerHTML=html
   body.querySelector('.feedback').textContent=note
   body.querySelectorAll('.ledger').forEach((el,i)=>el.textContent=f.record[i])
-  body.querySelector('#role').onchange=e=>act('role',+e.target.value)
+  if(!GDW.online)body.querySelector('#role').onchange=e=>act('role',+e.target.value)
   body.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{if(b.isConnected)act(b.dataset.op,+b.dataset.n)})
  }
  function act(op,n){
@@ -67,9 +69,10 @@ function familySheet(sheet){
   try{
    GDW.dayCheck();energyTick()
    const prev=GDW.state.family.record[0]
-   GDW.familyAct(op,n)
-   const msg=GDW.state.family.record[0]
-   render(prev===msg?'已更新':msg)
+   const done=()=>{const msg=GDW.state.family.record[0];render(prev===msg?'已更新':msg)}
+   const r=GDW.familyAct(op,n)
+   if(r&&r.then){body.querySelectorAll('button,input,select').forEach(b=>b.disabled=true);r.then(done,err=>render(err.message))}
+   else done()
   }catch(err){render(err.message)}
  }
  render()

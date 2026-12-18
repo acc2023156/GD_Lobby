@@ -46,7 +46,7 @@ function installTravel(){
 }
 async function toss(){
  const box=document.querySelector('aside'),cube=box.firstChild
- const n=Math.floor(Math.random()*6)+1
+ const n=GDW.takeFace()||Math.floor(Math.random()*6)+1 // 線上：主線點數由伺服器決定
  box.dataset.text=eventConfig.rolling
  box.hidden=false
  cube.style.transition='none'
