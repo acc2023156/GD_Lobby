@@ -29,7 +29,7 @@ nodes.forEach(({x,y},id)=>{
  board.append(tile)
 })
 board.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 2160 2560" preserveAspectRatio="none">'+art+'</svg>')
-const cityLevels={}
+const cityLevels=Object.fromEntries(Family.cities.map((name,i)=>[name,GDW.state.family.levels[i]]))
 for(const [id,name] of stops){
  const city=board.querySelector('[data-city="'+name+'"]')
  const {x,y}=nodes[id]
@@ -121,11 +121,12 @@ function play(){
  // GDW-DEMO-03：擲骰先扣庫存（同一次只扣一顆），旁邊放任務與建設
  let rollOp=null
  const idle=()=>[[GDW.diceLabel(),async()=>{
+ GDW.dayCheck()
  if(rollOp)return
  energyTick()
  if(wallet<=0)return pack.energy()
  rollOp=GDW.newOp('roll')
- if(!GDW.spend(rollOp)){rollOp=null;return}
+ if(!(await GDW.spend(rollOp))){rollOp=null;return}
  GDW.setRerender(null)
  center();roaming=true
  if(overview)zoom.click()
@@ -133,7 +134,7 @@ function play(){
  left=await toss()
  rollOp=null
  next()
- },'gdw-roll'],['任務',GDW.openTasks,'gdw-side'],['🏯 建設',GDW.openBuild,'gdw-side']]
+ },'gdw-roll'],['任務',GDW.openTasks,'gdw-side'],['家族',GDW.openBuild,'gdw-side']]
  GDW.setRerender(()=>ui(msg,idle()))
  ui(msg,idle())}
  function dest(v){
@@ -197,7 +198,13 @@ function play(){
  board.querySelector('svg').insertAdjacentHTML('beforeend','<g><path d="M'+b.x+' '+b.y+' L'+tx+' '+ty+'" stroke="#512774" stroke-width="19" stroke-dasharray="15 10"/><path d="M'+b.x+' '+b.y+' L'+tx+' '+ty+'" stroke="#ffdf68" stroke-width="10" stroke-dasharray="15 10"/><circle cx="'+tx+'" cy="'+ty+'" r="54" fill="#fff6d6" stroke="#48257c" stroke-width="8"/><text x="'+tx+'" y="'+(ty+22)+'" text-anchor="middle" font-size="64">'+trip.icon+'</text></g>')
  trip.revealed=true
  }
- return ui('發現隱藏路線！ '+trip.name,[[trip.go,()=>excursion(trip,()=>left?next():ready('回到本島 · 旅程結束'))],['留在本島',next]])
+ const options=[['留在本島',next]]
+ if(wallet>=30&&GDW.state.dice.today.trips<2)options.unshift([trip.go+' · 30 E',()=>{
+  GDW.familyAct('trip')
+  ui('探索 '+trip.name)
+  excursion(trip,()=>left?next():ready('回到本島 · 旅程結束'))
+ }])
+ return ui(trip.name+(options.length===1?' · 能量不足或今日已探索兩次':' · 專用探索骰'),options)
  }
  next()
  }
@@ -205,3 +212,6 @@ function play(){
  }
  face(3);camera();ready(current?'從'+(stops.get(current)||'上次的位置')+'繼續 · 擲骰後選擇路線':'龍虎港出發 · 擲骰後選擇路線')
 }
+
+if(playing&&location.search==='?family')GDW.openBuild()
+if(playing&&location.search==='?dice')GDW.openTasks()
