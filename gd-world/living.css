@@ -13,9 +13,6 @@ main .space{width:94px;transform:translate(-50%,-51%);filter:drop-shadow(0 5px 3
 .flock{animation:drift 26s linear infinite;z-index:2;filter:drop-shadow(1px 3px 1px #1236)}
 .flock em{position:absolute;left:50%;width:42px;height:15px}
 .flock em:nth-child(2){left:0;top:27%}.flock em:last-child{top:58%;left:35%}
-.flock em:before,.flock em:after{content:'';position:absolute;width:55%;height:80%;border-radius:50%;border-top:5px solid white;transform-origin:right;animation:wing .55s ease-in-out alternate infinite}
-.flock em:after{left:100%;scale:-1 1;transform-origin:left;left:45%;animation-direction:alternate-reverse}
-@keyframes wing{from{rotate:-24deg}to{rotate:26deg}}
 .steam{width:26px;left:43%;top:30%;background:radial-gradient(white 10%,#e5f5ffad 48%,transparent 72%);animation:steam 2s linear infinite}
 @keyframes steam{0%{opacity:0;transform:scale(.4)}20%{opacity:.9}100%{opacity:0;transform:translate(var(--wind,58px),-125px) scale(2.7)}}
 header span{white-space:pre-line;line-height:1.2;cursor:pointer}

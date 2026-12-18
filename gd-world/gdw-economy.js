@@ -19,6 +19,7 @@
       { key: 'goal', name: '每日目標', hint: '模擬：達成今日目標' },
     ],
     startWallet: 100,
+    energy: { rate:10, caps:[240,300,360,420] },
     build: {
       city: '天龍國',
       // 累計點數門檻：Lv1→Lv2 需 20 點，Lv2→Lv3 需 50 點，Lv3→Lv4 需 90 點
@@ -91,6 +92,7 @@
 
   function canRoll(state, cfg) {
     cfg = cfg || CONFIG;
+    if(state.wallet<=0)return {ok:false,code:'ERR_ENERGY',message:'E POWER 不足，請等待自然回復'};
     if (state.dice.held <= 0) return { ok: false, code: 'ERR_NO_DICE', message: '沒有骰子了：到任務領取' };
     if (state.dice.today.used >= cfg.dice.dailyUse) return { ok: false, code: 'ERR_DICE_USE_LIMIT', message: '今天已擲滿 ' + cfg.dice.dailyUse + ' 次' };
     return { ok: true };
@@ -116,7 +118,7 @@
     var s = clone(state);
     if (wood > s.wood) s.woodEarned += wood - s.wood;
     s.wood = Math.max(0, wood | 0);
-    s.wallet = Math.max(0, wallet | 0);
+    s.wallet = wallet | 0;
     if (typeof pos === 'number') s.pos = pos;
     return { state: s, changed: true };
   }
