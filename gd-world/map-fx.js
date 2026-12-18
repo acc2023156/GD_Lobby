@@ -41,7 +41,7 @@
     ' float crest=smoothstep(.45,1.,swell);',
     ' c*=1.+.07*swell*m;c+=crest*vec3(.02,.04,.06)*m;',
     ' c+=(spark*vec3(1.,.94,.78)*.9+foam*vec3(.12,.16,.2))*m;',
-    ' o=vec4(c,1.);',
+    ' o=vec4(c*m,m);',
     '}',
   ].join('\n');
 
@@ -56,12 +56,13 @@
 
   function start(img) {
     var canvas = document.createElement('canvas');
+    // 預乘透明度，讓陸地直接顯示高解析 CSS 底圖，僅水面由畫布合成。班次與城市不受影響。
     // 底圖原解析度，最長邊不超過 1600（之後換高解析底圖也不會變重）
     var k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
     canvas.width = Math.round(img.naturalWidth * k);
     canvas.height = Math.round(img.naturalHeight * k);
     canvas.className = 'gdwSea';
-    var gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
+    var gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
     if (!gl) return;
     function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }
     var vs = shader(gl.VERTEX_SHADER, VERT), fs = shader(gl.FRAGMENT_SHADER, FRAG);
