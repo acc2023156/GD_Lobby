@@ -58,6 +58,8 @@ function play(){
  const saved=nodes[GDW.state.pos]?GDW.state.pos:0
  let current=saved,prev=-1,left=0,overview=false,wood=GDW.state.wood,at=nodes[saved],facing=0
  GDW.install();GDW.onWood=w=>{wood=w}
+ const hud=document.querySelector('header span')
+ const pack=installPack(hud)
  const race=createRace()
  livingMap(board,pawn)
  let pan=null,drag=null
@@ -74,15 +76,9 @@ function play(){
  }
  board.onlostpointercapture=()=>drag=null
  function center(){pan=null;drag=null;zoom.textContent='六都全景';camera()}
- const hud=document.querySelector('header span')
- hud.onclick=()=>{
-  const d=document.createElement('dialog')
-  d.innerHTML='<h2>旅行資源</h2><p>R 合金堅硬稀有，外星旅人也在尋找。</p><p>E 能量可改造 R 合金，所有交通工具每格消耗 '+power.step+' E。</p><button>知道了</button>'
-  document.body.append(d);d.onclose=()=>d.remove();d.querySelector('button').onclick=()=>d.close();d.showModal()
- }
  let roaming=false
  const spirits=makeSpirits(board,nodes,guest=>{
-  const delta=Math.max(guest.amount,-(guest.currency?wallet:wood))
+  const delta=Math.max(guest.amount,-(guest.currency?Math.max(wallet,0):wood))
   if(guest.currency)wallet+=delta
   else wood+=delta
   return delta
@@ -111,7 +107,9 @@ function play(){
  GDW.sync(wood,wallet,current);GDW.busy(!actions.length)
  document.querySelector('#album').disabled=!actions.length
  document.querySelector('#guide').disabled=!actions.length
- hud.textContent='E 能量 '+wallet+'\nR 合金 '+wood+(left?' · '+left+'步':'')
+ pack.busy(!actions.length)
+
+ pack.paint(wood,left)
  bar.replaceChildren()
  let note=document.createElement('small');note.textContent=msg;bar.append(note)
  for(const [label,fn,cls] of actions){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(cls)b.className=cls;bar.append(b)}
@@ -124,6 +122,8 @@ function play(){
  let rollOp=null
  const idle=()=>[[GDW.diceLabel(),async()=>{
  if(rollOp)return
+ energyTick()
+ if(wallet<=0)return pack.energy()
  rollOp=GDW.newOp('roll')
  if(!GDW.spend(rollOp)){rollOp=null;return}
  GDW.setRerender(null)
@@ -133,7 +133,7 @@ function play(){
  left=await toss()
  rollOp=null
  next()
- },'gdw-roll'],['📋 任務',GDW.openTasks,'gdw-side'],['🏯 建設',GDW.openBuild,'gdw-side']]
+ },'gdw-roll'],['任務',GDW.openTasks,'gdw-side'],['🏯 建設',GDW.openBuild,'gdw-side']]
  GDW.setRerender(()=>ui(msg,idle()))
  ui(msg,idle())}
  function dest(v){
@@ -171,7 +171,7 @@ function play(){
  }
  }
  function move(v){
- if(wallet<power.step)return recharge(()=>move(v))
+
  wallet-=power.step
  center()
  const a=nodes[current],b=nodes[v]
@@ -182,6 +182,8 @@ function play(){
  at={x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};camera()
  if(k<1)return requestAnimationFrame(frame)
  prev=current;current=v;left--
+ GDW.sync(wood,wallet,current)
+ pack.pass(v,left)
  await spirits.step(prev,current)
  if(stops.has(v)){
  await race.arrive(v,wood)

@@ -28,7 +28,7 @@ function createRace(){
  function render(pos){
   const city=stops.get(target().goal)
   for(const el of board.querySelectorAll('[data-city]'))el.classList.toggle('targetCity',el.dataset.city===city)
-  chip.textContent='⚑  第 '+(race.leg+1)+' 站　'+city+'　·　'+target().d[pos]+' 格　›'
+  chip.textContent='第 '+(race.leg+1)+' 站　'+city+'　·　'+target().d[pos]+' 格　›'
  }
  chip.onclick=()=>{
   const d=document.createElement('dialog')

@@ -1,13 +1,4 @@
-const power={start:100,step:10,charge:60}
-function recharge(resume){
- const d=document.createElement('dialog')
- d.innerHTML='<h2>E 能量不足</h2><p></p><button></button>'
- d.querySelector('p').textContent='每格消耗 '+power.step+' E，補充後繼續剩餘步數。'
- d.querySelector('button').textContent='試玩補充 +'+power.charge+' E'
- d.oncancel=e=>e.preventDefault()
- d.querySelector('button').onclick=()=>{wallet+=power.charge;d.close();d.remove();resume()}
- document.body.append(d);d.showModal()
-}
+const power={start:100,step:10}
 function livingMap(board,pawn){
  function add(type,x,y,w,delay=0){
   const el=document.createElement('ins')
