@@ -913,7 +913,7 @@
       </button><small class="fam-contrib-n">貢獻 ${num(m.contribution)}</small></div>`).join('');
 
   /** 會長公告泡泡；editable 時顯示編輯按鈕。 */
-  const noticeBubble = (f, editable) => `<div class="fam-notice"><b><img class="gd-hico-in" src="family/icon_notice.webp" alt=""> 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || '家族長尚未發布公告')}</div>`;
+  const noticeBubble = (f, editable, mine=false) => `<div class="fam-notice"><b><img class="gd-hico-in" src="family/icon_notice.webp" alt=""> 會長公告</b>${editable ? '<button data-notice>編輯</button>' : ''}<br>${esc(f.notice || (mine ? '需要高山市資源跟多餘的 E POWER' : '家族長尚未發布公告'))}</div>`;
 
   // 家族戰：每週比家族成員的有效投注，前幾名發 D鑽，依成員流水比例直接發給成員
   const warLeft = (iso) => { const ms = Math.max(0, Date.parse(iso) - Date.now()); const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000); return d ? `${d} 天 ${h} 小時` : `${h} 小時`; };
@@ -1108,8 +1108,8 @@
       api.call('/families/events').catch(() => null),
     ]);
     const c = f.myContribution || {};
-    panel.innerHTML = `<div class="clan-detail-head"><div class="clan-crest" data-tier="${crestTier(f.level)}">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span></div>
-      ${noticeBubble(f, officer)}
+    panel.innerHTML = `<a class="clan-detail-head world-gate" href="./gd-world/#travel"><div class="clan-crest" data-tier="${crestTier(f.level)}">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span><strong>GD WORLD ›</strong></a>
+      ${noticeBubble(f, officer, true)}
       <div class="clan-detail-stats"><div><small>家族等級</small><b>${f.level}</b></div><div><small>家族聲望</small><b>${num(f.exp)}</b></div><div><small>家族公款</small><b>${coins(f.fund)}</b></div></div>
       <div class="fam-actions">
         <button class="fam-btn" data-room>${hubIn('💬')} 家族聊天${chat.unread ? `<span class="fam-badge">${chat.unread}</span>` : ''}</button>
@@ -2890,7 +2890,7 @@
   // 先取得會員資料，公告才有已讀狀態
   // LINE 授權回來時先完成登入／綁定，再照常啟動；沒成功一定要告訴玩家（不要默默回到登入畫面）
   finishLine().catch((err) => 'LINE 登入失敗：' + err.message).then((msg) => {
-    if (api.isLoggedIn()) { refresh().then(loadContent); if (msg) toast(msg); return; }
+    if (api.isLoggedIn()) { refresh().then(() => { if (me && location.hash === '#family') { history.replaceState(null, '', location.pathname + location.search); document.querySelector('#openClan').click(); } return loadContent(); }); if (msg) toast(msg); return; }
     loadContent();
     showLogin();
     if (msg) { const e = $('.error', loginForm); e.textContent = msg; e.hidden = false; }

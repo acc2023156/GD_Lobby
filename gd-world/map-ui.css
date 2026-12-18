@@ -1,0 +1,17 @@
+body.play{--edge:max(10px,env(safe-area-inset-bottom));--sky:max(8px,env(safe-area-inset-top))}
+body.play>header,body.play>footer,.mapTools{width:min(94%,440px);z-index:8}
+body.play>header{top:var(--sky);justify-content:space-between}
+body.play>header .gdw-chip,.spirit[hidden],.mapTools[hidden]{display:none}
+body.play>header .worldBack,body.play>header [data-gd-audio]{box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:linear-gradient(#653595,#321658);border:2px solid #ffda78;color:#fff2bc;font:900 21px/1 system-ui;text-decoration:none;box-shadow:0 3px 0 #33134e}
+body.play>header .worldBack{font:700 38px/34px Arial;padding-bottom:5px}
+body.play>header span{font-size:14px;padding:5px 12px;border-radius:25px}
+body.play #raceGoal{top:calc(var(--sky) + 48px);bottom:auto;font-size:13px;min-height:34px;padding:2px 12px}
+body.play>footer{bottom:var(--edge);gap:5px}
+body.play>footer:has(.gdw-roll) small{display:none}
+body.play>footer button:is(.gdw-roll,.gdw-side){height:54px;min-height:0;font-size:clamp(13px,4vw,17px);padding:4px 9px}
+body.play>footer .gdw-roll{flex:1}
+.mapTools{aspect-ratio:auto;filter:none;display:flex;position:fixed;bottom:calc(var(--edge) + 61px);left:50%;transform:translateX(-50%);background:linear-gradient(#311e56f5,#1e133ff5);border:1px solid #ffdb8c;border-radius:22px;overflow:hidden;box-shadow:0 2px 5px #16092866}
+.mapTools button,.mapTools #album,.mapTools #satchel{position:static;flex:1;min-height:40px;border:0;background:none;color:#fff0c3;border-radius:0;box-shadow:none;padding:0;font:800 13px system-ui;white-space:nowrap}
+.mapTools button+button{border-left:1px solid #ffe8ac55!important}
+.mapTools button:active{background:#693b96}
+@media(max-width:355px){body.play>footer .gdw-side:before{display:none}}

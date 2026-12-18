@@ -52,8 +52,7 @@ function play(){
  board.insertAdjacentHTML('beforeend','<div id="pawn"><i></i></div>')
  document.body.insertAdjacentHTML('beforeend','<header><span></span><button>六都全景</button></header><footer></footer>')
  const pawn=document.querySelector('#pawn'),sprite=pawn.firstChild,bar=document.querySelector('footer'),zoom=document.querySelector('header button')
- zoom.insertAdjacentHTML('beforebegin','<button id="guide">支線試玩</button>')
- document.querySelector('#guide').onclick=guide
+ zoom.id='panorama'
  album.install()
  const saved=nodes[GDW.state.pos]?GDW.state.pos:0
  let current=saved,prev=-1,left=0,overview=false,wood=GDW.state.wood,at=nodes[saved],facing=0
@@ -61,6 +60,13 @@ function play(){
  const hud=document.querySelector('header span')
  const pack=installPack(hud)
  const race=createRace()
+ const top=hud.parentElement
+ top.insertAdjacentHTML('afterbegin','<a class="worldBack" href="../#family" aria-label="返回家族">‹</a>')
+ top.insertAdjacentHTML('beforeend','<button data-gd-audio aria-label="音源">♫</button>')
+ const tools=document.createElement('div')
+ tools.className='mapTools'
+ tools.append(zoom,document.querySelector('#album'),document.querySelector('#satchel'))
+ bar.before(tools)
  livingMap(board,pawn)
  let pan=null,drag=null
  board.onpointerdown=e=>{
@@ -77,7 +83,7 @@ function play(){
  board.onlostpointercapture=()=>drag=null
  function center(){pan=null;drag=null;zoom.textContent='六都全景';camera()}
  let roaming=false
- const spirits=makeSpirits(board,nodes,guest=>{
+ const spirits=makeSpirits(board,nodes,current,guest=>{
   const delta=Math.max(guest.amount,-(guest.currency?Math.max(wallet,0):wood))
   if(guest.currency)wallet+=delta
   else wood+=delta
@@ -106,10 +112,11 @@ function play(){
  race.render(current);race.chip.disabled=!actions.length
  GDW.sync(wood,wallet,current);GDW.busy(!actions.length)
  document.querySelector('#album').disabled=!actions.length
- document.querySelector('#guide').disabled=!actions.length
+
  pack.busy(!actions.length)
 
  pack.paint(wood,left)
+ tools.hidden=!actions.some(a=>a[2]==='gdw-roll')
  bar.replaceChildren()
  let note=document.createElement('small');note.textContent=msg;bar.append(note)
  for(const [label,fn,cls] of actions){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(cls)b.className=cls;bar.append(b)}
@@ -213,5 +220,5 @@ function play(){
  face(3);camera();ready(current?'從'+(stops.get(current)||'上次的位置')+'繼續 · 擲骰後選擇路線':'龍虎港出發 · 擲骰後選擇路線')
 }
 
-if(playing&&location.search==='?family')GDW.openBuild()
+
 if(playing&&location.search==='?dice')GDW.openTasks()
