@@ -20,7 +20,7 @@ const trips=[
   {id:'shark',tile:10,title:'鯊魚咬斷釣竿',description:'魚餌還在，釣竿卻斷了！回港得換根新的。',delta:-10}]}
 ]
 async function tripCard(trip,event,preview){
- const gain=Math.max(-wallet,event.delta)
+ const gain=Math.max(-Math.max(0,wallet),event.delta)
  const effect=(preview?tripCardUI.preview:'')+eventConfig.coin+' '+(gain>0?'+':'')+gain
  const first=album.collect(event.id,1)
  await dealCard(event,trip.name+(first?' · '+albumText.first:''),effect,tripCardUI.action)
@@ -126,14 +126,17 @@ function excursion(trip,done,preview=false){
  function turn(){
  bar.textContent=(preview?'試玩 · ':'')+'距離終點 '+(total-step)+' 格'
  bar.append(document.createElement('br'))
- action('擲骰前進',async()=>{
+ if(!preview)energyTick()
+ action(preview?'擲骰前進':'擲骰前進 · '+GDW.state.dice.held,async()=>{
+ if(!preview&&!GDW.spend(GDW.newOp('trip')))return
  bar.textContent='擲骰中…'
  const count=await toss()
  bar.textContent='擲出 '+count+' 點'
  for(let i=0;i<count&&step<total;i++){ if(preview)trial-=power.step
  else{
-  if(wallet<power.step)await new Promise(recharge)
+
   wallet-=power.step
+  GDW.patch({wallet})
  }
  step++;show();await delay(500)}
  if(step<total)return turn()
@@ -144,6 +147,7 @@ function excursion(trip,done,preview=false){
  leave()
  })
  if(preview)action('退出',leave)
+ else if(wallet<=0||!GDW.state.dice.held||GDW.state.dice.today.used>=GDW.cfg.dice.dailyUse)action('返回本島',leave)
  }
  show();turn()
 }

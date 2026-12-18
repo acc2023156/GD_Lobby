@@ -1,0 +1,19 @@
+#raceGoal{position:fixed;top:max(136px,calc(3% + 112px));left:50%;right:auto;bottom:auto;transform:translateX(-50%);white-space:nowrap;min-height:39px;padding:5px 16px;color:#ffe79b;background:linear-gradient(#233a5c,#10213a);border:2px solid #ffd472;font:900 15px system-ui;z-index:6}
+.targetCity b{background:#ffdd66;box-shadow:0 0 14px 7px #ffbb16}
+.targetCity b:before{content:'⚑ ';color:#be330e}
+main .forkArrow{position:absolute;z-index:9;transform:translate(-50%,-50%);width:104px;height:104px;border:6px solid white;border-radius:50%;background:linear-gradient(#4de5ff,#1160c3);box-shadow:0 0 0 5px #10365d,0 10px 15px #00183999;cursor:pointer;padding:0}
+main .forkArrow.direct{background:linear-gradient(#ffec71,#ff9100);box-shadow:0 0 0 5px #7b320a,0 0 25px 14px #ffed7199}
+.forkArrow:before{content:'';position:absolute;inset:12%;background:white;clip-path:polygon(0 34%,48% 34%,48% 0,100% 50%,48% 100%,48% 66%,0 66%);rotate:var(--turn)}
+.direct.forkArrow:before{background:#773100}
+dialog.raceInfo{top:0;font-size:16px;max-height:80dvh;overflow:auto}
+main .mist,main .flock em{background-image:url(sky.webp);background-size:200% 200%}
+main .mist{animation-duration:66s;opacity:.42}
+main .flock em{height:78px;width:78px;background-position:0 100%;animation:gull 3s steps(1) infinite}
+main .flock em:nth-child(2){animation-delay:-.4s}
+main .flock em:last-child{animation-delay:-.8s}
+main .flock em:before,main .flock em:after{display:none}
+@keyframes gull{0%,78%,90%{background-position:0 100%}72%,84%{background-position:100% 100%}}
+main .sail{animation:cruise 22s linear infinite}
+@keyframes cruise{0%{transform:translate(-45px,0)}47%{transform:translate(45px,0)}50%{transform:translate(45px,0) scaleX(-1)}97%{transform:translate(-45px,0) scaleX(-1)}100%{transform:translate(-45px,0)}}
+@media(max-height:580px){#raceGoal{top:auto;bottom:100px}}
+@media(prefers-reduced-motion:reduce){main .sail,main .flock em{animation:none}}
