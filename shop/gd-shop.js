@@ -40,6 +40,7 @@
   async function showCard(card, group) { try { const meta = await cardViewer(); window.GDCards.preview(card, meta, group); } catch (e) { toast('卡片載入失敗'); } }
 
   const css = `
+.payment-demo.is-card:after{display:none}
 .shop-balance>b:first-of-type{margin-left:auto}.shop-balance>b+b{color:#7ad8ff;margin-left:14px}
 .gds-tabs{display:flex;gap:6px;margin:12px 16px 0}.shop-card:has([data-shop-page="methods"].active) .gds-tabs,.shop-card:has([data-shop-page="payment"].active) .gds-tabs{display:none}.gds-tabs button{flex:1;min-width:0;border:1px solid #4e578c;background:#111838;color:#aeb8e8;border-radius:999px;padding:8px 4px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}
 .gds-tabs button.on{background:linear-gradient(100deg,#783dff,#ff3d9e);color:#fff;border-color:#ff6ec7}
@@ -279,7 +280,7 @@
   const payLabel = () => (payViaCard ? '前往付款（藍新金流）' : '確認付款（測試）');
   const payNote = $('.pay-detail .shop-note');
   const syncPayUi = () => {
-    if (payButton) payButton.textContent = payLabel();
+    if (payButton) { payButton.textContent = payLabel(); payButton.classList.toggle('is-card', payViaCard); } // 信用卡走真的金流：隱藏按鈕下方「（研究模式，不會付款）」
     if (payNote) payNote.textContent = payViaCard
       ? '信用卡將導向藍新金流的付款頁完成付款，本站不會收集卡號。付款成功後會自動回到大廳並入帳。'
       : '金流尚未串接：DEV 按「確認付款（測試）」即視為付款成功並入帳，不會收集卡號、帳密或任何付款資料。';
