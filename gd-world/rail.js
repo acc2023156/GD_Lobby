@@ -29,7 +29,7 @@ nodes.forEach(({x,y},id)=>{
  board.append(tile)
 })
 board.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 2160 2560" preserveAspectRatio="none">'+art+'</svg>')
-const cityLevels={}
+const cityLevels=Object.fromEntries(Family.cities.map((name,i)=>[name,GDW.state.family.levels[i]]))
 for(const [id,name] of stops){
  const city=board.querySelector('[data-city="'+name+'"]')
  const {x,y}=nodes[id]
@@ -52,8 +52,7 @@ function play(){
  board.insertAdjacentHTML('beforeend','<div id="pawn"><i></i></div>')
  document.body.insertAdjacentHTML('beforeend','<header><span></span><button>六都全景</button></header><footer></footer>')
  const pawn=document.querySelector('#pawn'),sprite=pawn.firstChild,bar=document.querySelector('footer'),zoom=document.querySelector('header button')
- zoom.insertAdjacentHTML('beforebegin','<button id="guide">支線試玩</button>')
- document.querySelector('#guide').onclick=guide
+ zoom.id='panorama'
  album.install()
  const saved=nodes[GDW.state.pos]?GDW.state.pos:0
  let current=saved,prev=-1,left=0,overview=false,wood=GDW.state.wood,at=nodes[saved],facing=0
@@ -61,6 +60,17 @@ function play(){
  const hud=document.querySelector('header span')
  const pack=installPack(hud)
  const race=createRace()
+ const top=hud.parentElement
+ top.insertAdjacentHTML('afterbegin','<a class="worldBack" href="../#family" aria-label="返回家族">‹</a>')
+ top.insertAdjacentHTML('beforeend','<button data-gd-audio aria-label="音源">♫</button>')
+ const tools=document.createElement('div')
+ tools.className='mapTools'
+ tools.append(zoom,document.querySelector('#album'),document.querySelector('#satchel'))
+ const district=document.createElement('button')
+ district.textContent='街區'
+ district.onclick=()=>GDWLand.open(Family.cities.indexOf(stops.get(current)))
+ tools.append(district)
+ bar.before(tools)
  livingMap(board,pawn)
  let pan=null,drag=null
  board.onpointerdown=e=>{
@@ -77,7 +87,7 @@ function play(){
  board.onlostpointercapture=()=>drag=null
  function center(){pan=null;drag=null;zoom.textContent='六都全景';camera()}
  let roaming=false
- const spirits=makeSpirits(board,nodes,guest=>{
+ const spirits=makeSpirits(board,nodes,current,guest=>{
   const delta=Math.max(guest.amount,-(guest.currency?Math.max(wallet,0):wood))
   if(guest.currency)wallet+=delta
   else wood+=delta
@@ -106,10 +116,12 @@ function play(){
  race.render(current);race.chip.disabled=!actions.length
  GDW.sync(wood,wallet,current);GDW.busy(!actions.length)
  document.querySelector('#album').disabled=!actions.length
- document.querySelector('#guide').disabled=!actions.length
+
  pack.busy(!actions.length)
 
  pack.paint(wood,left)
+ district.hidden=!stops.has(current)
+ tools.hidden=!actions.some(a=>a[2]==='gdw-roll')
  bar.replaceChildren()
  let note=document.createElement('small');note.textContent=msg;bar.append(note)
  for(const [label,fn,cls] of actions){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(cls)b.className=cls;bar.append(b)}
@@ -121,19 +133,21 @@ function play(){
  // GDW-DEMO-03：擲骰先扣庫存（同一次只扣一顆），旁邊放任務與建設
  let rollOp=null
  const idle=()=>[[GDW.diceLabel(),async()=>{
+ GDW.dayCheck()
  if(rollOp)return
  energyTick()
  if(wallet<=0)return pack.energy()
  rollOp=GDW.newOp('roll')
- if(!GDW.spend(rollOp)){rollOp=null;return}
+ if(!(await GDW.spend(rollOp))){rollOp=null;return}
  GDW.setRerender(null)
  center();roaming=true
  if(overview)zoom.click()
  ui(eventConfig.rolling)
  left=await toss()
  rollOp=null
+ window.GDWSound&&GDWSound.depart()
  next()
- },'gdw-roll'],['任務',GDW.openTasks,'gdw-side'],['🏯 建設',GDW.openBuild,'gdw-side']]
+ },'gdw-roll'],['任務',GDW.openTasks,'gdw-side'],['家族',GDW.openBuild,'gdw-side']]
  GDW.setRerender(()=>ui(msg,idle()))
  ui(msg,idle())}
  function dest(v){
@@ -176,6 +190,7 @@ function play(){
  center()
  const a=nodes[current],b=nodes[v]
  face(angle(a,b));ui('前往'+dest(v)+'　·　'+dirs[facing]+'行')
+ window.GDWSound&&GDWSound.step('train',435)
  let start=performance.now()
  async function frame(t){
  let k=Math.min(1,Math.max(0,(t-start)/435))
@@ -197,7 +212,13 @@ function play(){
  board.querySelector('svg').insertAdjacentHTML('beforeend','<g><path d="M'+b.x+' '+b.y+' L'+tx+' '+ty+'" stroke="#512774" stroke-width="19" stroke-dasharray="15 10"/><path d="M'+b.x+' '+b.y+' L'+tx+' '+ty+'" stroke="#ffdf68" stroke-width="10" stroke-dasharray="15 10"/><circle cx="'+tx+'" cy="'+ty+'" r="54" fill="#fff6d6" stroke="#48257c" stroke-width="8"/><text x="'+tx+'" y="'+(ty+22)+'" text-anchor="middle" font-size="64">'+trip.icon+'</text></g>')
  trip.revealed=true
  }
- return ui('發現隱藏路線！ '+trip.name,[[trip.go,()=>excursion(trip,()=>left?next():ready('回到本島 · 旅程結束'))],['留在本島',next]])
+ const options=[['留在本島',next]]
+ if(wallet>=30&&GDW.state.dice.today.trips<2)options.unshift([trip.go+' · 30 E',()=>{
+  GDW.familyAct('trip')
+  ui('探索 '+trip.name)
+  excursion(trip,()=>left?next():ready('回到本島 · 旅程結束'))
+ }])
+ return ui(trip.name+(options.length===1?' · 能量不足或今日已探索兩次':' · 專用探索骰'),options)
  }
  next()
  }
@@ -205,3 +226,6 @@ function play(){
  }
  face(3);camera();ready(current?'從'+(stops.get(current)||'上次的位置')+'繼續 · 擲骰後選擇路線':'龍虎港出發 · 擲骰後選擇路線')
 }
+
+
+if(playing&&location.search==='?dice')GDW.openTasks()

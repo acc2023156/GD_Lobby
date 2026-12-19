@@ -8,11 +8,12 @@ const goods=[
 ].map(s=>s.split(' '))
 
 function energyInfo(){
- const level=GDWEco.level(GDW.state,GDW.cfg).level
+ const level=GDW.state.family.level
  const cfg=GDW.cfg.energy,rate=cfg.rate
  return {level,rate,cap:cfg.caps[level-1]}
 }
 function energyTick(now=Date.now()){
+ if(GDW.online)return // 線上家族：E 由伺服器每小時回復
  const {rate,cap}=energyInfo(),stamp=GDW.state.energyAt??now
  const hours=Math.floor((now-stamp)/3600000)
  if(hours>0&&wallet<cap)wallet=Math.min(cap,wallet+hours*rate)
@@ -44,6 +45,11 @@ function installPack(hud){
  function pass(id,left){
   if(!sites.has(id)&&!stops.has(id)&&left)return
   const s=stock(),region=regions[id]
+  if(stops.has(id)){
+   const dice=structuredClone(GDW.state.dice)
+   if(!dice.today.visited.includes(region))dice.today.visited.push(region)
+   GDW.patch({dice})
+  }
   GDW.patch({stock:{...s,bags:[...s.bags,region],last:region}})
   GDW.toast('收下 '+cityNames[region]+' 福袋')
   refresh()
@@ -72,27 +78,27 @@ function installPack(hud){
  hud.onclick=energy
  btn.onclick=()=>{
   const d=modal()
-  let r=stock().bags[0]??stock().last
+  let r=stock().bags.length?stock().bags[0]%6:stock().last
   function draw(prize){
-   const s=stock(),total=Object.keys(s.counts).length
-   const bags=i=>s.bags.filter(x=>x===i).length
-   const count=goods[r].filter((_,j)=>s.counts[r*18+j]).length
+   const s=stock(),total=Object.keys(s.seen).length
+   const bags=i=>s.bags.filter(x=>x%6===i).length
+   const count=goods[r].filter((_,j)=>s.seen[r*18+j]).length
    d.innerHTML='<button class="quit" aria-label="關閉">×</button><h2>六都奇物誌</h2><p>已收集 '+total+' / '+goods.flat().length+'　·　'+cityNames[r]+' '+count+'/18</p><menu>'+cityNames.map((n,i)=>'<button aria-pressed="'+(i===r)+'">'+n+(bags(i)?' · '+bags(i):'')+'</button>').join('')+'</menu>'+
    (prize!==undefined?'<p class="prize">'+itemPic(prize)+'獲得 '+goods[r][prize%18]+' × 1</p>':'')+
    (bags(r)?'<button class="unwrap">'+kit(6)+'開啟'+cityNames[r]+'福袋 × '+bags(r)+'</button>':'<p>經過福袋、進站或停在當地地格可收集</p>')+
    '<ul>'+goods[r].map((name,j)=>{
     const id=r*18+j,n=s.counts[id]||0
-    return '<li class="'+(n?'owned':'missing')+'">'+itemPic(id)+name+'<small>× '+n+'</small></li>'
+    return '<li class="'+(s.seen[id]?'owned':'missing')+'">'+itemPic(id)+Family.tiers[Family.tier(id)]+' '+name+'<small>× '+n+'</small></li>'
    }).join('')+'</ul>'
    d.querySelector('.quit').onclick=()=>d.close()
    d.querySelectorAll('menu button').forEach((b,i)=>b.onclick=()=>{r=i;draw()})
    const open=d.querySelector('.unwrap')
    if(open)open.onclick=()=>{
-    const bags=s.bags.slice(),index=bags.indexOf(r)
+    const bags=s.bags.slice(),index=bags.findIndex(x=>x%6===r)
     if(index<0||!open.isConnected)return
     bags.splice(index,1)
-    const id=r*18+Math.floor(Math.random()*18)
-    GDW.patch({stock:{bags,last:r,counts:{...s.counts,[id]:(s.counts[id]||0)+1}}})
+    const id=r*18+(s.bags[index]>=6?12+Math.floor(Math.random()*6):Math.floor(Math.random()*18))
+    GDW.patch({stock:{bags,last:r,seen:{...s.seen,[id]:true},counts:{...s.counts,[id]:(s.counts[id]||0)+1}}})
     refresh();draw(id)
    }
   }

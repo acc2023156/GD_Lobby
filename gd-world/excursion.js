@@ -23,8 +23,8 @@ async function tripCard(trip,event,preview){
  const gain=Math.max(-Math.max(0,wallet),event.delta)
  const effect=(preview?tripCardUI.preview:'')+eventConfig.coin+' '+(gain>0?'+':'')+gain
  const first=album.collect(event.id,1)
- await dealCard(event,trip.name+(first?' · '+albumText.first:''),effect,tripCardUI.action)
- if(!preview)wallet+=gain
+ await dealCard(preview?event:{...event,description:event.description+" 取得特殊福袋！"},trip.name+(first?' · '+albumText.first:''),effect,tripCardUI.action)
+ if(!preview){wallet+=gain;GDW.patch({wallet})}
  return event.title+' · '+effect
 }
 const gate=new Map([[1,0],[35,0],[36,0],[29,1],[31,1],[23,2],[25,2],[11,3],[13,3],[5,4],[7,4]])
@@ -46,7 +46,7 @@ function installTravel(){
 }
 async function toss(){
  const box=document.querySelector('aside'),cube=box.firstChild
- const n=Math.floor(Math.random()*6)+1
+ const n=GDW.takeFace()||Math.floor(Math.random()*6)+1 // 線上：主線點數由伺服器決定
  box.dataset.text=eventConfig.rolling
  box.hidden=false
  cube.style.transition='none'
@@ -127,8 +127,8 @@ function excursion(trip,done,preview=false){
  bar.textContent=(preview?'試玩 · ':'')+'距離終點 '+(total-step)+' 格'
  bar.append(document.createElement('br'))
  if(!preview)energyTick()
- action(preview?'擲骰前進':'擲骰前進 · '+GDW.state.dice.held,async()=>{
- if(!preview&&!GDW.spend(GDW.newOp('trip')))return
+ if(preview||wallet>0)action(preview?'擲骰前進':'擲探索骰',async()=>{
+
  bar.textContent='擲骰中…'
  const count=await toss()
  bar.textContent='擲出 '+count+' 點'
@@ -138,16 +138,20 @@ function excursion(trip,done,preview=false){
   wallet-=power.step
   GDW.patch({wallet})
  }
- step++;show();await delay(500)}
+ step++;show();window.GDWSound&&GDWSound.step(['boat','train','sub','rocket'][trip.bg],880);await delay(950)}
  if(step<total)return turn()
  const event=trip.events[Math.floor(Math.random()*trip.events.length)]
  bar.textContent=eventConfig.finish
  await delay(650)
+ if(!preview){
+  const stock=GDW.state.stock
+  GDW.patch({stock:{...stock,bags:[...stock.bags,6+Family.cities.indexOf(trip.city)]}})
+ }
  await tripCard(trip,event,preview)
  leave()
  })
  if(preview)action('退出',leave)
- else if(wallet<=0||!GDW.state.dice.held||GDW.state.dice.today.used>=GDW.cfg.dice.dailyUse)action('返回本島',leave)
+ else if(wallet<=0)action('能量不足 · 返回本島',leave)
  }
  show();turn()
 }
