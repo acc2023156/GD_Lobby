@@ -33,7 +33,7 @@
   }
   /** 抽卡特效（GSAP＋shop/gd-draw-fx.js）：打開抽卡頁才載入；載入失敗就沒有特效，抽卡照常。 */
   let fxLoad = null;
-  const drawFx = () => (fxLoad ||= loadScript('shop/vendor/gsap-3.15.1.min.js').then(() => loadScript('shop/gd-draw-fx.js?v=20261219b'))
+  const drawFx = () => (fxLoad ||= loadScript('shop/vendor/gsap-3.15.1.min.js').then(() => loadScript('shop/gd-draw-fx.js?v=20261219c'))
     .then(() => { window.GDDrawFx.use({ sfx }); return window.GDDrawFx; }).catch(() => { fxLoad = null; return null; }));
   async function showCard(card, group) { try { const meta = await cardViewer(); window.GDCards.preview(card, meta, group); } catch (e) { toast('卡片載入失敗'); } }
 

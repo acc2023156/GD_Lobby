@@ -10,7 +10,7 @@
   if (window.GDDrawFx || !window.gsap) return;
   const gsap = window.gsap, CODES = ['N', 'R', 'SR', 'SSR', 'UR', 'LR', 'GDR'];
   const COLOR = ['#cfd6e6', '#3b9cf0', '#a066ff', '#ffcf5c', '#ff3157', 'rainbow', 'dragon'];
-  const COVER = [250, 300, 450, 700, 900, 1200, 1600], HOLD = [500, 650, 900, 1200, 1800, 2300, 3000];
+  const COVER = [250, 300, 450, 700, 900, 1200, 1800], HOLD = [500, 650, 900, 1200, 1800, 2300, 4600];
   const FILL = { rainbow: 'conic-gradient(#ff5f6d,#ffc371,#f9f871,#5dffb0,#4fc3ff,#b07bff,#ff5fc8,#ff5f6d)', dragon: 'linear-gradient(160deg,#ffe9a0,#ff9c32 35%,#d8261c 70%,#ffd166)' };
   gsap.ticker.lagSmoothing(0); // 照實際時間播：畫面更新慢時也跟觀看器的翻牌、換卡同步
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -97,6 +97,9 @@
   }
 
   // ---------- 共用零件 ----------
+  const art = {};
+  /** 先畫好、重複使用的小圖。 */
+  function sprite(name, w, h, paint) { if (!art[name]) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); art[name] = c; } return art[name]; }
   /** 一群粒子：init(i) 給初始狀態，draw(g, p) 畫一顆（已移到位置並旋轉）。 */
   function particles(n, init, draw, back) {
     const ps = Array.from({ length: tier === 2 ? Math.ceil(n / 2) : n }, (_, i) => ({ vx: 0, vy: 0, g: 0, drag: 1, life: 1, decay: .015, rot: rnd(0, TAU), vr: 0, wait: 0, sway: 0, ...init(i) }));
@@ -167,17 +170,24 @@
       g.strokeStyle = '#fff9'; g.lineWidth = .8; g.beginPath(); g.moveTo(0, -s); g.lineTo(0, s); g.stroke();
     });
   }
-  // ---------- SSR：金箔飄落；GDR：龍鱗 ----------
-  function foil(n, scale) {
-    const { cx, cy, w, h } = sc;
-    particles(n, () => ({ x: cx + rnd(-.75, .75) * w, y: cy - h * rnd(.5, .85), vy: rnd(.6, 2.6), sway: rnd(.3, 1.1), vr: rnd(-.03, .03), decay: rnd(.005, .009), wait: rnd(0, .5), s: rnd(5, 12), spin: rnd(3, 7), ph: rnd(0, TAU) }),
-      (g, p, t) => {
-        const c = Math.cos(t * p.spin + p.ph); g.scale(1, Math.max(.12, Math.abs(c))); // 薄片翻轉：亮面、暗面交替
-        g.fillStyle = scale ? (c > 0 ? '#ffcf5c' : '#c4321c') : c > .6 ? '#fff6cf' : c > 0 ? '#ffd166' : '#b8791f';
-        g.beginPath(); const s = p.s;
-        if (scale) { g.moveTo(-s * .7, -s * .5); g.quadraticCurveTo(0, -s, s * .7, -s * .5); g.quadraticCurveTo(s * .7, s * .5, 0, s); g.quadraticCurveTo(-s * .7, s * .5, -s * .7, -s * .5); } else { g.moveTo(-s, -s * .5); g.lineTo(s * .3, -s * .8); g.lineTo(s, s * .2); g.lineTo(-s * .2, s * .8); }
-        g.fill();
-      });
+  // ---------- SSR：金箔飄落；GDR：金紅箔片 ----------
+  /** 一片箔紙翻一圈的 12 個角度：厚薄、捲曲、受光都不同，依序播放就有立體翻轉與反光。 */
+  function foilArt(red) {
+    const hue = red ? 6 : 43, sat = red ? 85 : 95, base = red ? 42 : 56;
+    return Array.from({ length: 12 }, (_, k) => sprite(`foil${red ? 'r' : 'g'}${k}`, 40, 40, (g) => {
+      const a = k / 12 * TAU, face = Math.cos(a), bend = Math.sin(a) * 8, H = Math.max(1.6, Math.abs(face) * 11), lit = face > 0 ? base + face * 20 : base - 22; // 背面較暗
+      g.translate(20, 20); g.beginPath(); g.moveTo(-13, -H + bend * .3); g.quadraticCurveTo(0, -H - bend, 13, -H + bend * .3); g.lineTo(13, H + bend * .3); g.quadraticCurveTo(0, H - bend, -13, H + bend * .3); g.closePath();
+      const f = g.createLinearGradient(-13, -H, 13, H), c = (l) => `hsl(${hue},${sat}%,${Math.max(14, Math.min(96, l))}%)`, hot = .5 + Math.sin(a) * .38;
+      f.addColorStop(0, c(lit - 20)); f.addColorStop(Math.max(.05, hot - .16), c(lit)); f.addColorStop(hot, c(lit + (face > 0 ? 34 : 14))); f.addColorStop(Math.min(.95, hot + .16), c(lit)); f.addColorStop(1, c(lit - 26));
+      g.fillStyle = f; g.fill(); g.strokeStyle = c(lit + 24); g.lineWidth = .9; g.stroke();
+    }));
+  }
+  function foil(n, mixed, wait = 0) {
+    const { cx, cy, w, h } = sc, gold = foilArt(false), red = mixed ? foilArt(true) : gold;
+    particles(n, (i) => {
+      const z = rnd(.55, 1.25); // 遠近：近的大而快，遠的小而慢
+      return { x: cx + rnd(-.8, .8) * w, y: cy - h * rnd(.5, .95), vy: rnd(.9, 2.1) * z, sway: rnd(.3, 1) * z, vr: rnd(-.025, .025), decay: rnd(.0045, .008), wait: wait + rnd(0, .7), s: rnd(7, 11.5) * z, spin: rnd(9, 20), ph: rnd(0, 12), art: i % 3 ? gold : red };
+    }, (g, p, t) => g.drawImage(p.art[(t * p.spin + p.ph | 0) % 12], -p.s / 2, -p.s / 2, p.s, p.s));
   }
   // ---------- UR：火焰從中央燒開卡背 ----------
   function noise(w, h) { // 兩層平滑亂數
@@ -267,69 +277,108 @@
   // ---------- GDR：金龍 ----------
   /** 龍頭與龍身鱗片（取自 GD Fishing／財神老虎機的金龍美術）：龍身是左右可接的長條，切成薄片沿路徑貼上，整條龍可以自由彎曲。 */
   const pic = (name) => { const i = new Image(); i.decoding = 'async'; i.src = `shop/fx/${name}.webp?v=20261219b`; return i; };
-  const HEAD = pic('dragon-head'), BODY = pic('dragon-body'), art = {};
-  function sprite(name, w, h, paint) { if (!art[name]) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); art[name] = c; } return art[name]; }
+  const HEAD = pic('dragon-head'), BODY = pic('dragon-body');
   const halo = () => sprite('halo', 128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#ffb43c88'); r.addColorStop(.45, '#ff6a1c3a'); r.addColorStop(1, '#ff3a0000'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
   const fin = () => sprite('fin', 60, 60, (g) => { // 背鰭：紅底金邊，往尾巴方向彎
     const r = g.createLinearGradient(0, 0, 0, 60); r.addColorStop(0, '#ff5a2c'); r.addColorStop(1, '#8d0d0d'); g.beginPath(); g.moveTo(56, 58); g.quadraticCurveTo(46, 18, 6, 4); g.quadraticCurveTo(24, 26, 14, 58); g.closePath(); g.fillStyle = r; g.fill();
     const e = g.createLinearGradient(0, 0, 60, 60); e.addColorStop(0, '#fff0a0'); e.addColorStop(.5, '#f5a91e'); e.addColorStop(1, '#a85a10'); g.strokeStyle = e; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke();
   });
   const ready = (i) => i.complete && i.naturalWidth;
-  /** 畫龍：path(s) 給位置 {x,y,z}（z<0 在卡片後面），st.s 是龍頭位置；len＝身長（路徑單位）、px＝路徑 1 單位的長度、size＝龍身半徑。 */
-  function dragon(path, st, len, px, size) {
-    const step = tier === 3 ? 4 : 7, n = Math.round(len * px / step), bh = 120, bw = 280, k = bh / (size * 2); // k＝材質像素／畫面像素
-    const at = (i) => { const s = st.s - i / n * len, p = path(s), q = path(s + .003); return { s, x: p.x, y: p.y, z: p.z ?? 1, a: Math.atan2(q.y - p.y, q.x - p.x) }; };
-    const thick = (i) => { const t = i / n; return size * Math.min(1, .8 + i * step / size * .1) * (1 - Math.max(0, (t - .35) / .65) ** 1.5 * .78); };
+  /**
+   * 整段飛行路線（同一條龍從頭飛到尾，不中斷）：
+   * 畫面下方進場 → 繞卡兩圈 → 從卡片後面往下飛出畫面 → 折返，由下往上衝過卡面 → 整條飛出上方。
+   * 回傳每 3px 一點的 {x,y,z,k}；z<0 在卡片後面，k＝粗細。
+   */
+  function flight(len) {
+    const { cx, cy, w, h, vw, vh } = sc, R = Math.min(w * .6, vw * .42), raw = [], TURN = 2.5, a0 = Math.PI / 2, marks = {};
+    const orbit = (u) => { const a = a0 + u * TAU; return { x: cx + Math.cos(a) * R, y: cy + h * (.4 - u * .27) + Math.sin(a) * h * .14, z: Math.sin(a), k: .84 }; };
+    const curve = (p0, p1, p2, p3, n, z, k0, k1) => { for (let i = 0; i < n; i++) { const t = i / n, m = 1 - t, b = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t], f = (c) => p0[c] * b[0] + p1[c] * b[1] + p2[c] * b[2] + p3[c] * b[3]; raw.push({ x: f('x'), y: f('y'), z, k: k0 + (k1 - k0) * t }); } };
+    const P = (x, y) => ({ x, y }), o0 = orbit(0), oe = orbit(TURN - .5); // 結束在卡片後方
+    curve(P(cx + R * 1.1, vh + 90), P(cx + R * 1.3, vh - 40), P(cx + R * .8, o0.y), o0, 60, 1, .84, .84);
+    for (let u = 0; u < TURN - .5; u += .004) raw.push(orbit(u));
+    const ex = P(cx - w * .1, vh + 110); // 卡片後面往下離場
+    marks.orbit = raw.length;
+    curve(oe, P(oe.x + R * 1.1, oe.y), P(cx + w * .34, cy + h * .45), ex, 110, -1, .84, 1);
+    curve(ex, P(cx - w * .3, vh + 230), P(cx, vh + 230), P(cx, vh + 110), 60, 1, 1, 1.08);
+    marks.rise = raw.length;
+    for (let d = 0; d < vh + 220 + len; d += 4) raw.push({ x: cx + Math.sin(d / 105) * w * .27 * Math.min(1, d / 160), y: vh + 110 - d, z: 1, k: 1.08 });
+    // 換成等距的點
+    const pts = [raw[0]], at = {}; let acc = 0, last = raw[0];
+    raw.forEach((q, i) => {
+      if (i === marks.orbit) at.orbit = pts.length * 3; if (i === marks.rise) at.rise = pts.length * 3;
+      if (!i) return; const D = Math.hypot(q.x - last.x, q.y - last.y); let s = 3 - acc;
+      for (; s <= D; s += 3) { const t = s / D; pts.push({ x: last.x + (q.x - last.x) * t, y: last.y + (q.y - last.y) * t, z: last.z + (q.z - last.z) * t, k: last.k + (q.k - last.k) * t }); }
+      acc = (acc + D) % 3; last = q;
+    });
+    pts.forEach((p, i) => { const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)]; p.a = Math.atan2(b.y - a.y, b.x - a.x); });
+    return { pts, end: (pts.length - 1) * 3, ...at, hit: at.rise + 110 + (vh - cy), len };
+  }
+  /** 畫龍：st.d＝龍頭已飛的距離（px）；龍身是長條鱗片，切成薄片沿路線貼上。背鰭固定在同一側，轉彎時不會翻面。 */
+  function dragon(fl, st, size) {
+    const step = tier === 3 ? 4 : 6, n = Math.round(fl.len / step), bh = 120, bw = 280, k = bh / (size * 2), m = size * 3;
+    const thick = (i) => size * Math.min(1, .8 + i * step / size * .1) * (1 - Math.max(0, (i / n - .6) / .4) ** 1.4 * .8);
     for (const back of [true, false]) add((g) => {
       if (st.done) return false;
       if (!ready(HEAD) || !ready(BODY)) return true;
-      const pts = []; for (let i = 0; i <= n; i++) { const p = at(i); if (p.s >= (st.from ?? -1e9)) pts.push({ ...p, i, r: thick(i) * (1 + (p.z === 1 ? 0 : p.z * .14)) }); }
-      const shown = pts.filter((p) => p.z < 0 === back); if (!shown.length) return true;
-      g.globalAlpha = st.a; g.globalCompositeOperation = 'lighter'; const hl = halo(), gap = tier === 3 ? 9 : 14;
-      for (const p of shown) if (p.i % gap === 0) { const r = p.r * 3; g.drawImage(hl, p.x - r, p.y - r, r * 2, r * 2); }
+      const shown = [];
+      for (let i = 0; i <= n; i++) {
+        const d = st.d - i * step; if (d < 0) break;
+        const p = fl.pts[Math.min(fl.pts.length - 1, d / 3 | 0)];
+        if ((back ? p.z > .16 : p.z < 0) || p.x < -m || p.x > sc.vw + m || p.y < -m || p.y > sc.vh + m) continue;
+        shown.push({ x: p.x, y: p.y, a: p.a, i, r: thick(i) * p.k * (1 + (p.z === 1 ? 0 : p.z * .14)) });
+      }
+      if (!shown.length) return true;
+      g.globalCompositeOperation = 'lighter'; const hl = halo(), gap = tier === 3 ? 10 : 12;
+      for (const p of shown) if (p.i % gap === 0) { const r = p.r * 2.8; g.drawImage(hl, p.x - r, p.y - r, r * 2, r * 2); }
       g.globalCompositeOperation = 'source-over';
       const each = Math.max(1, Math.round(size * .62 / step)), f = fin();
       for (let j = shown.length - 1; j >= 0; j--) {
-        const p = shown[j], r = p.r, up = Math.cos(p.a) < 0 ? -1 : 1;
-        g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, up);
+        const p = shown[j], r = p.r;
+        g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, -1);
         if (p.i === n) { for (const d of [-.5, 0, .5]) { g.save(); g.rotate(d); g.drawImage(f, -size * 1.25, -size * .4, size * 1.4, size * .8); g.restore(); } } // 尾羽
         if (p.i % each === 0) g.drawImage(f, -r * .75, -r * 1.62, r * 1.15, r * 1.15);
-        const w = step * k * 1.9, sx = ((bw - p.i * step * k) % (bw - w) + (bw - w)) % (bw - w);
-        g.drawImage(BODY, sx, 0, w, bh, -step * .95, -r, step * 1.9, r * 2);
-        if (p.i === 0) { const hw = size * 5.7, hh = hw * 300 / 435; g.shadowColor = '#000a'; g.shadowBlur = 10; g.drawImage(HEAD, -hw * .34, -hh * .62, hw, hh); }
+        const sw = step * k * 1.9, sx = ((bw - p.i * step * k) % (bw - sw) + (bw - sw)) % (bw - sw);
+        g.drawImage(BODY, sx, 0, sw, bh, -step * .95, -r, step * 1.9, r * 2);
+        if (p.i === 0) { const hw = r / .8 * 5.7, hh = hw * 300 / 435; g.shadowColor = '#000a'; g.shadowBlur = 10; g.drawImage(HEAD, -hw * .34, -hh * .62, hw, hh); }
         g.restore();
       }
       return true;
     }, back);
   }
   /** 龍經過時沿路灑下的火星。 */
-  function trail(path, st, sec, n, spread) {
-    const ps = Array.from({ length: tier === 3 ? n : n >> 1 }, () => ({ at: rnd(0, sec), life: 0 }));
+  function trail(fl, st, n, spread) {
+    const ps = Array.from({ length: tier === 3 ? n : n >> 1 }, () => ({ wait: rnd(0, 1.2), life: 0 }));
     add((g, t, f) => {
-      if (t > sec + 1.2) return false;
+      if (st.done) return false;
       g.globalCompositeOperation = 'lighter';
       for (const p of ps) {
-        if (!p.on) { if (t < p.at) continue; const q = path(st.s - rnd(0, .12)); Object.assign(p, { on: 1, life: 1, x: q.x + rnd(-spread, spread), y: q.y + rnd(-spread, spread), vx: rnd(-.6, .6), vy: rnd(-.4, .9), s: rnd(1.2, 3.2) }); }
+        if (p.life <= 0) { // 用完就在龍身附近重新生成
+          if (t < p.wait) continue;
+          const q = fl.pts[Math.min(fl.pts.length - 1, Math.max(0, st.d - rnd(0, fl.len * .7)) / 3 | 0)]; if (q.z < 0 || q.y < 0 || q.y > sc.vh) continue;
+          Object.assign(p, { life: 1, x: q.x + rnd(-spread, spread), y: q.y + rnd(-spread, spread), vx: rnd(-.6, .6), vy: rnd(-.4, .9), s: rnd(1, 2.8), wait: t + rnd(.7, 1.6) });
+        }
         p.life -= .018 * f; if (p.life <= 0) continue;
         p.x += p.vx * f; p.y += p.vy * f; p.vy += .02 * f; g.globalAlpha = p.life; g.fillStyle = p.life > .5 ? '#ffe6a0' : '#ff8a2c'; g.beginPath(); g.arc(p.x, p.y, p.s * p.life + .3, 0, TAU); g.fill();
       }
       return true;
     });
   }
-  function dragonOrbit(t, sec) {
-    const { cx, cy, w, h, vw } = sc, R = Math.min(w * .6, vw * .42), st = { s: -.05, a: 0, from: -.05 };
-    const path = (s) => { const a = Math.PI * .75 + s * TAU; return { x: cx + Math.cos(a) * R, y: cy + h * (.42 - s * .34) + Math.sin(a) * h * .15, z: Math.sin(a) }; };
-    dragon(path, st, .62, R * 4.9, w * .1);
-    trail(path, st, sec, 60, w * .06);
-    t.to(st, { a: 1, duration: .25 }, sec * .15).to(st, { s: 2.1, duration: sec * .85, ease: 'power1.in' }, sec * .15); // 越繞越快
-    sc.orbit = st;
+  const FLIP = .26; // 蓋牌結束到翻開通知之間，龍繼續飛不停頓
+  function dragonStart() {
+    const fl = flight(sc.h * 4.2), st = { d: 0 }; // 龍身約卡片高度的 4.2 倍
+    dragon(fl, st, sc.w * .115); trail(fl, st, 80, sc.w * .09);
+    return (sc.dragon = { fl, st });
   }
+  function dragonOrbit(t, sec) {
+    const { fl, st } = dragonStart();
+    t.to(st, { d: fl.orbit, duration: sec + FLIP, ease: (x) => x * (.55 + .45 * x) }, 0); // 越繞越快
+  }
+  /** 翻開後接著飛完；回傳龍頭衝過卡片中央、整條離開的時間（秒）。 */
   function dragonRise(t) {
-    const { cx, w, h, vh } = sc, st = { s: 0, a: 1 }, run = vh + h * 2.1;
-    const path = (s) => ({ x: cx + Math.sin(s * 8.5) * w * .24, y: vh + h * .3 - s * run });
-    dragon(path, st, h * 1.5 / run, run, w * .125);
-    trail(path, st, .95, 90, w * .12);
-    t.to(st, { s: 1, duration: 1.15, ease: 'power1.in', onComplete: () => { st.done = true; } }, 0);
+    const { fl, st } = sc.dragon || dragonStart(), from = st.d, rest = fl.end - from, sec = Math.min(3.2, rest / 1450), ease = (x) => x * (1.3 - .3 * x);
+    t.to(st, { d: fl.end, duration: sec, ease, onComplete: () => { st.done = true; } }, 0);
+    let hit = 0; while (hit < 1 && from + rest * ease(hit) < fl.hit) hit += .01;
+    return { hit: hit * sec, sec };
   }
 
   // ---------- 對外：蓋牌、翻開 ----------
@@ -351,7 +400,7 @@
   /** f：{ lv, color, name, pity, song, symbol:{ glyph, to, text } } */
   function reveal(el, f) {
     scene(el); const t = timeline(), { lv, color } = f, still = calm();
-    live.filter((x) => x !== t).forEach((x) => x.kill()); if (sc.orbit) sc.orbit.done = true;
+    live.filter((x) => x !== t).forEach((x) => x.kill());
     gsap.set(el, { clearProps: 'transform' }); sc.viewer.classList.remove('gdx-dark');
     if (f.pity) { const d = put('gdx-pity', sc.cx - sc.w / 2 - 8, sc.cy - sc.h / 2 + 10); d.textContent = '保底'; if (!still) t.fromTo(d, { x: -30, opacity: 0 }, { x: 0, opacity: 1, duration: .3, ease: 'back.out(2)' }, .1); }
     if (f.symbol) return fly(t, f.symbol);
@@ -362,12 +411,13 @@
     if (lv === 0) ring('#aab3c6', 3, .4);
     if (lv === 1) { glow(t, .9, 0); sweep(t, '#3b9cf0', .5); }
     if (lv === 2) { glow(t, 1, .25); shards(); }
-    if (lv === 3) { glow(t, 1, .4); sweep(t, '#ffcf5c', .6); foil(40); }
+    if (lv === 3) { glow(t, 1, .4); sweep(t, '#ffcf5c', .6); foil(64); }
     if (lv === 4) { glow(t, 1, .5); burn(t); shake(t, 5, .78); stamp(t, f.name, '', .6, 1.05); dim(t, .35, .6, .7); }
     if (lv === 5) { glow(t, 1, .55); aurora(t); dim(t, .72, .4); stamp(t, f.name, 'lr', .9, 1.2); }
     if (lv === 6) {
-      glow(t, 1, .7); dragonRise(t); ring(solid(color), 8, .8, .25); foil(54, true); shake(t, 6, .3); dim(t, .5, .6, .8); stamp(t, f.name, 'dragon', 1.15, 2.1);
-      t.to(sc.stage, { y: -6, duration: .8, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 1.3); // 緩緩浮動
+const { hit, sec } = dragonRise(t); // 衝過卡面的瞬間才爆發
+      glow(t, 1, .7); ring(solid(color), 8, .8, hit); foil(90, true, hit); shake(t, 6, hit); dim(t, .5, .6, sec * .7); stamp(t, f.name, 'dragon', sec * .9, sec * .9 + 1);
+      t.to(sc.stage, { y: -6, duration: .7, ease: 'sine.inOut', yoyo: true, repeat: 1 }, sec); // 緩緩浮動
     }
   }
   function fly(t, s) {
