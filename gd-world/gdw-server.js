@@ -67,12 +67,13 @@ window.GDWServer = (() => {
       case 'goods': return ['donate-goods', { keep: f.keep }]
       case 'target': return ['target', { city: n }]
       case 'delegate': return ['delegate', { on: !f.delegate }]
-      case 'upgrade': return ['upgrade', {}]
+      // 帶畫面看到的城市與等級：族長剛換目標、族友剛升級時，舊請求不會扣到別的工程
+      case 'upgrade': return ['upgrade', { city: f.target, level: f.levels[f.target] }]
       case 'role': throw Error('線上試玩以家族實際職位為準')
       case 'craft': throw Error('線上試玩暫不開放製作')
       default: return null // keep／reserve 等本機偏好；支線（trip）在本機扣 E，閒置時回報消耗
     }
   }
 
-  return { get online() { return online }, get remote() { return remote }, get why() { return why }, start, refresh, act, apply, route, key }
+  return { get online() { return online }, get remote() { return remote }, get why() { return why }, start, refresh, get: (path) => req(path), act, apply, route, key }
 })()

@@ -66,6 +66,10 @@ function play(){
  const tools=document.createElement('div')
  tools.className='mapTools'
  tools.append(zoom,document.querySelector('#album'),document.querySelector('#satchel'))
+ const district=document.createElement('button')
+ district.textContent='街區'
+ district.onclick=()=>GDWLand.open(Family.cities.indexOf(stops.get(current)))
+ tools.append(district)
  bar.before(tools)
  livingMap(board,pawn)
  let pan=null,drag=null
@@ -116,6 +120,7 @@ function play(){
  pack.busy(!actions.length)
 
  pack.paint(wood,left)
+ district.hidden=!stops.has(current)
  tools.hidden=!actions.some(a=>a[2]==='gdw-roll')
  bar.replaceChildren()
  let note=document.createElement('small');note.textContent=msg;bar.append(note)
