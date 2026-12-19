@@ -41,6 +41,8 @@
 
   const css = `
 .payment-demo.is-card:after{display:none}
+.pay-detail h3{color:#ffe1a2}
+.pay-detail .shop-note{color:#4a3526}
 .shop-balance>b:first-of-type{margin-left:auto}.shop-balance>b+b{color:#7ad8ff;margin-left:14px}
 .gds-tabs{display:flex;gap:6px;margin:12px 16px 0}.shop-card:has([data-shop-page="methods"].active) .gds-tabs,.shop-card:has([data-shop-page="payment"].active) .gds-tabs{display:none}.gds-tabs button{flex:1;min-width:0;border:1px solid #4e578c;background:#111838;color:#aeb8e8;border-radius:999px;padding:8px 4px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}
 .gds-tabs button.on{background:linear-gradient(100deg,#783dff,#ff3d9e);color:#fff;border-color:#ff6ec7}
@@ -286,6 +288,8 @@
       : '金流尚未串接：DEV 按「確認付款（測試）」即視為付款成功並入帳，不會收集卡號、帳密或任何付款資料。';
   };
   syncPayUi();
+  // 從藍新按瀏覽器「上一頁」回來（頁面由快取還原）：按鈕恢復可按，才能重新付款
+  addEventListener('pageshow', (e) => { if (e.persisted && payButton && payViaCard && order) { payButton.disabled = false; payButton.textContent = payLabel(); } });
   /** 把後端給的付款欄位組成表單 POST 到藍新（payment.url）；離開本頁。 */
   const goNewebpay = (payment) => {
     const f = document.createElement('form');
