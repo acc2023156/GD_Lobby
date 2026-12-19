@@ -88,7 +88,7 @@ function guestCard(entry,amount){
  const delta=(entry.currency?cfg.coin:cfg.unit)+' '+(amount>0?'+':'')+amount
  return dealCard({...entry,description:amount?entry.description:entry.empty},entry.name+'卡'+(first?' · '+albumText.first:''),delta+' · 同行 '+cfg.follow+' 格',cfg.resume)
 }
-function dealCard(entry,label,effect,action){
+function dealCard(entry,label,effect,action,side){
  const card=document.createElement('dialog')
  card.className='travelCard'
  card.innerHTML='<small></small><figure></figure><h2></h2><p></p><strong></strong><button></button>'
@@ -115,6 +115,11 @@ function dealCard(entry,label,effect,action){
  copy.textContent=entry.description
  gain.textContent=effect
  button.textContent=action
+ if(side){ // 次要按鈕：不關卡片，回來後照原旅程繼續
+  const more=document.createElement('button')
+  more.className='side';more.textContent=side[0];more.onclick=side[1]
+  card.append(more)
+ }
  document.body.append(card)
  return new Promise(resolve=>{
  card.onclose=()=>{card.remove();resolve(entry)}

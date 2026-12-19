@@ -25,7 +25,7 @@ async function visitCity(city,left){
  const extra=Math.random()<cfg.chance
  const action=left?cfg.continue:cfg.leave
  const signed=n=>n>0?'+'+n:String(n)
- await dealCard(local,city+' · '+cfg.arrive,eventConfig.unit+' '+signed(local.wood),extra?cfg.discover:action)
+ await dealCard(local,city+' · '+cfg.arrive,eventConfig.unit+' '+signed(local.wood),extra?cfg.discover:action,['逛逛'+city+'街區',()=>GDWLand.open(Family.cities.indexOf(city))])
  if(extra){
   const first=album.collect(city)
   const amount=Math.max(-Math.max(0,wallet),myth.delta)

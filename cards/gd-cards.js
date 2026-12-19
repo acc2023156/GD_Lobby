@@ -19,6 +19,7 @@
  */
 (() => {
   'use strict';
+  const SCRIPT_SRC = (document.currentScript && document.currentScript.src) || location.href;
   if (window.GDCards) return;
 
   /** 卡冊資料全部來自後台（GDBO GET /cards、/me/cards 的 meta）：系列、稀有度（名稱與配色）、效果組合。這裡只有後台資料缺漏時的備用值。 */
@@ -315,7 +316,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const box = h('div', 'gdc-songbox'), el = h('div', 'gdc-song gdc-sym');
     if (c.img) { const g = h('div', 'gdc-glyph img'), im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = c.img; g.append(im); el.append(g); }
     else el.append(h('div', 'gdc-glyph', c.glyph || '★'));
-    if (!thumb) el.append(h('b', '', c.name), h('small', '', `充能 +${fmt(c.charge || 0)}`));
+    if (!thumb) el.append(h('b', '', c.name), h('small', '', c.material ? '材料卡・餵卡加經驗' : `充能 +${fmt(c.charge || 0)}`));
     box.append(el); return box;
   }
   async function faceArt(card, opts = {}) {
@@ -328,7 +329,16 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
 
   // ---------- 卡冊 ----------
   let root = null, cards = [], opts = {}, toastEl = null, toastT = 0, styleEl = null;
-  function ensureStyle() { if (!styleEl) { styleEl = h('style'); styleEl.id = 'gdc-style'; styleEl.textContent = CSS; document.head.append(styleEl); } }
+  /** AKQJ 材料卡庫存（GET /me/cards 的 materials） */
+  let mats = [];
+  /** 上場槽位、五福臨門（GET /me/cards 的 slots／blessings） */
+  let slots = null, bless = null;
+  const hhmm = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const cooling = (c) => !!(c.cooldownUntil && Date.parse(c.cooldownUntil) > Date.now());
+  const EXCL = { RANK: '排行榜專屬', FAMILY: '家族專屬', GLORY: '賽季限定' };
+  // 卡片檢視背景：跟著腳本位置找圖（後台從大廳網域載入也找得到）
+  const STAGE = (() => { try { return new URL('stage.webp', SCRIPT_SRC).href; } catch { return ''; } })();
+  function ensureStyle() { if (!styleEl) { styleEl = h('style'); styleEl.id = 'gdc-style'; styleEl.textContent = CSS + (STAGE ? `.gdc-viewer{background:#0a0814 url("${STAGE}") center/auto 100% no-repeat}` : ''); document.head.append(styleEl); } }
   function toast(m) {
     if (!toastEl) { toastEl = h('div', 'gdc-toast'); document.body.append(toastEl); }
     toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 1600);
@@ -346,6 +356,17 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const top = h('div', 'gdc-top'); top.append(h('span', 'gdc-title', opts.title || '金龍俱樂部・GD 卡冊'), h('span', 'gdc-count', `已收集 ${owned.length}/${total}`));
     const sub = h('div', 'gdc-sub'); const bar = h('div', 'gdc-bar'), fill = h('i'); bar.append(fill);
     const pw = h('span'); pw.append('總戰力 ', h('b', '', fmt(power))); sub.append(bar, pw);
+    // 上場槽位、五福臨門、本期主題卡
+    const meta = h('div', 'gdc-meta');
+    meta.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px;color:#e9d9b0;margin:4px 2px 6px';
+    if (slots) meta.append(h('span', '', `上場 ${slots.used}/${slots.total} 張`));
+    if (bless) {
+      const five = h('span'); five.title = `財吉福運祿五種屬性都有：福／運／祿效果 +${bless.bonusPct}%`;
+      five.append(bless.complete ? '五福臨門 ✓ ' : '五福 ');
+      for (const a of bless.attrs) { const x = h('b', '', a.attr); x.style.cssText = `margin-right:2px;color:${a.owned ? '#ffd166' : '#6b6255'}`; five.append(x); }
+      meta.append(five);
+      if (bless.themeName) { const t = h('span', '', `本期主題：${bless.themeName} 卡 ×${1 + bless.themeBonusPct / 100}`); t.title = '本期主題機台的卡，福／運／祿效果加成'; meta.append(t); }
+    }
     const shelf = h('div', 'gdc-shelf');
     // 已收集的排前面，其餘照後台順序（系列、編號）
     const order = [...cards].sort((x, y) => y.owned - x.owned);
@@ -357,7 +378,13 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
       if (c.owned) faceArt(c, { scale: .26, thumb: true }).then((el) => art.prepend(el));
       else { art.innerHTML = backSVG(cw, ch); art.append(h('div', 'gdc-lock', '🔒')); }
       if (c.inUse) art.append(h('div', 'gdc-inuse', '免費投注中'));
+      else if (cooling(c)) { const cd = h('div', 'gdc-inuse', '冷卻中'); cd.style.background = 'rgba(40,60,110,.82)'; art.append(cd); }
+      // 專屬卡、本期主題卡
+      const tag = c.exclusive ? EXCL[c.exclusive] : c.theme ? '主題 ×1.5' : '';
+      if (tag) { const tb = h('span', 'gdc-attr', tag); tb.style.cssText = `position:absolute;right:4px;top:4px;padding:1px 5px;border-radius:8px;font-size:9px;font-weight:700;background:${c.exclusive ? 'rgba(120,20,120,.85)' : 'rgba(150,60,0,.85)'};color:#fff`; art.append(tb); }
       art.append(rarBadge(c.rarity));
+      // 屬性（財吉福運祿 小中大）：未收集也顯示，方便玩家找目標卡
+      if (c.attrName) { const ab = h('span', 'gdc-attr', c.attrName); ab.title = c.attrEffect || ''; ab.style.cssText = 'position:absolute;left:4px;top:4px;padding:1px 5px;border-radius:8px;font-size:10px;font-weight:700;background:rgba(0,0,0,.62);color:#ffd166;border:1px solid rgba(255,209,102,.6)'; art.append(ab); }
       b.append(art, h('div', 'gdc-name', c.owned ? c.name : c.code));
       b.onclick = () => {
         if (c.owned) return openViewer(c, order.filter((x) => x.owned), { freeBet: true });
@@ -366,7 +393,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
       };
       shelf.append(b);
     }
-    root.append(top, sub, shelf);
+    root.append(top, sub, meta, shelf);
     requestAnimationFrame(() => { fill.style.width = (total ? owned.length / total * 100 : 0) + '%'; });
   }
 
@@ -389,7 +416,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     v.innerHTML = `<div class="gdc-vhead"><span class="gdc-rar" data-k="rar"></span><span class="gdc-vt" data-k="name"></span><span class="gdc-vcat" data-k="cat"></span><span class="gdc-vpow" data-k="vpow"><small>戰鬥力</small><span data-k="pow"></span></span><button type="button" class="gdc-skip" data-k="skip" hidden>跳過</button><button class="gdc-x" data-k="close" aria-label="關閉">✕</button></div>
 <div class="gdc-stage" data-k="stage"><button type="button" class="gdc-nav prev" data-k="prev" aria-label="上一張" hidden>‹</button><button type="button" class="gdc-nav next" data-k="next" aria-label="下一張" hidden>›</button><div class="gdc-card" data-k="card"><div class="gdc-body"><div class="gdc-face front" data-k="front"><div class="gdc-shine"></div><div class="gdc-glare"></div></div><div class="gdc-face back" data-k="back">${backSVG()}<div class="gdc-shine"></div><div class="gdc-glare"></div></div></div></div></div>
 <div class="gdc-panel">
-<div class="gdc-prow" data-k="userow" hidden><button type="button" class="gdc-use" data-k="use"></button><span class="gdc-left" data-k="left"></span></div>
+<div class="gdc-prow" data-k="userow" hidden><button type="button" class="gdc-use" data-k="use"></button><span class="gdc-left" data-k="left"></span></div><div class="gdc-prow" data-k="growrow" hidden><span class="gdc-left" data-k="grow"></span><button type="button" class="gdc-use off" data-k="star">升星</button><button type="button" class="gdc-use off" data-k="lvl">升級</button></div><div class="gdc-prow" data-k="matrow" hidden><span class="gdc-left" data-k="mat"></span><span data-k="matbtns" style="display:flex;gap:6px"></span></div>
 <div class="gdc-prow"><div class="gdc-zoom"><button type="button" data-k="zm" aria-label="縮小">−</button><input data-k="zoom" type="range" min="50" max="150" value="100" aria-label="縮放"><button type="button" data-k="zp" aria-label="放大">＋</button><output data-k="zout">100%</output></div></div>
 <div class="gdc-prow"><button type="button" class="primary" data-k="flip">⟲ 翻面</button><button type="button" data-k="reset">歸位</button><span class="gdc-count" data-k="idx"></span></div>
 <div class="gdc-hint">拖曳卡片翻轉・在卡片外左右滑動換下一張・雙指／滾輪縮放</div></div>`;
@@ -398,7 +425,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     document.body.append(v);
     const { stage, card } = V;
     q('close').onclick = closeViewer;
-    q('skip').onclick = closeViewer;
+    q('skip').onclick = skip;
     stage.addEventListener('pointerdown', (e) => {
       askGyro();
       if (e.target.closest('.gdc-nav')) return;
@@ -437,6 +464,8 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     q('prev').onclick = () => step(-1);
     q('next').onclick = () => step(1);
     q('use').onclick = useCard;
+    q('star').onclick = () => grow('star-up');
+    q('lvl').onclick = () => grow('level-up');
     // 陀螺儀預設開啟；iOS 要使用者手勢授權，所以第一次碰觸觀看器時才詢問；沒有陀螺儀就不顯示任何按鈕
     V.gyroAsk = !!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function');
     if (window.DeviceOrientationEvent && !V.gyroAsk) V.gyroGranted = true;
@@ -471,19 +500,22 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   /**
    * o.reveal：抽卡模式，每張卡先蓋著（看到卡背），停一下自動翻到正面，翻到一半呼叫 o.onReveal(card, 卡片元素)（音效、粒子）；
    * 同一組卡翻過的不再翻。o.auto：翻開後停 o.hold(card) 毫秒（預設 1000）自動換下一張，最後一張停完就關閉；點一下立刻翻／換下一張，拖曳這張就先不自動換。
+   * o.cover(card)：蓋牌幾毫秒（預設 650）；o.onCover(card, 卡片元素, 毫秒)：開始蓋牌（翻牌前的預兆）；o.flipSpeed(card)：翻面速度（預設 .12，越小越慢）；
+   * o.onLeave()：離開這張卡（換卡、關閉），用來收掉特效；o.stop(card)：按「跳過」時仍要停下來播的卡，再按一次才直接結束。
    * o.onClose：關閉觀看器時呼叫（抽卡用來顯示全部結果）。卡片 card.song＝魔曲單曲（顯示 CD）。
    */
   async function openViewer(c, group = [c], o = {}) {
     if (!V) buildViewer();
     if (o !== view) { view = o; view.seen = new Set(); }
+    view.onLeave?.(); view.slow = 0;
     list = group.length ? group : [c]; idx = Math.max(0, list.indexOf(c));
-    V.q('skip').hidden = !view.reveal; view.paused = false; clearTimeout(view.autoT);
+    V.q('skip').hidden = !view.reveal; V.q('skip').textContent = view.skipping ? '看結果' : '跳過'; view.paused = false; clearTimeout(view.autoT);
     V.q('prev').hidden = V.q('next').hidden = list.length < 2;
     V.q('idx').textContent = list.length > 1 ? `${idx + 1} / ${list.length}` : '';
     const seq = ++openSeq, q = V.q, rb = q('rar');
     const R = rarity(c.rarity);
     rb.textContent = c.rarity; rb.title = R.name || ''; rb.style.background = badgeBg(R.badge); rb.style.color = R.ink; rb.style.boxShadow = isDragon(R) ? 'inset 0 0 0 1px #ffd36e' : '';
-    q('name').textContent = c.name; q('cat').textContent = c.song ? c.album || '' : c.symbol ? '充能符號' : seriesName(c.series); q('cat').hidden = !q('cat').textContent; q('pow').textContent = powerText(c); q('vpow').hidden = !!(c.song || c.symbol);
+    q('name').textContent = c.name; q('cat').textContent = c.song ? c.album || '' : c.symbol ? '充能符號' : seriesName(c.series) + (c.attrName ? `・${c.attrName}（${c.attrEffect}）` : '') + (c.placeholder ? '・暫用卡面' : '') + (c.exclusive ? `・${EXCL[c.exclusive]}` : '') + (c.theme ? '・本期主題卡' : ''); q('cat').hidden = !q('cat').textContent; q('pow').textContent = powerText(c); q('vpow').hidden = !!(c.song || c.symbol);
     showUse(c);
     setFx(c.effect || META.effects.find((e) => e.status !== 'HIDDEN')?.key);
     V.front.querySelector('canvas,img,.gdc-songbox')?.remove();
@@ -493,7 +525,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const hidden = !!view.reveal && !view.seen.has(c);
     Object.assign(S, { yaw: REST.yaw - 180, pitch: REST.pitch, zoom: .6, hy: 0, hp: 0 }); Object.assign(T, { yaw: hidden ? REST.yaw - 180 : REST.yaw, pitch: REST.pitch, hy: 0, hp: 0 }); vYaw = 0; setZoom(1); // 從背面翻入
     view.pending = 0; V.el.classList.toggle('pending', hidden); // 蓋牌時先不顯示卡名
-    if (hidden) { view.seen.add(c); view.pending = seq; view.flipT = setTimeout(() => flipIn(seq, c), 650); }
+    if (hidden) { view.seen.add(c); view.pending = seq; const ms = view.cover?.(c) ?? 650; view.flipT = setTimeout(() => flipIn(seq, c), ms); view.onCover?.(c, V.card, ms); }
     V.el.classList.add('open'); V.el.setAttribute('aria-hidden', 'false');
     addEventListener('keydown', onKey); listenGyro(true);
     if (!running) { running = true; requestAnimationFrame(tick); }
@@ -503,11 +535,13 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   function flipIn(seq, c) {
     if (seq !== openSeq || view.pending !== seq) return;
     view.pending = 0; clearTimeout(view.flipT); T.yaw = REST.yaw; V.el.classList.remove('pending');
+    view.slow = view.flipSpeed?.(c) || 0;
     setTimeout(() => {
       if (seq !== openSeq) return;
+      view.slow = 0;
       view.onReveal?.(c, V.card);
       if (view.auto) view.autoT = setTimeout(() => seq === openSeq && !view.paused && advance(), view.hold?.(c) ?? 1000);
-    }, 260);
+    }, 260 * .12 / (view.slow || .12));
   }
   /**
    * 免費投注（卡冊打開的觀看器才有）：「使用」鎖定到卡片的遊戲、投注先扣戰鬥力；使用中改顯示「解除」。
@@ -515,23 +549,79 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
    */
   function showUse(c) {
     const on = !!(view.freeBet && c.owned && !c.song && c.gameKey && opts.onUse), row = V.q('userow'), b = V.q('use');
+    row.hidden = !on; if (!on) return showGrow(c);
+    const cd = !c.inUse && cooling(c);
+    b.disabled = cd; b.classList.toggle('off', !!c.inUse || cd);
+    b.textContent = c.inUse ? '解除免費投注' : cd ? '冷卻中' : '使用（免費投注）';
+    V.q('left').textContent = c.inUse ? `使用中・剩 ${fmt(c.powerLeft)}`
+      : cd ? `${hhmm(c.cooldownUntil)} 後可用・聽歌每首 −${slots?.songCooldownCutMin ?? 60} 分鐘`
+      : `可投注 ${fmt(c.powerLeft ?? c.power)} G幣${slots ? `・上場 ${slots.used}/${slots.total}` : ''}`;
+    showGrow(c);
+  }
+  /** 養卡：星級、等級、經驗；吃重複卡升星、在這張卡的遊戲投注累積經驗升級（o.onGrow 交給大廳呼叫 API）。 */
+  function showGrow(c) {
+    const on = !!(c.owned && !c.song && !c.symbol && c.stars && opts.onGrow), row = V.q('growrow');
     row.hidden = !on; if (!on) return;
-    b.disabled = false; b.classList.toggle('off', !!c.inUse);
-    b.textContent = c.inUse ? '解除免費投注' : '使用（免費投注）';
-    V.q('left').textContent = c.inUse ? `使用中・剩 ${fmt(c.powerLeft)}` : `可投注 ${fmt(c.powerLeft ?? c.power)} G幣`;
+    const stars = '★'.repeat(c.stars) + '☆'.repeat(5 - c.stars);
+    const xp = c.nextLevelXp ? `Lv.${c.level}・經驗 ${fmt(c.xp)}/${fmt(c.nextLevelXp)}` : `Lv.${c.level}（滿級）`;
+    V.q('grow').textContent = `${stars}　${xp}${c.starCost ? `・升星要 ${c.starCost} 張同卡（持有 ${c.copies}）` : ''}`;
+    V.q('star').disabled = !c.canStarUp; V.q('lvl').disabled = !c.canLevelUp;
+    V.q('star').title = c.starCost ? `吃 ${c.starCost} 張重複卡` : '已 5 星';
+    V.q('lvl').title = '在這張卡的遊戲投注，每 100 G = 1 經驗';
+    // 材料卡：A／K／Q／J 餵經驗，最多佔總經驗 30%
+    const have = mats.filter((m) => m.qty > 0), mrow = V.q('matrow');
+    mrow.hidden = !have.length || c.level >= 100; if (mrow.hidden) return;
+    V.q('mat').textContent = `材料可餵 ${fmt(c.materialRoom ?? 0)} 經驗${c.tradable === false ? '・5 星不能交易' : ''}`;
+    V.q('matbtns').replaceChildren(...have.map((m) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'gdc-use off'; b.style.padding = '6px 10px';
+      b.textContent = `${m.code}×${m.qty}`; b.title = `每張 +${m.xp} 經驗，一次餵到上限`;
+      b.disabled = !c.materialRoom || c.materialRoom < m.xp;
+      b.onclick = () => grow('feed', m.code);
+      return b;
+    }));
+  }
+  async function grow(kind, code) {
+    const c = list[idx];
+    if (!c || !opts.onGrow) return;
+    V.q('star').disabled = V.q('lvl').disabled = true;
+    try {
+      const before = c.xp;
+      const fresh = await opts.onGrow(c, kind, code);
+      if (fresh?.materials) { mats = fresh.materials; delete fresh.materials; }
+      if (fresh) Object.assign(c, fresh);
+      toast(kind === 'star-up' ? `升到 ${c.stars} 星！戰鬥力 ${fmt(c.power)}` : kind === 'feed' ? `經驗 +${fmt(c.xp - before)}` : `升到 Lv.${c.level}！戰鬥力 ${fmt(c.power)}`);
+      render();
+    } catch (e) { toast(e?.message || '操作失敗'); }
+    if (V && list[idx] === c) { V.q('pow').textContent = powerText(c); showUse(c); }
   }
   async function useCard() {
     const c = list[idx], b = V.q('use');
     if (!c || b.disabled) return;
     b.disabled = true;
     try {
-      await (c.inUse ? opts.onRelease : opts.onUse)(c);
-      c.inUse = !c.inUse; render();
+      const res = await (c.inUse ? opts.onRelease : opts.onUse)(c);
+      if (slots) slots.used = Math.max(0, slots.used + (c.inUse ? -1 : 1));
+      c.inUse = !c.inUse;
+      if (res && res.cooldownUntil !== undefined) c.cooldownUntil = res.cooldownUntil;
+      render();
     } catch (e) { toast(e?.message || '操作失敗'); }
     if (V && list[idx] === c) showUse(c);
   }
   /** 自動開卡：下一張；最後一張就關閉（顯示全部結果）。 */
-  function advance() { if (idx >= list.length - 1) closeViewer(); else step(1); }
+  function advance() {
+    if (view.skipping) { // 跳過中：只停在還沒看過、需要播完的卡
+      const j = list.findIndex((c, i) => i > idx && !view.seen.has(c) && view.stop(c));
+      if (j < 0) return closeViewer();
+      idx = j; return openViewer(list[idx], list, view);
+    }
+    if (idx >= list.length - 1) closeViewer(); else step(1);
+  }
+  function skip() {
+    if (!view.stop || view.skipping) return closeViewer();
+    view.skipping = true; V.q('skip').textContent = '看結果';
+    if (!(view.pending && view.stop(list[idx]))) advance();
+  }
   function tap() { if (view.pending) flipIn(view.pending, list[idx]); else { clearTimeout(view.autoT); advance(); } }
   function closeViewer() {
     if (!V) return;
@@ -539,6 +629,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const wasOpen = V.el.classList.contains('open');
     V.el.classList.remove('open'); V.el.setAttribute('aria-hidden', 'true'); running = false;
     removeEventListener('keydown', onKey); listenGyro(false);
+    view.onLeave?.();
     if (wasOpen) { const done = view.onClose; view = {}; done?.(); }
   }
   function faceVars(el, ly, lp) {
@@ -547,11 +638,14 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     el.style.setProperty('--bx', (37 + 26 * mx / 100) + '%'); el.style.setProperty('--by', (33 + 34 * my / 100) + '%');
     el.style.setProperty('--o', o.toFixed(3)); el.style.setProperty('--hyp', clamp(Math.hypot(mx - 50, my - 50) / 50, 0, 1).toFixed(3));
   }
-  function tick() {
-    if (!running) return;
-    if (!dragging && Math.abs(vYaw) > .02) { T.yaw += vYaw; vYaw *= .95; }
-    const k = dragging ? .35 : .12;
-    for (const key in S) S[key] += (T[key] - S[key]) * (key === 'hy' || key === 'hp' ? .1 : k);
+  let tickAt = 0;
+  /** 以時間計算（換算成 60fps 的影格數），畫面更新慢的手機翻牌速度也一樣，不會跟特效對不上。 */
+  function tick(now = 0) {
+    if (!running) { tickAt = 0; return; }
+    const f = now && tickAt ? clamp((now - tickAt) / 16.67, 0, 6) : 1; tickAt = now;
+    if (!dragging && Math.abs(vYaw) > .02) { T.yaw += vYaw * f; vYaw *= .95 ** f; }
+    const k = dragging ? .35 : view.slow || .12;
+    for (const key in S) S[key] += (T[key] - S[key]) * (1 - (1 - (key === 'hy' || key === 'hp' ? .1 : k)) ** f);
     const yaw = S.yaw + S.hy, pitch = clamp(S.pitch + S.hp, -85, 85), c = V.card;
     c.style.setProperty('--yaw', yaw + 'deg'); c.style.setProperty('--pitch', pitch + 'deg'); c.style.setProperty('--zoom', S.zoom);
     const ly = wrap(yaw); faceVars(V.front, ly, pitch); faceVars(V.back, wrap(yaw - 180), pitch);
@@ -561,11 +655,11 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   // ---------- 對外 ----------
   window.GDCards = {
     mount(container, data, o = {}) {
-      ensureStyle(); this.unmount(); opts = o; META = data?.meta || META; cards = data?.cards || [];
+      ensureStyle(); this.unmount(); opts = o; META = data?.meta || META; cards = data?.cards || []; mats = data?.materials || []; slots = data?.slots || null; bless = data?.blessings || null;
       root = h('section', 'gdc-club'); root.setAttribute('aria-label', 'GD 卡冊');
       container.replaceChildren(root); render(); return root;
     },
-    update(data) { META = data?.meta || META; cards = data?.cards || []; render(); },
+    update(data) { META = data?.meta || META; cards = data?.cards || []; if (data?.slots) slots = data.slots; if (data?.blessings) bless = data.blessings; if (data?.materials) mats = data.materials; render(); },
     /** 後台預覽：不需要卡冊，直接用這張卡開觀看器。 */
     preview(card, meta, group, o) { ensureStyle(); if (meta) META = meta; openViewer(card, group, o); },
     /** 卡面小圖（抽卡結果總覽用）：卡片＝含卡名與稀有度的卡面，單曲＝CD。 */

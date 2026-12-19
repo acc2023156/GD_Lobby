@@ -1,0 +1,4 @@
+/* 街區全螢幕容器；內容樣式都在 land.js 的 Shadow DOM */
+dialog.gdwLand{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#081b2b;overflow:hidden}
+dialog.gdwLand>div{position:absolute;inset:0;transform:none;aspect-ratio:auto;filter:none}
+.travelCard button.side{margin-top:8px;background:linear-gradient(#fff,#ffe6b1);color:#132747;padding:6px 30px;min-height:44px}

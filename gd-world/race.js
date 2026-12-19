@@ -1,5 +1,5 @@
 // 共用週種子，個人進度與 E 能量寫入同一筆 Demo 存檔。
-const raceRules={base:160,bonus:[60,40,20],bots:['阿福','小蘭','大牛']}
+const raceRules={base:60,bonus:[30,20,10],bots:['阿福','小蘭','大牛']}
 function createRace(){
  const rules=raceRules,ids=[...stops.keys()]
  const saved=GDW.state.race
@@ -55,6 +55,8 @@ function createRace(){
   race.leg++;extend()
   wallet+=amount
   GDW.saveRace(race,wood,wallet,pos)
+  const stock=GDW.state.stock
+  GDW.patch({stock:{...stock,bags:[...stock.bags,pos/6]}})
   render(pos)
   await dealCard({...cityCards[name][0],title:name+' · 第 '+rank+' 名',description:'到站 '+rules.base+' E'+(bonus?'，加碼 '+bonus+' E':'')+'。下一站是'+stops.get(target().goal)+'！'},'目的地達成 · 模擬賽','E 能量 +'+amount,'繼續旅程')
  }

@@ -10,7 +10,7 @@ article u{background:#152443;width:18px;height:18px;border-radius:50%;box-shadow
 article em:first-child u{background:#ed3220;width:31px;height:31px}
 section{position:fixed;inset:0;z-index:10;background:#07243c;display:grid;place-items:center;font:900 19px system-ui;color:#112646}
 section figure{margin:0;position:relative;height:min(100dvh,175vw);aspect-ratio:4/7;overflow:hidden}
-section picture{position:absolute;inset:0 0 auto;height:200%;transition:transform .48s linear}
+section picture{position:absolute;inset:0 0 auto;height:200%;transition:transform .9s ease-in-out}
 .spirit{position:absolute;z-index:3;width:112px;aspect-ratio:1;transform:translate(-50%,-103%);transition:top .32s,left .32s;pointer-events:none;font-style:normal}
 .spirit i{background-image:url(gods.webp);background-size:300% 100%;animation:bob 1.6s ease-in-out infinite}
 .s1 i{background-position:50% 0}
@@ -27,8 +27,8 @@ section h2,section p{position:absolute;left:5%;width:90%;box-sizing:border-box;m
 section h2{top:3%;font-size:21px}
 section p{bottom:3%;font-size:16px}
 section button{margin:7px 3px 2px;background:linear-gradient(#fff6be,#ffad16);color:#442307}
-section output{position:absolute;width:30%;aspect-ratio:1;transform:translate(-50%,-50%);transition:top .48s linear,left .48s linear;filter:drop-shadow(0 5px 4px #001a)}
-section output i{background-image:url(fleet.png);background-size:200% 200%;transition:transform .18s ease-out;clip-path:inset(0.4% 4%)}
+section output{position:absolute;width:30%;aspect-ratio:1;transform:translate(-50%,-50%);transition:top .9s ease-in-out,left .9s ease-in-out;filter:drop-shadow(0 5px 4px #001a)}
+section output i{background-image:url(fleet.png);background-size:200% 200%;transition:transform .3s ease-out;clip-path:inset(0.4% 4%)}
 section h2{font-size:clamp(15px,4.5vw,19px)}
 section nav{display:grid;gap:8px;width:min(90vw,380px);color:white;text-align:center}
 section nav button{color:#142344;margin:0}

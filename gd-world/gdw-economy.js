@@ -10,16 +10,17 @@
   var CONFIG = {
     mode: 'INTERNAL_TEST',
     storageKey: 'gd-six.progress.v1',
-    dice: { perSource: 2, dailyClaim: 10, dailyUse: 10, hold: 20, loginAuto: true },
+    dice: { perSource: 2, dailyClaim: 10, dailyUse: 8, hold: 24, loginAuto: true },
     sources: [
       { key: 'login', name: '每日登入', hint: '每天第一次進入自動領取' },
+      { key: 'check', name: '每日簽到', hint: '試玩簽到，即領兩顆' },
       { key: 'dig', name: '挖寶一次', hint: '模擬：到挖寶玩一局' },
       { key: 'daily', name: '日常參與', hint: '模擬：完成一場遊戲' },
-      { key: 'aid', name: '家族互助', hint: '模擬：幫族友按一次讚' },
-      { key: 'goal', name: '每日目標', hint: '模擬：達成今日目標' },
+      { key: 'aid', name: '家族互助', limit:1, hint: '按一下替族友免費幫工' },
+      { key: 'goal', name: '家族委託', limit:1, hint: '完成首筆捐獻後領取' },
     ],
     startWallet: 100,
-    energy: { rate:10, caps:[240,300,360,420] },
+    energy: { rate:10, caps:[240,300,360,420,480] },
     build: {
       city: '天龍國',
       // 累計點數門檻：Lv1→Lv2 需 20 點，Lv2→Lv3 需 50 點，Lv3→Lv4 需 90 點
@@ -78,11 +79,12 @@
     var src = cfg.sources.filter(function (x) { return x.key === source; })[0];
     if (!src) return fail(state, 'ERR_VALIDATION', '沒有這個任務');
     var t = state.dice.today, d = cfg.dice;
-    if (t.bySource[source] >= d.perSource) return fail(state, 'ERR_DICE_SOURCE_LIMIT', src.name + '今天已領滿');
+    if(source==='goal'&&!t.commission)return fail(state,'ERR_TASK','先完成家族捐獻')
+    if (t.bySource[source] >= (src.limit||d.perSource)) return fail(state, 'ERR_DICE_SOURCE_LIMIT', src.name + '今天已領滿');
     if (t.claimed >= d.dailyClaim) return fail(state, 'ERR_DICE_DAILY_LIMIT', '今天已領滿 ' + d.dailyClaim + ' 顆');
     if (state.dice.held >= d.hold) return fail(state, 'ERR_DICE_HOLD_FULL', '骰子已滿 ' + d.hold + ' 顆：先擲掉再領，今天的資格會保留');
     var s = clone(state);
-    var give = Math.min(d.perSource - t.bySource[source], d.dailyClaim - t.claimed, d.hold - s.dice.held);
+    var give = Math.min((src.limit||d.perSource) - t.bySource[source], d.dailyClaim - t.claimed, d.hold - s.dice.held);
     s.dice.held += give;
     s.dice.today.claimed += give;
     s.dice.today.bySource[source] += give;
