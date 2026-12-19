@@ -425,7 +425,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     document.body.append(v);
     const { stage, card } = V;
     q('close').onclick = closeViewer;
-    q('skip').onclick = closeViewer;
+    q('skip').onclick = skip;
     stage.addEventListener('pointerdown', (e) => {
       askGyro();
       if (e.target.closest('.gdc-nav')) return;
@@ -500,13 +500,16 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   /**
    * o.reveal：抽卡模式，每張卡先蓋著（看到卡背），停一下自動翻到正面，翻到一半呼叫 o.onReveal(card, 卡片元素)（音效、粒子）；
    * 同一組卡翻過的不再翻。o.auto：翻開後停 o.hold(card) 毫秒（預設 1000）自動換下一張，最後一張停完就關閉；點一下立刻翻／換下一張，拖曳這張就先不自動換。
+   * o.cover(card)：蓋牌幾毫秒（預設 650）；o.onCover(card, 卡片元素, 毫秒)：開始蓋牌（翻牌前的預兆）；o.flipSpeed(card)：翻面速度（預設 .12，越小越慢）；
+   * o.onLeave()：離開這張卡（換卡、關閉），用來收掉特效；o.stop(card)：按「跳過」時仍要停下來播的卡，再按一次才直接結束。
    * o.onClose：關閉觀看器時呼叫（抽卡用來顯示全部結果）。卡片 card.song＝魔曲單曲（顯示 CD）。
    */
   async function openViewer(c, group = [c], o = {}) {
     if (!V) buildViewer();
     if (o !== view) { view = o; view.seen = new Set(); }
+    view.onLeave?.(); view.slow = 0;
     list = group.length ? group : [c]; idx = Math.max(0, list.indexOf(c));
-    V.q('skip').hidden = !view.reveal; view.paused = false; clearTimeout(view.autoT);
+    V.q('skip').hidden = !view.reveal; V.q('skip').textContent = view.skipping ? '看結果' : '跳過'; view.paused = false; clearTimeout(view.autoT);
     V.q('prev').hidden = V.q('next').hidden = list.length < 2;
     V.q('idx').textContent = list.length > 1 ? `${idx + 1} / ${list.length}` : '';
     const seq = ++openSeq, q = V.q, rb = q('rar');
@@ -522,7 +525,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const hidden = !!view.reveal && !view.seen.has(c);
     Object.assign(S, { yaw: REST.yaw - 180, pitch: REST.pitch, zoom: .6, hy: 0, hp: 0 }); Object.assign(T, { yaw: hidden ? REST.yaw - 180 : REST.yaw, pitch: REST.pitch, hy: 0, hp: 0 }); vYaw = 0; setZoom(1); // 從背面翻入
     view.pending = 0; V.el.classList.toggle('pending', hidden); // 蓋牌時先不顯示卡名
-    if (hidden) { view.seen.add(c); view.pending = seq; view.flipT = setTimeout(() => flipIn(seq, c), 650); }
+    if (hidden) { view.seen.add(c); view.pending = seq; const ms = view.cover?.(c) ?? 650; view.flipT = setTimeout(() => flipIn(seq, c), ms); view.onCover?.(c, V.card, ms); }
     V.el.classList.add('open'); V.el.setAttribute('aria-hidden', 'false');
     addEventListener('keydown', onKey); listenGyro(true);
     if (!running) { running = true; requestAnimationFrame(tick); }
@@ -532,11 +535,13 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
   function flipIn(seq, c) {
     if (seq !== openSeq || view.pending !== seq) return;
     view.pending = 0; clearTimeout(view.flipT); T.yaw = REST.yaw; V.el.classList.remove('pending');
+    view.slow = view.flipSpeed?.(c) || 0;
     setTimeout(() => {
       if (seq !== openSeq) return;
+      view.slow = 0;
       view.onReveal?.(c, V.card);
       if (view.auto) view.autoT = setTimeout(() => seq === openSeq && !view.paused && advance(), view.hold?.(c) ?? 1000);
-    }, 260);
+    }, 260 * .12 / (view.slow || .12));
   }
   /**
    * 免費投注（卡冊打開的觀看器才有）：「使用」鎖定到卡片的遊戲、投注先扣戰鬥力；使用中改顯示「解除」。
@@ -604,7 +609,19 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     if (V && list[idx] === c) showUse(c);
   }
   /** 自動開卡：下一張；最後一張就關閉（顯示全部結果）。 */
-  function advance() { if (idx >= list.length - 1) closeViewer(); else step(1); }
+  function advance() {
+    if (view.skipping) { // 跳過中：只停在還沒看過、需要播完的卡
+      const j = list.findIndex((c, i) => i > idx && !view.seen.has(c) && view.stop(c));
+      if (j < 0) return closeViewer();
+      idx = j; return openViewer(list[idx], list, view);
+    }
+    if (idx >= list.length - 1) closeViewer(); else step(1);
+  }
+  function skip() {
+    if (!view.stop || view.skipping) return closeViewer();
+    view.skipping = true; V.q('skip').textContent = '看結果';
+    if (!(view.pending && view.stop(list[idx]))) advance();
+  }
   function tap() { if (view.pending) flipIn(view.pending, list[idx]); else { clearTimeout(view.autoT); advance(); } }
   function closeViewer() {
     if (!V) return;
@@ -612,6 +629,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const wasOpen = V.el.classList.contains('open');
     V.el.classList.remove('open'); V.el.setAttribute('aria-hidden', 'true'); running = false;
     removeEventListener('keydown', onKey); listenGyro(false);
+    view.onLeave?.();
     if (wasOpen) { const done = view.onClose; view = {}; done?.(); }
   }
   function faceVars(el, ly, lp) {
@@ -620,11 +638,14 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     el.style.setProperty('--bx', (37 + 26 * mx / 100) + '%'); el.style.setProperty('--by', (33 + 34 * my / 100) + '%');
     el.style.setProperty('--o', o.toFixed(3)); el.style.setProperty('--hyp', clamp(Math.hypot(mx - 50, my - 50) / 50, 0, 1).toFixed(3));
   }
-  function tick() {
-    if (!running) return;
-    if (!dragging && Math.abs(vYaw) > .02) { T.yaw += vYaw; vYaw *= .95; }
-    const k = dragging ? .35 : .12;
-    for (const key in S) S[key] += (T[key] - S[key]) * (key === 'hy' || key === 'hp' ? .1 : k);
+  let tickAt = 0;
+  /** 以時間計算（換算成 60fps 的影格數），畫面更新慢的手機翻牌速度也一樣，不會跟特效對不上。 */
+  function tick(now = 0) {
+    if (!running) { tickAt = 0; return; }
+    const f = now && tickAt ? clamp((now - tickAt) / 16.67, 0, 6) : 1; tickAt = now;
+    if (!dragging && Math.abs(vYaw) > .02) { T.yaw += vYaw * f; vYaw *= .95 ** f; }
+    const k = dragging ? .35 : view.slow || .12;
+    for (const key in S) S[key] += (T[key] - S[key]) * (1 - (1 - (key === 'hy' || key === 'hp' ? .1 : k)) ** f);
     const yaw = S.yaw + S.hy, pitch = clamp(S.pitch + S.hp, -85, 85), c = V.card;
     c.style.setProperty('--yaw', yaw + 'deg'); c.style.setProperty('--pitch', pitch + 'deg'); c.style.setProperty('--zoom', S.zoom);
     const ly = wrap(yaw); faceVars(V.front, ly, pitch); faceVars(V.back, wrap(yaw - 180), pitch);

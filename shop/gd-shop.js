@@ -27,10 +27,14 @@
   const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
   let cardMeta = null;
   async function cardViewer() {
-    if (!window.GDCards) await loadScript('cards/gd-cards.js?v=20261019a');
+    if (!window.GDCards) await loadScript('cards/gd-cards.js?v=20261219a');
     if (!cardMeta) cardMeta = (await call('/cards')).meta;
     return cardMeta;
   }
+  /** 抽卡特效（GSAP＋shop/gd-draw-fx.js）：打開抽卡頁才載入；載入失敗就沒有特效，抽卡照常。 */
+  let fxLoad = null;
+  const drawFx = () => (fxLoad ||= loadScript('shop/vendor/gsap-3.15.1.min.js').then(() => loadScript('shop/gd-draw-fx.js?v=20261219a'))
+    .then(() => { window.GDDrawFx.use({ sfx }); return window.GDDrawFx; }).catch(() => { fxLoad = null; return null; }));
   async function showCard(card, group) { try { const meta = await cardViewer(); window.GDCards.preview(card, meta, group); } catch (e) { toast('卡片載入失敗'); } }
 
   const css = `
@@ -63,23 +67,17 @@
 .gds-art{position:relative;width:100%;aspect-ratio:773/1024;padding:0;border:0;border-radius:8px;overflow:hidden;background:#1c0638;cursor:pointer;box-shadow:0 6px 14px #0008,0 0 0 1.5px #ffffff55}
 .gds-art>canvas,.gds-art>img{width:100%;height:100%;display:block;object-fit:cover}
 .gds-art::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,#fff8 48%,#7ad8ff66 52%,transparent 65%);background-size:300% 100%;mix-blend-mode:overlay;animation:gds-sweep 3.2s ease-in-out infinite}
-.gds-mini.rare .gds-art{box-shadow:0 0 0 2px #ffd166,0 0 22px #ffd166aa;animation:gds-glow 1.6s ease-in-out infinite alternate}
-@keyframes gds-sweep{from{background-position:120% 0}to{background-position:-120% 0}}@keyframes gds-glow{to{box-shadow:0 0 0 2px #fff3b0,0 0 34px #ffd166}}
+.gds-mini.rare .gds-art{overflow:visible;border:3px solid #0000;background:linear-gradient(#1c0638,#1c0638) padding-box,var(--rf) border-box;box-shadow:0 0 14px var(--rc);animation:gds-glow 1.6s ease-in-out infinite alternate}.gds-mini.rare .gds-art>canvas,.gds-mini.rare .gds-art>img{border-radius:5px}
+@keyframes gds-sweep{from{background-position:120% 0}to{background-position:-120% 0}}@keyframes gds-glow{to{box-shadow:0 0 28px var(--rc)}}
 .gds-mini .gds-tags{position:absolute;top:4px;right:4px;display:flex;gap:3px;z-index:2}.gds-mini em{font-style:normal;font-size:10px;font-weight:900;padding:1px 5px;border-radius:5px;background:#2fe39a;color:#033}.gds-mini em.pity{background:#ff6ec7;color:#fff}
 .gds-mini b{font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gds-mini small{font-size:11px;color:#ffd166}
 .gds-mini .gds-sh{border:1px solid #5d66a0;background:#222b57;color:#ffd166;border-radius:8px;padding:3px 10px;font:inherit;font-size:11px;cursor:pointer}
 .gds-mini.playing .gdc-disc{animation-duration:1.4s}
 .gds-intro{position:relative;width:min(80vw,320px);aspect-ratio:1;display:grid;place-items:center;margin:auto}
-.gds-rays{position:absolute;inset:-30%;border-radius:50%;background:repeating-conic-gradient(#ff3d9e33 0 8deg,#0000 8deg 20deg);animation:gds-spin 3s linear infinite;mask:radial-gradient(#000 20%,#0000 70%);-webkit-mask:radial-gradient(#000 20%,#0000 70%);transition:background .3s}
-.gds-rays.gold{background:repeating-conic-gradient(#ffd166aa 0 8deg,#0000 8deg 20deg)}
-.gds-charge{width:42%;aspect-ratio:744/1039;background:url(shop/card-backs/card_back_vermilion.svg) center/100% 100% no-repeat;border-radius:10px;animation:gds-charge 1.1s ease-in both}
-@keyframes gds-spin{to{transform:rotate(1turn)}}
-@keyframes gds-charge{0%{transform:scale(.6);box-shadow:0 0 0 #ffd16600}60%{transform:scale(1) rotate(0)}70%{transform:scale(1.04) rotate(-3deg)}80%{transform:scale(1.06) rotate(3deg)}90%{transform:scale(1.08) rotate(-2deg)}100%{transform:scale(1.12);box-shadow:0 0 60px #fff}}
-.gds-flash{position:fixed;inset:0;background:#fff;pointer-events:none;z-index:2147482400;animation:gds-flash .5s ease-out both}@keyframes gds-flash{from{opacity:.9}to{opacity:0}}
-.gds-spark{position:fixed;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:radial-gradient(#fff,#ffd166 45%,#ff9c32);pointer-events:none;z-index:2147481002}
-.gds-cell{animation:gds-in .4s both}.gds-fx{position:fixed;inset:0;pointer-events:none;z-index:2147482500}
-@media (prefers-reduced-motion:reduce){.gds-cell,.gds-rays,.gds-charge,.gds-art::after,.gds-mini.rare .gds-art{animation:none;transition:none}.gds-flash{display:none}}
-@keyframes gds-in{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+.gds-charge{width:42%;aspect-ratio:744/1039;background:url(shop/card-backs/card_back_vermilion.svg) center/100% 100% no-repeat;border-radius:10px;}
+.gds-cell{animation:gds-in .4s cubic-bezier(.3,1.35,.5,1) both}.gds-cell.rare{animation-duration:.55s}
+@media (prefers-reduced-motion:reduce){.gds-cell,.gds-art::after,.gds-mini.rare .gds-art{animation:none;transition:none}}
+@keyframes gds-in{from{opacity:0;transform:translateY(-34px) scale(1.06)}to{opacity:1;transform:none}}
 .gds-close{margin-top:14px;border:0;border-radius:999px;padding:10px 26px;font:inherit;font-weight:900;background:linear-gradient(180deg,#ffd166,#f4a51c);color:#4a2b00;cursor:pointer}
 .msg.share{display:block;text-align:left;cursor:pointer;border:1px solid #ff70c8;background:linear-gradient(135deg,#2a1450,#14183a);color:#f8faff;border-radius:12px;padding:8px 10px;margin:6px 0;font:inherit;width:100%}
 .msg.share small{display:block;color:#aeb8e8}.msg.share em{font-style:normal;color:#ffd166;font-weight:900}
@@ -361,7 +359,7 @@
   const gPage = $('[data-shop-page="gacha"]');
   /** 商城切到「Club抽卡」分頁（不顯示上一頁按鈕）。 */
   function showGacha() {
-    shopView = 'gacha';
+    shopView = 'gacha'; drawFx();
     window.showShop && window.showShop('gacha');
     $('.shop-back')?.classList.remove('show');
     $$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.kind === 'GACHA'));
@@ -424,8 +422,9 @@
       box.innerHTML = draws.length ? `<table class="gds-odds">${draws.map((d) => `<tr><td>${new Date(d.at).toLocaleString('zh-TW', { hour12: false })}<br>${esc(d.item)}${d.duplicate ? '（重複）' : ''}</td><td>${d.charge ? `充能 +${num(d.charge)}` : d.coins ? `+${IC('G')} ${num(d.coins)}` : ''}</td></tr>`).join('')}</table>` : '<p class="shop-note">還沒有抽獎紀錄</p>';
     };
   }
-  const RARE = ['UR', 'LR', 'GDR'];
-  const isRare = (d) => d.pity || (d.kind === 'CARD' && RARE.includes(d.card.rarity));
+  /** 這一抽的演出等級：卡片看稀有度（保底照實際稀有度），單曲與符號用最基本的。 */
+  const PLAIN = { lv: 0, color: '#cfd6e6' }, TOP = 4; // 4＝UR 以上
+  const levelOf = (d, meta) => (d.kind === 'CARD' && window.GDDrawFx ? window.GDDrawFx.info(d.card.rarity, meta) : PLAIN);
   async function doDraw(poolId, n) {
     if (!logged()) return toast('請先登入');
     if (busy) return;
@@ -435,9 +434,8 @@
     holdMusic(); drawHeld = true; // 抽卡期間音樂暫停，關掉結果才接著播
     try {
       const intro = showIntro();
-      const r = await call(`/me/gacha/pools/${poolId}/draw`, { method: 'POST', body: { count: n }, idempotent: true }).catch((e) => { layer.hidden = true; endDrawMusic(); throw e; });
-      if (r.draws.some(isRare)) $('.gds-rays', layer)?.classList.add('gold');
-      await intro;
+      const r = await call(`/me/gacha/pools/${poolId}/draw`, { method: 'POST', body: { count: n }, idempotent: true }).catch((e) => { intro.stop(); layer.hidden = true; endDrawMusic(); throw e; });
+      await intro.finish(r.draws);
       diamonds = r.diamonds; bound = r.boundDiamonds || 0;
       reveal(r);
       refreshWallet();
@@ -472,8 +470,8 @@
   function sfxTag(name, level) {
     try { const a = (FX_TAG[name] ||= new Audio(fxUrl(name))).cloneNode(); a.volume = level; a.play().catch(() => {}); } catch (e) { /* ignore */ }
   }
-  function sfx(name) {
-    const level = window.GDAudio ? window.GDAudio.sfx : 1;
+  function sfx(name, gainBy = 1) {
+    const level = (window.GDAudio ? window.GDAudio.sfx : 1) * gainBy;
     if (!level) return;
     const ctx = fxContext();
     if (!ctx) return sfxTag(name, level);
@@ -487,74 +485,6 @@
   document.addEventListener('pointerdown', unlockFx, { once: true, capture: true });
   document.addEventListener('touchend', () => fxContext(), { capture: true, passive: true });
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /**
-   * 開卡粒子與光暈，依手機效能分三級（CPU 核心數／記憶體）：
-   * 高階：canvas 粒子約 140 顆＋光暈＋衝擊環（最高稀有度再加金色光芒）；中階：canvas 約 60 顆、不畫光芒；低階：少量 DOM 粒子。
-   * 粒子量依稀有度在後台的排序（最低一級沒有粒子）；系統開「減少動態」就不畫。
-   */
-  const TIER = (() => { const c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4; return c >= 6 && m >= 4 ? 3 : c >= 4 && m >= 2 ? 2 : 1; })();
-  /** 稀有度 → 特效參數：rank 0～1（後台稀有度由低到高的位置）、顏色（稀有度外框色）、gold（最高級或龍框）。 */
-  function rarityFx(code, meta, pity) {
-    const list = meta?.rarities || [], i = list.findIndex((x) => x.code === code), R = list[i] || {};
-    let rank = list.length > 1 && i >= 0 ? i / (list.length - 1) : (RARE.includes(code) ? 1 : 0);
-    if (pity) rank = Math.max(rank, .7);
-    const gold = R.frame === 'dragon' || rank >= 1 || pity || RARE.includes(code);
-    const colors = gold ? ['#ffd166', '#fff3b0', '#ff9c32'] : Array.isArray(R.frame) && R.frame.length ? R.frame : ['#ffd166', '#ff6ec7'];
-    return { rank, gold, colors, rare: pity || RARE.includes(code) };
-  }
-  const sprites = {};
-  function sprite(color) {
-    if (sprites[color]) return sprites[color];
-    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, '#fff'); gr.addColorStop(.3, color); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-    return (sprites[color] = c);
-  }
-  let fxCanvas = null, fxCtx = null, fxDpr = 1, parts = [], glows = [], fxRun = false;
-  function burst(el, fx) {
-    if (calm() || !fx.rank) return;
-    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    if (TIER === 1) return domBurst(x, y, fx);
-    if (!fxCanvas) { fxCanvas = document.createElement('canvas'); fxCanvas.className = 'gds-fx'; fxCtx = fxCanvas.getContext('2d'); }
-    if (!fxCanvas.isConnected) document.body.append(fxCanvas);
-    fxDpr = Math.min(window.devicePixelRatio || 1, TIER === 3 ? 2 : 1);
-    fxCanvas.width = innerWidth * fxDpr; fxCanvas.height = innerHeight * fxDpr;
-    const n = Math.round((TIER === 3 ? 140 : 60) * (.3 + .7 * fx.rank));
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, sp = (2 + Math.random() * 8) * (.6 + .4 * fx.rank);
-      parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2, life: 1, decay: .01 + Math.random() * .014, size: (6 + Math.random() * 12) * (fx.gold ? 1.3 : 1), img: sprite(fx.colors[i % fx.colors.length]) });
-    }
-    glows.push({ x, y, R: Math.max(r.width, r.height) * .75, ring: 24, a: 1, color: fx.colors[0], rays: TIER === 3 && fx.gold, rot: 0 });
-    if (!fxRun) { fxRun = true; requestAnimationFrame(fxTick); }
-  }
-  function fxTick() {
-    const g = fxCtx;
-    g.setTransform(fxDpr, 0, 0, fxDpr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.globalCompositeOperation = 'lighter';
-    for (const o of glows) {
-      g.globalAlpha = o.a * .55;
-      const gr = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.R); gr.addColorStop(0, o.color); gr.addColorStop(1, '#0000');
-      g.fillStyle = gr; g.beginPath(); g.arc(o.x, o.y, o.R, 0, 7); g.fill();
-      if (TIER === 3) { g.globalAlpha = o.a; g.strokeStyle = o.color; g.lineWidth = 6 * o.a; g.beginPath(); g.arc(o.x, o.y, o.ring, 0, 7); g.stroke(); o.ring += 10; }
-      if (o.rays) {
-        o.rot += .01; g.globalAlpha = o.a * .5; g.fillStyle = o.color;
-        for (let k = 0; k < 12; k++) { const t = o.rot + k * Math.PI / 6; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(o.x + Math.cos(t - .06) * o.R * 3, o.y + Math.sin(t - .06) * o.R * 3); g.lineTo(o.x + Math.cos(t + .06) * o.R * 3, o.y + Math.sin(t + .06) * o.R * 3); g.fill(); }
-      }
-      o.a -= o.rays ? .012 : .025;
-    }
-    for (const p of parts) {
-      p.vx *= .97; p.vy = p.vy * .97 + .07; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
-      g.globalAlpha = Math.max(0, p.life); g.drawImage(p.img, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-    }
-    glows = glows.filter((o) => o.a > 0); parts = parts.filter((p) => p.life > 0);
-    if (glows.length || parts.length) return requestAnimationFrame(fxTick);
-    fxRun = false; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, fxCanvas.width, fxCanvas.height); fxCanvas.remove();
-  }
-  function domBurst(x, y, fx) {
-    for (let i = 0, n = Math.round(6 + 12 * fx.rank); i < n; i++) {
-      const p = document.createElement('i'); p.className = 'gds-spark'; p.style.left = x + 'px'; p.style.top = y + 'px'; document.body.append(p);
-      const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 110;
-      p.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(.3)`, opacity: 0 }], { duration: 700 + Math.random() * 400, easing: 'cubic-bezier(.2,.8,.3,1)' }).finished.then(() => p.remove());
-    }
-  }
   /** 觀看器用的單曲卡（顯示 CD）。 */
   const songCard = (s) => ({ id: 'song-' + s.id, song: true, name: s.title, album: s.album, src: s.src, cover: s.cover, rarity: '單曲' });
   /** 觀看器用的符號卡（抽到直接進充能池）。 */
@@ -563,43 +493,51 @@
   const MATXP = { J: 50, Q: 80, K: 120, A: 200 };
   const symbolCard = (d) => ({ id: 'sym-' + d.id, symbol: true, name: d.symbol.name, img: d.symbol.img || null, glyph: GLYPH[d.symbol.code] || d.symbol.code.replace(/^[A-Z]+_/, '').slice(0, 2), charge: d.symbol.charge, material: d.symbol.material || null, rarity: d.symbol.material ? '材料' : '符號' });
   const asView = (d) => (d.kind === 'CARD' ? d.card : d.kind === 'SYMBOL' ? symbolCard(d) : songCard(d.song));
-  const SONG_FX = { rank: .35, gold: false, colors: ['#c79bff', '#7ad8ff', '#ffffff'], rare: false };
-  /** 稀有卡：金色粒子之外再加白光一閃、畫面震一下、手機震動（iPhone 瀏覽器不支援震動）與稀有音效。 */
-  function rareHit(el) {
-    sfx('rare');
-    try { navigator.vibrate && navigator.vibrate([80, 40, 160]); } catch (e) { /* ignore */ }
-    if (calm()) return;
-    const fl = document.createElement('div'); fl.className = 'gds-flash'; document.body.append(fl); setTimeout(() => fl.remove(), 600);
-    el.closest('.gdc-stage')?.animate([{ transform: 'none' }, { transform: 'translate(-8px,4px)' }, { transform: 'translate(7px,-5px)' }, { transform: 'translate(-5px,-3px)' }, { transform: 'translate(4px,3px)' }, { transform: 'none' }], { duration: 420 });
-  }
   /** 抽完直接進閃卡觀看器連續開卡（蓋牌 → 翻面 → 停一下 → 下一張；單曲顯示 CD 並試聽），看完或按「跳過」顯示全部結果。 */
   async function reveal(r) {
     ensureLayer().innerHTML = '';
     try {
-      const meta = await cardViewer(), list = r.draws.map(asView), drawOf = (c) => r.draws[list.indexOf(c)];
+      const meta = await cardViewer(), fx = window.GDDrawFx, list = r.draws.map(asView), drawOf = (c) => r.draws[list.indexOf(c)];
+      const lvOf = (c) => levelOf(drawOf(c), meta).lv, basic = (c) => c.song || c.symbol;
+      const forCard = (c) => {
+        const d = drawOf(c), f = levelOf(d, meta);
+        return { ...f, pity: !!d.pity, song: !!c.song, name: f.lv === 6 ? (meta?.rarities || []).find((x) => x.code === c.rarity)?.name || c.rarity : c.rarity,
+          symbol: c.symbol ? { glyph: c.glyph, text: c.material ? `${c.name} 放入材料庫` : `充能池 +${num(c.charge)}` } : null };
+      };
       window.GDCards.preview(list[0], meta, list, {
         reveal: true,
         auto: true,
-        hold: (c) => (c.song ? 3000 : c.symbol ? 700 : isRare(drawOf(c)) ? 2400 : 1000),
+        cover: (c) => (fx ? fx.coverMs(lvOf(c)) : 650),
+        hold: (c) => (c.song ? 3000 : c.symbol ? 700 : fx ? fx.holdMs(lvOf(c)) : 1000),
+        flipSpeed: (c) => (!calm() && lvOf(c) === 5 ? .05 : 0), // 傳說級放慢翻面
+        stop: (c) => lvOf(c) >= TOP,
+        onCover: (c, el, ms) => { if (fx && !basic(c)) fx.cover(el, ms, forCard(c)); },
         onReveal: (c, el) => {
-          const d = drawOf(c);
           stopAudio(); sfx('flip');
-          if (c.song) play(d.song);
-          const fx = c.song || c.symbol ? SONG_FX : rarityFx(c.rarity, meta, d.pity);
-          setTimeout(() => { if (fx.rare) rareHit(el); burst(el, fx); }, 120);
+          if (c.song) play(drawOf(c).song);
+          fx?.reveal(el, forCard(c));
         },
+        onLeave: () => fx?.clear(),
         onClose: () => { stopAudio(); showResults(r, meta); },
       });
     } catch (e) { showResults(r); } // 觀看器載入失敗就直接看結果
   }
-  /** 抽卡前的蓄力畫面（等後端結果時播放，至少 1.1 秒）。 */
+  /** 抽卡前的開場（等後端結果時播放，至少約 1.1 秒）；finish(draws)＝結果到了，卡邊透出這次最高的稀有度。 */
   function showIntro() {
     const l = ensureLayer();
-    l.innerHTML = '<div class="gds-intro"><div class="gds-rays"></div><div class="gds-charge"></div></div>';
+    l.innerHTML = '<div class="gds-intro"><div class="gds-charge"></div></div>';
     l.hidden = false;
     sfx('draw');
-    cardViewer().catch(() => {}); // 先載入觀看器，抽完直接開卡
-    return new Promise((ok) => setTimeout(ok, calm() ? 0 : 1100));
+    const box = $('.gds-intro', l), viewer = cardViewer().catch(() => null); // 先載入觀看器，抽完直接開卡
+    let run = null, stopped = false;
+    const ready = Promise.race([drawFx(), new Promise((ok) => setTimeout(ok, 1500))]).then((fx) => { if (fx && !stopped) run = fx.intro(box); });
+    return {
+      stop: () => { stopped = true; run?.stop(); },
+      finish: async (draws) => {
+        const [meta] = await Promise.all([viewer, ready]);
+        if (run) await run.finish(draws.map((d) => levelOf(d, meta)).reduce((a, b) => (b.lv > a.lv ? b : a)));
+      },
+    };
   }
   function ensureLayer() {
     if (layer) return layer;
@@ -623,7 +561,11 @@
   /** 全部結果：卡牌牆（卡面＋稀有度光框，單曲是 CD）；點卡片進 3D 觀看器，點 CD 試聽。 */
   function showResults(r, meta) {
     const l = ensureLayer(), list = r.draws.map(asView), cards = list.filter((c) => !c.song && !c.symbol);
-    const cell = (d, i) => `<div class="gds-cell gds-mini${isRare(d) ? ' rare' : ''}" style="animation-delay:${i * 0.06}s"><button type="button" class="gds-art" data-i="${i}" aria-label="${esc(list[i].name)}"><span class="gds-tags">${d.pity ? '<em class="pity">保底</em>' : ''}${d.duplicate || d.kind === 'SYMBOL' ? '' : '<em>NEW</em>'}</span></button><b>${esc(list[i].name)}</b><small>${d.kind === 'SYMBOL' ? (d.symbol?.material ? `材料卡・經驗 +${MATXP[d.symbol.material]}` : `充能 +${num(d.charge)}`) : d.kind === 'SONG' ? `充能券 ${num(d.charge)}` : d.coins ? `+${num(d.coins)} G幣` : ''}</small>${d.kind === 'SYMBOL' ? '' : `<button type="button" class="gds-sh" data-share="${i}">分享</button>`}</div>`;
+    // 依序落下：一般卡先到位，UR 以上最後落下並保留自己的光色
+    const lv = r.draws.map((d) => levelOf(d, meta)), low = lv.filter((f) => f.lv < TOP).length;
+    const delay = (i) => (lv[i].lv < TOP ? lv.slice(0, i).filter((f) => f.lv < TOP).length * .06 : low * .06 + .2 + lv.filter((f, j) => f.lv >= TOP && (f.lv < lv[i].lv || (f.lv === lv[i].lv && j < i))).length * .22);
+    const tint = (f) => { const x = window.GDDrawFx.fill(f.color); return `--rc:${window.GDDrawFx.solid(f.color)};--rf:${x.includes('gradient') ? x : `linear-gradient(${x},${x})`}`; };
+    const cell = (d, i) => `<div class="gds-cell gds-mini${lv[i].lv >= TOP ? ' rare' : ''}" style="animation-delay:${delay(i).toFixed(2)}s;${lv[i].lv >= TOP ? tint(lv[i]) : ''}"><button type="button" class="gds-art" data-i="${i}" aria-label="${esc(list[i].name)}"><span class="gds-tags">${d.pity ? '<em class="pity">保底</em>' : ''}${d.duplicate || d.kind === 'SYMBOL' ? '' : '<em>NEW</em>'}</span></button><b>${esc(list[i].name)}</b><small>${d.kind === 'SYMBOL' ? (d.symbol?.material ? `材料卡・經驗 +${MATXP[d.symbol.material]}` : `充能 +${num(d.charge)}`) : d.kind === 'SONG' ? `充能券 ${num(d.charge)}` : d.coins ? `+${num(d.coins)} G幣` : ''}</small>${d.kind === 'SYMBOL' ? '' : `<button type="button" class="gds-sh" data-share="${i}">分享</button>`}</div>`;
     l.innerHTML = `<h3>抽獎結果</h3><div class="gds-sum">${r.charge ? `充能池 +${num(r.charge)}・` : ''}${r.coins ? `獲得 ${IC('G')} ${num(r.coins)}・` : ''}剩餘 ${IC('D')} ${num(r.diamonds)}</div><div class="gds-res">${r.draws.map(cell).join('')}</div><button type="button" class="gds-close">關閉</button>`;
     l.hidden = false;
     $('.gds-close', l).onclick = () => { stopAudio(); l.hidden = true; endDrawMusic(); };
