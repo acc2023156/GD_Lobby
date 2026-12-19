@@ -264,61 +264,72 @@
       return true;
     }, back);
   }
-  // ---------- GDR：金龍（程式畫的暫用版，之後換正式美術） ----------
-  const art = {};
-  function sprite(name, w, h, paint) { if (!art[name]) { const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); paint(g); art[name] = c; } return art[name]; }
-  const bodyArt = () => sprite('body', 60, 60, (g) => { // 一節龍身：上緣深紅、金鱗、淺色腹部
-    const r = g.createLinearGradient(0, 4, 0, 56); r.addColorStop(0, '#8d1510'); r.addColorStop(.16, '#f2a52c'); r.addColorStop(.42, '#fff0a6'); r.addColorStop(.68, '#e08a1a'); r.addColorStop(.84, '#ffe7b0'); r.addColorStop(1, '#8a3a10');
-    g.fillStyle = r; g.beginPath(); g.ellipse(30, 30, 27, 26, 0, 0, TAU); g.fill();
-    g.strokeStyle = '#8a2c0e'; g.lineWidth = 2.4; for (const y of [11, 21, 31]) { g.beginPath(); g.arc(13, y, 6.5, Math.PI * .55, Math.PI * 1.45); g.stroke(); } g.lineWidth = 1.4; g.beginPath(); g.arc(30, 30, 25, Math.PI * .62, Math.PI * .95); g.stroke(); // 只露出靠尾巴那側
+  // ---------- GDR：金龍 ----------
+  /** 龍頭與龍身鱗片（取自 GD Fishing／財神老虎機的金龍美術）：龍身是左右可接的長條，切成薄片沿路徑貼上，整條龍可以自由彎曲。 */
+  const pic = (name) => { const i = new Image(); i.decoding = 'async'; i.src = `shop/fx/${name}.webp?v=20261219b`; return i; };
+  const HEAD = pic('dragon-head'), BODY = pic('dragon-body'), art = {};
+  function sprite(name, w, h, paint) { if (!art[name]) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); art[name] = c; } return art[name]; }
+  const halo = () => sprite('halo', 128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#ffb43c88'); r.addColorStop(.45, '#ff6a1c3a'); r.addColorStop(1, '#ff3a0000'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  const fin = () => sprite('fin', 60, 60, (g) => { // 背鰭：紅底金邊，往尾巴方向彎
+    const r = g.createLinearGradient(0, 0, 0, 60); r.addColorStop(0, '#ff5a2c'); r.addColorStop(1, '#8d0d0d'); g.beginPath(); g.moveTo(56, 58); g.quadraticCurveTo(46, 18, 6, 4); g.quadraticCurveTo(24, 26, 14, 58); g.closePath(); g.fillStyle = r; g.fill();
+    const e = g.createLinearGradient(0, 0, 60, 60); e.addColorStop(0, '#fff0a0'); e.addColorStop(.5, '#f5a91e'); e.addColorStop(1, '#a85a10'); g.strokeStyle = e; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke();
   });
-  const headArt = () => sprite('head', 130, 100, (g) => { // 面向右，眼睛約在中央
-    const gold = g.createLinearGradient(0, 20, 0, 84); gold.addColorStop(0, '#fff3b4'); gold.addColorStop(.45, '#ffc344'); gold.addColorStop(1, '#b85a12');
-    const shape = (fill, pts, line = '#5f1608') => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 4) g.quadraticCurveTo(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = line; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke(); };
-    shape('#d42a1c', [58, 30, 30, 18, 4, 24, 22, 32, 26, 38, 8, 36, 0, 50, 20, 48, 24, 56, 8, 62, 6, 78, 24, 68, 34, 72, 28, 84, 34, 94, 46, 80, 60, 74]); // 鬃毛
-    shape('#fff1cf', [60, 30, 46, 22, 28, 2, 52, 8, 74, 27]); shape('#fff1cf', [72, 30, 66, 18, 56, 4, 78, 12, 84, 29]); // 角
-    shape('#8e1512', [66, 62, 88, 66, 112, 62, 106, 78, 84, 80, 66, 78, 58, 66]); // 口腔
-    shape(gold, [52, 66, 66, 78, 84, 78, 102, 80, 114, 70, 110, 90, 86, 91, 58, 90, 46, 74]); // 下顎
-    shape(gold, [44, 48, 48, 28, 72, 27, 92, 26, 100, 40, 118, 36, 126, 48, 128, 62, 116, 63, 92, 62, 80, 63, 60, 76, 46, 70]); // 頭與吻部
-    g.fillStyle = '#fff'; for (const [x, y, d] of [[112, 63, 1], [102, 63, 1], [92, 62, 1], [104, 78, -1], [92, 79, -1]]) { g.beginPath(); g.moveTo(x - 3.5, y); g.lineTo(x + 3.5, y); g.lineTo(x + .5, y + 10 * d); g.fill(); } // 牙
-    g.fillStyle = '#fff7d8'; g.beginPath(); g.ellipse(82, 43, 8.5, 5.5, -.2, 0, TAU); g.fill(); g.fillStyle = '#c1121f'; g.beginPath(); g.arc(84, 43, 4.3, 0, TAU); g.fill(); g.fillStyle = '#1a0206'; g.beginPath(); g.ellipse(84.5, 43, 1.5, 4, 0, 0, TAU); g.fill();
-    g.strokeStyle = '#7d1a0c'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(70, 37); g.quadraticCurveTo(82, 30, 94, 37); g.stroke(); // 眉
-    g.fillStyle = '#7d1a0c'; g.beginPath(); g.ellipse(117, 47, 3, 2.2, .4, 0, TAU); g.fill();
-  });
-  const clawArt = () => sprite('claw', 40, 40, (g) => { g.lineCap = 'round'; for (const [c, w] of [['#7d1a0c', 10], ['#f2a52c', 6.5]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(22, 4); g.quadraticCurveTo(8, 16, 20, 26); g.stroke(); } g.strokeStyle = '#fff1cf'; g.lineWidth = 3; for (const x of [10, 20, 30]) { g.beginPath(); g.moveTo(20, 26); g.lineTo(x, 37); g.stroke(); } });
-  /** 畫龍：path(s) 給位置 {x,y,z}，st.s 是龍頭位置，身體沿著走過的路排在後面。 */
-  function dragon(path, st, len, size) {
-    const n = tier === 3 ? 54 : 36, body = bodyArt(), head = headArt(), claw = clawArt();
-    for (const back of [true, false]) add((g, t) => {
+  const ready = (i) => i.complete && i.naturalWidth;
+  /** 畫龍：path(s) 給位置 {x,y,z}（z<0 在卡片後面），st.s 是龍頭位置；len＝身長（路徑單位）、px＝路徑 1 單位的長度、size＝龍身半徑。 */
+  function dragon(path, st, len, px, size) {
+    const step = tier === 3 ? 4 : 7, n = Math.round(len * px / step), bh = 120, bw = 280, k = bh / (size * 2); // k＝材質像素／畫面像素
+    const at = (i) => { const s = st.s - i / n * len, p = path(s), q = path(s + .003); return { s, x: p.x, y: p.y, z: p.z ?? 1, a: Math.atan2(q.y - p.y, q.x - p.x) }; };
+    const thick = (i) => { const t = i / n; return size * Math.min(1, .8 + i * step / size * .1) * (1 - Math.max(0, (t - .35) / .65) ** 1.5 * .78); };
+    for (const back of [true, false]) add((g) => {
       if (st.done) return false;
-      g.globalAlpha = st.a;
-      for (let i = n; i >= 0; i--) {
-        const s = st.s - i / n * len, p = path(s), q = path(s + .004), z = p.z ?? 1; if (s < (st.from ?? -1e9) || (z < 0) !== back) continue;
-        const a = Math.atan2(q.y - p.y, q.x - p.x), k = i / n, r = size * (1 + (p.z ?? 0) * .16) * (i < 5 ? .72 + i * .056 : 1 - ((k - .09) / .91) ** 1.7 * .88), up = Math.cos(a) < 0 ? -1 : 1;
-        g.save(); g.translate(p.x, p.y); g.rotate(a); g.scale(1, up);
-        if (i === 0) { const hs = size * 3.1; g.drawImage(head, -hs * .42, -hs * .42, hs, hs * 100 / 130); g.strokeStyle = '#ffd98a'; g.lineWidth = size * .09; g.lineCap = 'round'; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(hs * .5, 0); g.quadraticCurveTo(hs * .7, d * hs * .22, hs * .12 + Math.sin(t * 9 + d) * 6, d * hs * .46); g.stroke(); } } else {
-          if (i % 2 === 0) { g.fillStyle = '#d42a1c'; g.beginPath(); g.moveTo(r * .55, -r * .7); g.lineTo(-r * .75, -r * 1.65); g.lineTo(-r * .6, -r * .6); g.fill(); }
-          g.drawImage(body, -r, -r, r * 2, r * 2);
-          if (i === Math.round(n * .2) || i === Math.round(n * .58)) g.drawImage(claw, -r * 1.2, r * .4, r * 2.6, r * 2.6);
-          if (i === n) { g.fillStyle = '#d42a1c'; g.beginPath(); g.moveTo(r, 0); g.lineTo(-size * 1.5, -size * .6); g.lineTo(-size * .9, 0); g.lineTo(-size * 1.5, size * .6); g.fill(); }
-        }
+      if (!ready(HEAD) || !ready(BODY)) return true;
+      const pts = []; for (let i = 0; i <= n; i++) { const p = at(i); if (p.s >= (st.from ?? -1e9)) pts.push({ ...p, i, r: thick(i) * (1 + (p.z === 1 ? 0 : p.z * .14)) }); }
+      const shown = pts.filter((p) => p.z < 0 === back); if (!shown.length) return true;
+      g.globalAlpha = st.a; g.globalCompositeOperation = 'lighter'; const hl = halo(), gap = tier === 3 ? 9 : 14;
+      for (const p of shown) if (p.i % gap === 0) { const r = p.r * 3; g.drawImage(hl, p.x - r, p.y - r, r * 2, r * 2); }
+      g.globalCompositeOperation = 'source-over';
+      const each = Math.max(1, Math.round(size * .62 / step)), f = fin();
+      for (let j = shown.length - 1; j >= 0; j--) {
+        const p = shown[j], r = p.r, up = Math.cos(p.a) < 0 ? -1 : 1;
+        g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, up);
+        if (p.i === n) { for (const d of [-.5, 0, .5]) { g.save(); g.rotate(d); g.drawImage(f, -size * 1.25, -size * .4, size * 1.4, size * .8); g.restore(); } } // 尾羽
+        if (p.i % each === 0) g.drawImage(f, -r * .75, -r * 1.62, r * 1.15, r * 1.15);
+        const w = step * k * 1.9, sx = ((bw - p.i * step * k) % (bw - w) + (bw - w)) % (bw - w);
+        g.drawImage(BODY, sx, 0, w, bh, -step * .95, -r, step * 1.9, r * 2);
+        if (p.i === 0) { const hw = size * 5.7, hh = hw * 300 / 435; g.shadowColor = '#000a'; g.shadowBlur = 10; g.drawImage(HEAD, -hw * .34, -hh * .62, hw, hh); }
         g.restore();
       }
       return true;
     }, back);
   }
+  /** 龍經過時沿路灑下的火星。 */
+  function trail(path, st, sec, n, spread) {
+    const ps = Array.from({ length: tier === 3 ? n : n >> 1 }, () => ({ at: rnd(0, sec), life: 0 }));
+    add((g, t, f) => {
+      if (t > sec + 1.2) return false;
+      g.globalCompositeOperation = 'lighter';
+      for (const p of ps) {
+        if (!p.on) { if (t < p.at) continue; const q = path(st.s - rnd(0, .12)); Object.assign(p, { on: 1, life: 1, x: q.x + rnd(-spread, spread), y: q.y + rnd(-spread, spread), vx: rnd(-.6, .6), vy: rnd(-.4, .9), s: rnd(1.2, 3.2) }); }
+        p.life -= .018 * f; if (p.life <= 0) continue;
+        p.x += p.vx * f; p.y += p.vy * f; p.vy += .02 * f; g.globalAlpha = p.life; g.fillStyle = p.life > .5 ? '#ffe6a0' : '#ff8a2c'; g.beginPath(); g.arc(p.x, p.y, p.s * p.life + .3, 0, TAU); g.fill();
+      }
+      return true;
+    });
+  }
   function dragonOrbit(t, sec) {
-    const { cx, cy, w, h, vw } = sc, R = Math.min(w * .66, vw * .47), st = { s: -.1, a: 0, from: -.1 };
-    const path = (s) => { const a = Math.PI * .75 + s * TAU; return { x: cx + Math.cos(a) * R, y: cy + h * (.4 - s * .36) + Math.sin(a) * h * .13, z: Math.sin(a) }; };
-    dragon(path, st, .78, w * .1);
-    t.to(st, { a: 1, duration: .3 }, sec * .2).to(st, { s: 2.15, duration: sec * .8, ease: 'power2.in' }, sec * .2); // 越繞越快
+    const { cx, cy, w, h, vw } = sc, R = Math.min(w * .6, vw * .42), st = { s: -.05, a: 0, from: -.05 };
+    const path = (s) => { const a = Math.PI * .75 + s * TAU; return { x: cx + Math.cos(a) * R, y: cy + h * (.42 - s * .34) + Math.sin(a) * h * .15, z: Math.sin(a) }; };
+    dragon(path, st, .62, R * 4.9, w * .1);
+    trail(path, st, sec, 60, w * .06);
+    t.to(st, { a: 1, duration: .25 }, sec * .15).to(st, { s: 2.1, duration: sec * .85, ease: 'power1.in' }, sec * .15); // 越繞越快
     sc.orbit = st;
   }
   function dragonRise(t) {
-    const { cx, w, h, vh } = sc, st = { s: 0, a: 1 }, run = vh + h * 1.7;
-    const path = (s) => ({ x: cx + Math.sin(s * 8.5) * w * .24, y: vh + h * .25 - s * run });
-    dragon(path, st, h * 1.35 / run, w * .115);
-    t.to(st, { s: 1, duration: .95, ease: 'power1.in', onComplete: () => { st.done = true; } }, 0);
+    const { cx, w, h, vh } = sc, st = { s: 0, a: 1 }, run = vh + h * 2.1;
+    const path = (s) => ({ x: cx + Math.sin(s * 8.5) * w * .24, y: vh + h * .3 - s * run });
+    dragon(path, st, h * 1.5 / run, run, w * .125);
+    trail(path, st, .95, 90, w * .12);
+    t.to(st, { s: 1, duration: 1.15, ease: 'power1.in', onComplete: () => { st.done = true; } }, 0);
   }
 
   // ---------- 對外：蓋牌、翻開 ----------
@@ -355,7 +366,7 @@
     if (lv === 4) { glow(t, 1, .5); burn(t); shake(t, 5, .78); stamp(t, f.name, '', .6, 1.05); dim(t, .35, .6, .7); }
     if (lv === 5) { glow(t, 1, .55); aurora(t); dim(t, .72, .4); stamp(t, f.name, 'lr', .9, 1.2); }
     if (lv === 6) {
-      glow(t, 1, .7); dragonRise(t); ring(solid(color), 8, .8, .25); foil(54, true); shake(t, 6, .3); dim(t, .5, .6, .8); stamp(t, f.name, 'dragon', .95, 1.9);
+      glow(t, 1, .7); dragonRise(t); ring(solid(color), 8, .8, .25); foil(54, true); shake(t, 6, .3); dim(t, .5, .6, .8); stamp(t, f.name, 'dragon', 1.15, 2.1);
       t.to(sc.stage, { y: -6, duration: .8, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 1.3); // 緩緩浮動
     }
   }
