@@ -109,7 +109,7 @@
   }
 
   function openTasks() { GDW.dayCheck();
-    sheet('金龍世界 · 每日骰子', tasksHtml(), bindTasks);
+    sheet('GD 夢幻島 · 每日骰子', tasksHtml(), bindTasks);
   }
   function bindTasks(d) {
     var body = d.querySelector('.gdw-body');

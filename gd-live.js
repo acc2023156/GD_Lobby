@@ -940,7 +940,7 @@
     }
     const top = m && m.top.length ? `<h4>本家族貢獻榜</h4>${m.top.map((t, i) => `<div class="war-row plain"><em>${i + 1}</em><span class="war-name"><b>${esc(t.nickname || 'GD會員')}</b><small>UID ${esc(t.aid)}</small></span><b>${coins(t.wager)}</b></div>`).join('')}` : '';
     const last = w.lastWeek.results.length ? `<h4>上週結果${w.lastWeek.myDiamonds ? ` <small>你分到 ${num(w.lastWeek.myDiamonds)} D鑽</small>` : ''}</h4>${w.lastWeek.results.map((r) => `<div class="war-row ${r.familyId === myId ? 'me' : ''}">${medal(r.rank)}${crest(r.crest)}<span class="war-name"><b>${esc(r.name)}</b>${r.diamonds ? `<small class="war-prize">+${num(r.diamonds)} D鑽</small>` : ''}</span><b>${coins(r.score)}</b></div>`).join('')}` : '';
-    openSheet(`<div class="war-title"><b>金龍世界 · 週結算排行</b></div><p class="fam-note">${warLeft(w.endsAt)}後結算</p>${head}${warHow(w, !m || !m.myWager)}${rows}${top}${last}`);
+    openSheet(`<div class="war-title"><b>GD 夢幻島 · 週結算排行</b></div><p class="fam-note">${warLeft(w.endsAt)}後結算</p>${head}${warHow(w, !m || !m.myWager)}${rows}${top}${last}`);
   }
 
   function noticeSheet(f) {
@@ -1108,7 +1108,7 @@
       api.call('/families/events').catch(() => null),
     ]);
     const c = f.myContribution || {};
-    panel.innerHTML = `<a class="clan-detail-head world-gate" href="./gd-world/#travel"><div class="clan-crest" data-tier="${crestTier(f.level)}">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span><strong>GD WORLD ›</strong></a>
+    panel.innerHTML = `<a class="clan-detail-head world-gate" href="./gd-world/#travel"><div class="clan-crest" data-tier="${crestTier(f.level)}">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span><strong><img src="./gd-world/island-conductor.webp" style="width:44px;vertical-align:middle;margin-right:6px" alt="">GD 夢幻島 ›</strong></a>
       ${noticeBubble(f, officer, true)}
       <div class="clan-detail-stats"><div><small>家族等級</small><b>${f.level}</b></div><div><small>家族聲望</small><b>${num(f.exp)}</b></div><div><small>家族公款</small><b>${coins(f.fund)}</b></div></div>
       <div class="fam-actions">
@@ -1116,7 +1116,7 @@
         ${officer ? '<button class="fam-btn" data-invite>＋ 邀請成員</button>' : ''}
         <button class="fam-btn ghost" data-inbox>私訊</button>
       </div>
-      ${war && war.enabled ? `<div class="fam-section"><h4>金龍世界 · 週結算 <small>${warLeft(war.endsAt)}後結算</small></h4><div class="fam-war"><div><small>目前名次</small><b>${war.mine && war.mine.rank ? '第 ' + war.mine.rank + ' 名' : '未上榜'}</b><small>本週家族流水 ${coins(war.mine ? war.mine.score : 0)}${war.mine && war.mine.toMinScore > 0 ? '・再 ' + coins(war.mine.toMinScore) + ' 達入榜門檻' : war.mine && war.mine.gapToNext ? '・距上一名 ' + coins(war.mine.gapToNext) : ''}</small></div><button class="fam-btn" data-war>排行榜</button></div><p class="fam-note">試玩資源不計入結算。成員投注累積成家族流水，週一結算前 ${war.rewards.length} 名分 D鑽・我本週貢獻 ${coins(war.mine ? war.mine.myWager : 0)}</p></div>` : ''}
+      ${war && war.enabled ? `<div class="fam-section"><h4>GD 夢幻島 · 週結算 <small>${warLeft(war.endsAt)}後結算</small></h4><div class="fam-war"><div><small>目前名次</small><b>${war.mine && war.mine.rank ? '第 ' + war.mine.rank + ' 名' : '未上榜'}</b><small>本週家族流水 ${coins(war.mine ? war.mine.score : 0)}${war.mine && war.mine.toMinScore > 0 ? '・再 ' + coins(war.mine.toMinScore) + ' 達入榜門檻' : war.mine && war.mine.gapToNext ? '・距上一名 ' + coins(war.mine.gapToNext) : ''}</small></div><button class="fam-btn" data-war>排行榜</button></div><p class="fam-note">試玩資源不計入結算。成員投注累積成家族流水，週一結算前 ${war.rewards.length} 名分 D鑽・我本週貢獻 ${coins(war.mine ? war.mine.myWager : 0)}</p></div>` : ''}
       ${familyEventsHtml(ev)}
       <div class="fam-section"><h4>我的貢獻 <small>加入後累計有效投注 ${coins(c.total)}</small></h4><div class="fam-contrib">${CONTRIB.map(([k, t]) => `<div><small>${t}</small><b>${coins(c[k])}</b></div>`).join('')}</div></div>
       ${applications.length ? `<div class="fam-section"><h4>入族申請（${applications.length}）</h4>${applications.map((a) => `<div class="fam-apply"><span>${esc(a.nickname || 'GD會員')} <small>UID ${esc(a.aid)}・VIP ${a.vip_level}</small></span><span><button class="gd-act" data-decide="${esc(a.id)}" data-to="approve">同意</button><button class="gd-act gray" data-decide="${esc(a.id)}" data-to="reject">拒絕</button></span></div>`).join('')}</div>` : ''}
@@ -1997,7 +1997,7 @@
     if (nb && !msTabPicked) msTab = 'newbie';
     const nbDot = nb && nb.tasks.some((t) => t.state === 'CLAIMABLE') ? '<i></i>' : '';
     const nbTab = nb ? `<button data-ms-tab="newbie" class="nb ${msTab === 'newbie' ? 'on' : ''}">新手任務${nbDot}</button>` : '';
-    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<a href="./gd-world/?dice#travel" style="display:block;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🎲 金龍世界 · 每日領骰（試玩） ›</a><div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab)}</div>`;
+    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<a href="./gd-world/?dice#travel" style="display:block;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🎲 GD 夢幻島 · 每日領骰（試玩） ›</a><div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab)}</div>`;
     familyPanel.innerHTML = msData.family ? `<div class="gd-ms">${missionList(msData.family, 'family')}</div>` : '<div class="gd-ms-empty">加入家族後即可參加家族任務</div>';
     $$('[data-ms-tab]', missionPanel).forEach((b) => (b.onclick = () => { msTab = b.dataset.msTab; msTabPicked = true; renderMissions(); }));
     $$('[data-nb-claim]', missionPanel).forEach((b) => (b.onclick = () => claimMissions(b, `/missions/newbie/${b.dataset.nbClaim}/claim`)));
