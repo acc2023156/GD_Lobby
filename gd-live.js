@@ -165,7 +165,12 @@
   };
 
   /** 需要登入的操作：未登入時開啟登入畫面並中止。 */
-  const requireLogin = () => { if (me) return true; showLogin(); return false; };
+  const requireLogin = () => {
+    if (me && api.isLoggedIn()) return true;
+    if (!api.isLoggedIn()) showLogin();
+    else { toast('正在確認會員資料，請稍後再試'); resumeMember(); }
+    return false;
+  };
 
   // ---------- 會員中心：頭像（家族徽章）、暱稱 ----------
   const profileStyle = document.createElement('style');
@@ -335,15 +340,28 @@
   }
 
   let giftPrimed = false;
+  let refreshSequence = 0, resumeTask;
+  function resumeMember() {
+    if (!api.isLoggedIn()) {
+      if (me) location.reload();
+      return;
+    }
+    if (!resumeTask) resumeTask = refresh().finally(() => { resumeTask = null; });
+    return resumeTask;
+  }
   async function refresh() {
+    const seq = ++refreshSequence;
     if (!api.isLoggedIn()) return;
     try {
       const [summary, vip, profile] = await Promise.all([api.call('/me/summary'), api.call('/me/vip'), api.call('/me')]);
+      if (seq !== refreshSequence || !api.isLoggedIn()) return;
+      loginLayer.hidden = true;
       // 保留已讀到的家族（頭像要用家族徽章）
       me = { ...summary, vipProgress: vip, profile, family: me?.family };
     } catch (err) {
-      me = null;
-      if (err.code === 'ERR_UNAUTHORIZED') showLogin();
+      if (seq !== refreshSequence) return;
+      if (!api.isLoggedIn()) { me = null; showLogin(); }
+      else if (!me) toast('會員資料暫時無法載入，請檢查連線後再試');
       return;
     }
     const name = me.member.nickname || 'GD會員';
@@ -2885,7 +2903,7 @@
   $('button', logout).onclick = () => { api.logout(); location.reload(); };
 
   // 點會員頭像或錢包時，未登入就先登入
-  ['#openProfile', '#openProfileAvatar', '#openWallet', '#openShop'].forEach((s) => $(s).addEventListener('click', () => { if (!me) showLogin(); }));
+  ['#openProfile', '#openProfileAvatar', '#openWallet', '#openShop'].forEach((s) => $(s).addEventListener('click', () => { if (!me) requireLogin(); }));
 
   // 先取得會員資料，公告才有已讀狀態
   // LINE 授權回來時先完成登入／綁定，再照常啟動；沒成功一定要告訴玩家（不要默默回到登入畫面）
@@ -2896,7 +2914,12 @@
     if (msg) { const e = $('.error', loginForm); e.textContent = msg; e.hidden = false; }
   });
 
+  // 同來源的另一分頁完成 LINE 登入或切換帳戶時，重建會員畫面，勿沿用舊資料。
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'gd-member-token' && e.storageArea === localStorage && e.oldValue !== e.newValue) location.reload();
+  });
+  window.addEventListener('online', () => { if (!document.hidden && !me) resumeMember(); });
   // 從遊戲返回大廳（瀏覽器返回鍵會還原快取頁面）或切回此分頁時，重新取得餘額
-  window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) resumeMember(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumeMember(); });
 })();

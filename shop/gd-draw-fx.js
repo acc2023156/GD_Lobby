@@ -16,6 +16,11 @@
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
   let tier = (() => { const c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4; return c >= 6 && m >= 4 ? 3 : c >= 4 && m >= 2 ? 2 : 1; })();
+  // iOS Chrome / Safari / 主畫面：CPU 核心數不能代表畫布填充能力。
+  const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (appleTouch) tier = Math.min(tier, 2);
+  let lastDraw = null;
   let sfx = () => {};
 
   const style = document.createElement('style');
@@ -80,7 +85,11 @@
     if (items.length === 1) gsap.ticker.add(frame);
   }
   function frame(time, delta) {
-    const dt = Math.min(delta, 250) / 1000;
+    if (!sc || document.hidden) { lastDraw = null; return; }
+    // GSAP 時間軸照常運作，只限金龍畫布，保留跳幀時經過的秒數。
+    if (appleTouch && sc.dragon && lastDraw !== null && time - lastDraw < .031) return;
+    const dt = Math.min(lastDraw === null ? delta / 1000 : time - lastDraw, .25);
+    lastDraw = time;
     for (const g of [sc?.back, sc?.front]) if (g) { g.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, sc.vw, sc.vh); }
     items = items.filter((o) => {
       const g = o.back ? sc.back : sc.front; o.t += dt; g.save();
@@ -90,9 +99,10 @@
   }
   const timeline = () => { const t = gsap.timeline(); live.push(t); return t; };
   function clear() {
+    lastDraw = null;
     live.forEach((t) => t.kill()); live = []; items = []; gsap.ticker.remove(frame); gsap.ticker.remove(follow);
     if (!sc) return;
-    sc.nodes.forEach((n) => { gsap.killTweensOf(n); n.remove(); });
+    sc.nodes.forEach((n) => { gsap.killTweensOf(n); if (n.tagName === "CANVAS") n.width = n.height = 0; n.remove(); });
     gsap.set(sc.stage, { clearProps: 'transform' }); sc.viewer.classList.remove('gdx', 'gdx-dark'); sc = null;
   }
 
@@ -330,7 +340,7 @@
   }
   /** 畫龍：st.d＝龍頭已飛的距離（px）；龍身是長條鱗片，切成薄片沿路線貼上。背鰭永遠在上、四肢永遠在下。 */
   function dragon(fl, st, size) {
-    const step = tier === 3 ? 4 : 6, n = Math.round(fl.len / step), bh = 120, bw = 280, k = bh / (size * 2), m = size * 3;
+    const step = appleTouch ? 8 : tier === 3 ? 4 : 6, n = Math.round(fl.len / step), bh = 120, bw = 280, k = bh / (size * 2), m = size * 3;
     const thick = (i) => size * Math.min(1, .8 + i * step / size * .1) * (1 - Math.max(0, (i / n - .6) / .4) ** 1.4 * .8);
     // 四肢：[在龍身的位置, 擺動相位, 近側]；前後腳各一對，遠側那隻往前錯開一點
     const legs = [[.2, 0, true], [.165, 2.4, false], [.6, 1.5, true], [.565, 3.9, false]].map(([at, ph, near]) => ({ d: at * fl.len, i: Math.round(at * n), ph, near, hind: at > .4 }));
@@ -365,7 +375,7 @@
         if (p.i % each === 0) { const fh = r * (.35 + .8 * av); g.drawImage(f, -r * .75, -r * .47 - fh, r * 1.15, fh); }
         const sw = step * k * 1.9, sx = ((bw - p.i * step * k) % (bw - sw) + (bw - sw)) % (bw - sw);
         g.drawImage(BODY, sx, 0, sw, bh, -step * .95, -r, step * 1.9, r * 2);
-        if (p.i === 0) { const hw = r / .8 * 5.7, hh = hw * 300 / 435; g.shadowColor = '#000a'; g.shadowBlur = 10; g.scale(1, Math.max(.72, av)); g.drawImage(HEAD, -hw * .34, -hh * .62, hw, hh); }
+        if (p.i === 0) { const hw = r / .8 * 5.7, hh = hw * 300 / 435; g.shadowColor = '#000a'; g.shadowBlur = appleTouch ? 0 : 10; g.scale(1, Math.max(.72, av)); g.drawImage(HEAD, -hw * .34, -hh * .62, hw, hh); }
         g.restore();
       }
       limbs(g, back, true, time);
@@ -393,7 +403,7 @@
   const FLIP = .26; // 蓋牌結束到翻開通知之間，龍繼續飛不停頓
   function dragonStart() {
     const fl = flight(sc.h * 4.2), st = { d: 0 }; // 龍身約卡片高度的 4.2 倍
-    dragon(fl, st, sc.w * .115); trail(fl, st, 80, sc.w * .09);
+    dragon(fl, st, sc.w * .115); trail(fl, st, appleTouch ? 48 : 80, sc.w * .09);
     return (sc.dragon = { fl, st });
   }
   function dragonOrbit(t, sec) {
@@ -443,7 +453,7 @@
     if (lv === 5) { glow(t, 1, .55); aurora(t); dim(t, .72, .4); stamp(t, f.name, 'lr', .9, 1.2); }
     if (lv === 6) {
       const { hit, sec } = dragonRise(t); // 龍頭從卡頂升起的瞬間才爆發
-      glow(t, 1, .7); ring(solid(color), 8, .8, hit); foil(140, true, hit); shake(t, 6, hit); dim(t, .5, .6, sec * .7); stamp(t, f.name, 'dragon', sec * .9, sec * .9 + 1);
+      glow(t, 1, .7); ring(solid(color), 8, .8, hit); foil(appleTouch ? 64 : 140, true, hit); shake(t, 6, hit); dim(t, .5, .6, sec * .7); stamp(t, f.name, 'dragon', sec * .9, sec * .9 + 1);
       t.to(sc.stage, { y: -6, duration: .7, ease: 'sine.inOut', yoyo: true, repeat: 1 }, sec); // 緩緩浮動
     }
   }
