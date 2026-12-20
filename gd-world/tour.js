@@ -54,7 +54,7 @@
   }
   function steps() {
     dialog.querySelectorAll('[data-k]').forEach((el) => el.classList.toggle('ok', has(now.key, el.dataset.k)))
-    $('#todo').textContent = !has(now.key, 'spin') ? '按下方中間的大圓鈕，轉一次' : !has(now.key, 'free') ? '按右上 BUY FEATURE，免費看一次' : '這站看完了'
+    $('#todo').textContent = !has(now.key, 'spin') ? '按下方大圓鈕轉一次' : !has(now.key, 'free') ? '按 BUY FEATURE 看一次' : '這站看完了'
   }
   function close() {
     if (!dialog.open) return
