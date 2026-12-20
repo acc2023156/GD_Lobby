@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gd-lobby-v70-dream-island';
+const CACHE_NAME = 'gd-lobby-v72-pwa-guide';
 const APP_SHELL = [
   './',
   './index.html',

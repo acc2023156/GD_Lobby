@@ -1,0 +1,61 @@
+/* 星光列車六站巡遊（GDC-TOUR-01） */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#0b1f3d}
+body{margin:0;min-height:100dvh;color:#fff4d6;background:radial-gradient(120% 460px at 50% 0,#1d5a78,#0b1f3d) no-repeat;font:600 16px/1.5 system-ui,"Microsoft JhengHei",sans-serif;-webkit-tap-highlight-color:transparent}
+main{width:min(100%,460px);margin:auto;padding:max(10px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom))}
+h1,h2,p{margin:0}
+button,a{font:inherit;color:inherit;text-decoration:none;touch-action:manipulation;cursor:pointer}
+:focus-visible{outline:3px solid #7fe3ff;outline-offset:2px}
+.back{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #ffffff3d;border-radius:50%;background:#ffffff14;font-size:26px;line-height:1;padding:0 2px 4px 0}
+.top{display:flex;align-items:center;gap:12px}
+.top h1{flex:1;font-size:20px;letter-spacing:2px}
+.top output{font-weight:800;color:#ffd166;font-variant-numeric:tabular-nums}
+.hero{display:flex;align-items:center;gap:12px;margin:10px 0 18px}
+.hero img{width:112px;height:112px;flex:none}
+.hero h2{font-size:20px;line-height:1.35;text-wrap:balance}
+.hero p{margin-top:4px;font-size:14px;font-weight:500;color:#c9dcec}
+
+/* 鐵道：走過的區段變金色 */
+#line{list-style:none;margin:0;padding:0}
+#line li{position:relative;padding:0 0 12px 34px}
+#line li::before{content:"";position:absolute;left:10px;top:0;bottom:0;width:6px;background:repeating-linear-gradient(#6f8aa5 0 4px,transparent 4px 11px)}
+#line li:first-child::before{top:44px}
+#line li:last-child::before{bottom:calc(100% - 44px)}
+#line li.ok::before{background:repeating-linear-gradient(#ffc94d 0 4px,transparent 4px 11px)}
+#line li::after{content:"";position:absolute;left:3px;top:34px;width:20px;height:20px;border-radius:50%;border:4px solid #6f8aa5;background:#0b1f3d}
+#line li.next::after{border-color:#ffc94d;box-shadow:0 0 0 5px #ffc94d40}
+#line li.ok::after{content:"✓";display:grid;place-items:center;border-color:#ffc94d;background:#ffc94d;color:#3a2500;font-size:12px;font-weight:900;line-height:1}
+.station{display:flex;align-items:center;gap:12px;width:100%;min-height:88px;padding:8px 12px 8px 8px;text-align:left;border:1px solid #ffffff24;border-radius:16px;background:#12305a}
+.next .station{border-color:#ffc94d;background:#17406f}
+.station img{width:72px;height:72px;flex:none;object-fit:contain}
+.station b{display:block;font-size:17px}
+.station small{display:flex;flex-wrap:wrap;gap:0 10px;font-size:13px;color:#a9c0d6}
+.station small i{font-style:normal;white-space:nowrap}
+.station small .ok{color:#ffd166}
+.station>span{flex:1;min-width:0}
+.station em{flex:none;font-style:normal;font-size:14px;font-weight:800;color:#a9c0d6}
+.next .station em{padding:8px 14px;border-radius:20px;background:#ffc94d;color:#3a2500}
+
+/* 終點 */
+#end{margin-top:6px;padding:16px;border-radius:18px;background:#fff3d2;color:#2b2140;text-align:center}
+#end h2{font-size:20px}
+#end p{margin:4px 0 14px;font-size:14px;font-weight:500;color:#5a4d6b}
+.go{display:block;width:100%;min-height:50px;padding:12px;border:0;border-radius:26px;background:#ffc94d;color:#3a2500;font-size:17px;font-weight:800;text-align:center}
+.plain{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;font-size:15px}
+
+/* 遊戲 */
+dialog{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff4d6}
+dialog[open]{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:8px;flex:none;padding:max(6px,env(safe-area-inset-top)) 10px 6px;background:#0b1f3d}
+.bar div{flex:1;min-width:0;line-height:1.3}
+.bar b{display:block;font-size:15px}
+.bar span{display:block;font-size:13px;color:#ffd166}
+.bar i{flex:none;padding:4px 9px;border-radius:14px;border:1px solid #ffffff3d;font-size:12px;font-style:normal;color:#a9c0d6}
+.bar i.ok{border-color:#ffc94d;background:#ffc94d;color:#3a2500}
+#frame{flex:1;min-height:0}
+#frame iframe{display:block;width:100%;height:100%;border:0}
+.done{position:absolute;inset:auto 12px calc(16px + env(safe-area-inset-bottom));max-width:430px;margin:auto;padding:16px;border-radius:18px;background:#fff3d2;color:#2b2140;text-align:center;box-shadow:0 12px 40px #000a;animation:rise .35s cubic-bezier(.2,.9,.3,1.2)}
+.done h2{font-size:19px;margin-bottom:12px}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.done{animation:none}}

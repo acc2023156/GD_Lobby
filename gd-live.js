@@ -165,7 +165,12 @@
   };
 
   /** 需要登入的操作：未登入時開啟登入畫面並中止。 */
-  const requireLogin = () => { if (me) return true; showLogin(); return false; };
+  const requireLogin = () => {
+    if (me && api.isLoggedIn()) return true;
+    if (!api.isLoggedIn()) showLogin();
+    else { toast('正在確認會員資料，請稍後再試'); resumeMember(); }
+    return false;
+  };
 
   // ---------- 會員中心：頭像（家族徽章）、暱稱 ----------
   const profileStyle = document.createElement('style');
@@ -335,15 +340,28 @@
   }
 
   let giftPrimed = false;
+  let refreshSequence = 0, resumeTask;
+  function resumeMember() {
+    if (!api.isLoggedIn()) {
+      if (me) location.reload();
+      return;
+    }
+    if (!resumeTask) resumeTask = refresh().finally(() => { resumeTask = null; });
+    return resumeTask;
+  }
   async function refresh() {
+    const seq = ++refreshSequence;
     if (!api.isLoggedIn()) return;
     try {
       const [summary, vip, profile] = await Promise.all([api.call('/me/summary'), api.call('/me/vip'), api.call('/me')]);
+      if (seq !== refreshSequence || !api.isLoggedIn()) return;
+      loginLayer.hidden = true;
       // 保留已讀到的家族（頭像要用家族徽章）
       me = { ...summary, vipProgress: vip, profile, family: me?.family };
     } catch (err) {
-      me = null;
-      if (err.code === 'ERR_UNAUTHORIZED') showLogin();
+      if (seq !== refreshSequence) return;
+      if (!api.isLoggedIn()) { me = null; showLogin(); }
+      else if (!me) toast('會員資料暫時無法載入，請檢查連線後再試');
       return;
     }
     const name = me.member.nickname || 'GD會員';
@@ -1956,11 +1974,43 @@
     const note = t.state === 'LOCKED' ? `第 ${t.day} 天解鎖${t.progress >= t.target ? '・已達成' : ''}` : t.day < today && t.state !== 'CLAIMED' ? '活動結束前都可以領' : '進度從註冊起算';
     return `<article class="gd-ms-card ${t.state === 'LOCKED' ? 'locked' : ''}"><span>${hubIco(NB_ICON[t.kind] || '🎯')}</span><div><b>${esc(t.title)}</b><div class="gd-ms-bar"><span style="width:${pct}%"></span><em>${unit(t.progress)}/${unit(t.target)}</em></div><small>${note}</small></div><div class="gd-ms-reward"><i class="gd-ic g"></i><strong>${coins(t.reward)}</strong>${button}</div></article>`;
   };
+  let installPrompt;
+  const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  window.addEventListener('beforeinstallprompt', (event) => {
+    installPrompt = event;
+    if (missionPanel.querySelector('[data-pwa]')) renderMissions();
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    if (missionPanel.querySelector('[data-pwa]')) renderMissions();
+  });
+  function pwaGuide() {
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const android = /Android/.test(ua);
+    const app = standalone();
+    const embedded = /Line\/|FBAN|FBAV|Instagram|; wv\)/i.test(ua);
+    const reward = msData.pwa;
+    const install = android && !embedded && installPrompt && !app;
+    const claim = app && reward && !reward.claimed;
+    const hint = reward?.claimed ? '此帳號已領取'
+      : app ? '已從主畫面開啟 GD Club'
+      : embedded ? '請用「在外部瀏覽器開啟」，改用' + (ios ? ' Safari' : ' Chrome') + ' 安裝。'
+      : ios ? '點「分享」→「加入主畫面」→ 若有「以網頁 App 打開」請開啟 →「加入」。找不到選項時請用 Safari。'
+      : android ? '在 Chrome 點右上角 ⋮ →「加到主畫面」→「安裝」。已有圖示請直接開啟。'
+      : '請使用手機瀏覽器開啟 GD Club。';
+    return '<section data-pwa class="gd-nb-head"><div><b>將 GD Club 加入主畫面' +
+      (reward ? ' · ' + coins(reward.coins) + ' G' : '') + '</b><small style="white-space:normal">' + hint +
+      (!app && !reward?.claimed && reward ? ' 安裝後從主畫面開啟，以同一帳號回到新手任務領取一次。' : '') +
+      '</small></div>' + (!reward?.claimed && (install || claim) ? '<button class="gd-ms-btn claim" data-pwa-action>' +
+        (claim ? '領取' : '安裝') + '</button>' : '') + '</section>';
+  }
   const nbList = (nb) => {
     const left = Math.max(0, Date.parse(nb.endsAt) - Date.now());
     const d = Math.floor(left / 86_400_000), h = Math.floor((left % 86_400_000) / 3_600_000);
     let html = `<section class="gd-nb-head"><div><b>新手 ${nb.lastDay || 7} 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
     let lastDay = 0;
+    html += pwaGuide();
     for (const t of nb.tasks) {
       if (t.day !== lastDay) { lastDay = t.day; html += `<div class="gd-nb-day ${t.day === nb.day ? 'today' : ''}">第 ${t.day} 天${t.day === nb.day ? '・今天' : ''}</div>`; }
       html += nbCard(t, nb.day);
@@ -1997,7 +2047,16 @@
     if (nb && !msTabPicked) msTab = 'newbie';
     const nbDot = nb && nb.tasks.some((t) => t.state === 'CLAIMABLE') ? '<i></i>' : '';
     const nbTab = nb ? `<button data-ms-tab="newbie" class="nb ${msTab === 'newbie' ? 'on' : ''}">新手任務${nbDot}</button>` : '';
-    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<a href="./gd-world/?dice#travel" style="display:block;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🎲 GD 夢幻島 · 每日領骰（試玩） ›</a><div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab)}</div>`;
+    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<a href="./gd-world/?dice#travel" style="display:block;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🎲 GD 夢幻島 · 每日領骰（試玩） ›</a>${location.hostname === 'gdclub.cc' ? '' : '<a href="./gd-world/tour.html" style="display:block;margin-top:8px;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🚂 星光列車 · 六主題巡遊 ›</a>'}<div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab)}</div>`;
+    const action = missionPanel.querySelector('[data-pwa-action]');
+    if (action) action.onclick = async () => {
+      if (standalone() && msData.pwa && !msData.pwa.claimed)
+        return claimMissions(action, '/missions/pwa/claim', { standalone: true });
+      const prompt = installPrompt;
+      installPrompt = null;
+      try { await prompt?.prompt(); } catch { toast('請依說明從瀏覽器選單安裝'); }
+      renderMissions();
+    };
     familyPanel.innerHTML = msData.family ? `<div class="gd-ms">${missionList(msData.family, 'family')}</div>` : '<div class="gd-ms-empty">加入家族後即可參加家族任務</div>';
     $$('[data-ms-tab]', missionPanel).forEach((b) => (b.onclick = () => { msTab = b.dataset.msTab; msTabPicked = true; renderMissions(); }));
     $$('[data-nb-claim]', missionPanel).forEach((b) => (b.onclick = () => claimMissions(b, `/missions/newbie/${b.dataset.nbClaim}/claim`)));
@@ -2885,7 +2944,7 @@
   $('button', logout).onclick = () => { api.logout(); location.reload(); };
 
   // 點會員頭像或錢包時，未登入就先登入
-  ['#openProfile', '#openProfileAvatar', '#openWallet', '#openShop'].forEach((s) => $(s).addEventListener('click', () => { if (!me) showLogin(); }));
+  ['#openProfile', '#openProfileAvatar', '#openWallet', '#openShop'].forEach((s) => $(s).addEventListener('click', () => { if (!me) requireLogin(); }));
 
   // 先取得會員資料，公告才有已讀狀態
   // LINE 授權回來時先完成登入／綁定，再照常啟動；沒成功一定要告訴玩家（不要默默回到登入畫面）
@@ -2896,7 +2955,12 @@
     if (msg) { const e = $('.error', loginForm); e.textContent = msg; e.hidden = false; }
   });
 
+  // 同來源的另一分頁完成 LINE 登入或切換帳戶時，重建會員畫面，勿沿用舊資料。
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'gd-member-token' && e.storageArea === localStorage && e.oldValue !== e.newValue) location.reload();
+  });
+  window.addEventListener('online', () => { if (!document.hidden && !me) resumeMember(); });
   // 從遊戲返回大廳（瀏覽器返回鍵會還原快取頁面）或切回此分頁時，重新取得餘額
-  window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) resumeMember(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumeMember(); });
 })();
