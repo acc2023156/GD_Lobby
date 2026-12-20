@@ -2,7 +2,7 @@ function familySheet(sheet){
  GDW.dayCheck();energyTick()
  const F=Family
  let tab=0,area=GDW.state.dice.today.visited[0],grade=0
- const dialog=sheet('金龍世界 · 家族戰','')
+ const dialog=sheet('GD 夢幻島 · 家族戰','')
  dialog.classList.add('guild')
  const body=dialog.querySelector('.gdw-body')
  const button=(title,op,n=0,on=true)=>'<button class="gdw-btn" data-op="'+op+'" data-n="'+n+'" '+(on?'':'disabled')+'>'+title+'</button>'

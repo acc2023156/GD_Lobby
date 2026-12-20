@@ -83,6 +83,13 @@ const album=(()=>{
    d.scrollTop=0
   }
   render(active)
+  const club=document.createElement('a')
+  club.href='island.html'
+  club.target='_blank'
+  club.rel='noopener'
+  club.textContent='星光列車 · 小龍衣櫥與夥伴卡（試玩） ›'
+  club.style.cssText='display:block;text-align:center;padding:10px;color:#ffdc8a;background:#183857;border-radius:18px;font:700 14px system-ui;text-decoration:none'
+  title.after(club)
   d.onclose=()=>d.remove()
   document.body.append(d);d.showModal()
  }
