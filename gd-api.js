@@ -1,5 +1,5 @@
 /* GD 會員後端（Cloudflare Workers）連線設定與共用呼叫。
- * 後端網址只在這裡設定；登入後的 token 存在 localStorage，關閉瀏覽器後仍保持登入（12 小時內）。 */
+ * 後端網址只在這裡設定；登入後的 token 存在 localStorage，關閉瀏覽器後仍保持登入（期限由會員後端判定）。 */
 window.GD_API = (() => {
   // 依網址選 API：開發 dev.gdclub.cc → api-dev.gdclub.cc；正式 gdclub.cc → api.gdclub.cc；舊網址（GitHub Pages）仍用 workers.dev
   const host = location.hostname;
@@ -114,7 +114,10 @@ window.GD_API = (() => {
     const res = await fetch(baseUrl + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (res.status === 401) store.set(null);
+      // 只有當前憑證的會員身分查詢確認失效才清除，忽略過期請求與其他服務的 401。
+      const invalid = res.status === 401 && data?.error === 'ERR_UNAUTHORIZED'
+        && method === 'GET' && ['/me', '/me/summary', '/me/vip'].includes(path);
+      if (invalid && token && token === store.get()) store.set(null);
       const err = new Error(MESSAGES[data.error] || data.message || '連線失敗，請稍後再試');
       err.code = data.error;
       err.detail = data;
