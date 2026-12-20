@@ -99,6 +99,14 @@
 .gdc-face{--mx:50%;--my:50%;--bx:50%;--by:50%;--o:0;--hyp:0;position:absolute;inset:0;border-radius:var(--radius);overflow:hidden;isolation:isolate;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(.5px);
   box-shadow:0 0 3px -1px #fff8,0 0 calc(8px + var(--hyp)*36px) calc(var(--hyp)*5px) hsla(280,100%,70%,calc(var(--o)*.5)),0 30px 60px -20px #000c}
 .gdc-face.back{transform:rotateY(180deg) translateZ(.5px)}
+/* iOS 效能（html.gd-ios；?lite=0 可關）：不改外觀。觀看器背景本來就 95% 不透明，關掉 backdrop-filter 幾乎看不出差別；陰影改固定、不再每幀改模糊半徑。 */
+.gd-ios .gdc-viewer{-webkit-backdrop-filter:none;backdrop-filter:none}
+.gd-ios .gdc-face{box-shadow:0 0 3px -1px #fff8,0 0 30px 2px hsla(280,100%,70%,.22),0 30px 60px -20px #000c}
+.gd-ios.gdc-open .bottom,.gd-ios.gdc-open .profile-tabs,.gd-ios.gdc-open .profile-layer,.gd-ios.gdc-open .wallet-layer,.gd-ios.gdc-open .shop-layer,.gd-ios.gdc-open dialog::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* ?lite=1：簡化閃卡（會改變外觀）：去掉 filter 與疊加層的混合模式，保留主光澤。 */
+.gd-lite .gdc-glare::after,.gd-lite .gdc-shine::after{display:none}
+.gd-lite .gdc-shine{filter:none!important;background-blend-mode:normal!important}
+.gd-lite .gdc-glare{mix-blend-mode:soft-light}
 .gdc-face canvas,.gdc-face img,.gdc-face svg{width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
 .gdc-shine,.gdc-glare{position:absolute;inset:0;pointer-events:none}
 .gdc-glare{mix-blend-mode:overlay;opacity:calc(var(--o) * var(--fx-g,1));background:radial-gradient(farthest-corner circle at var(--mx) var(--my),hsla(0,0%,100%,.85) 10%,hsla(0,0%,100%,.5) 22%,hsla(0,0%,0%,.5) 90%)}
@@ -481,7 +489,9 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     idx = (idx + d + list.length) % list.length;
     openViewer(list[idx], list, view);
   }
-  function onOrient(e) { if (e.beta == null || !running) return; gyroOn = true; T.hy = clamp(-(e.gamma || 0) * .6, -20, 20); T.hp = clamp(((e.beta || 0) - 45) * .5, -20, 20); }
+  function onOrient(e) { if (e.beta == null || !running) return; gyroOn = true; const hy = clamp(-(e.gamma || 0) * .6, -20, 20), hp = clamp(((e.beta || 0) - 45) * .5, -20, 20);
+    if (IOS && Math.abs(hy - T.hy) < .35 && Math.abs(hp - T.hp) < .35) return; // 手持微抖不算，卡片閒置時才不會一直重繪
+    T.hy = hy; T.hp = hp; }
   function listenGyro(on) {
     if (on && V?.gyroGranted && !gyroListening) { addEventListener('deviceorientation', onOrient); gyroListening = true; }
     if (!on && gyroListening) { removeEventListener('deviceorientation', onOrient); gyroListening = false; gyroOn = false; }
@@ -526,7 +536,7 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     Object.assign(S, { yaw: REST.yaw - 180, pitch: REST.pitch, zoom: .6, hy: 0, hp: 0 }); Object.assign(T, { yaw: hidden ? REST.yaw - 180 : REST.yaw, pitch: REST.pitch, hy: 0, hp: 0 }); vYaw = 0; setZoom(1); // 從背面翻入
     view.pending = 0; V.el.classList.toggle('pending', hidden); // 蓋牌時先不顯示卡名
     if (hidden) { view.seen.add(c); view.pending = seq; const ms = view.cover?.(c) ?? 650; view.flipT = setTimeout(() => flipIn(seq, c), ms); view.onCover?.(c, V.card, ms); }
-    V.el.classList.add('open'); V.el.setAttribute('aria-hidden', 'false');
+    V.el.classList.add('open'); V.el.setAttribute('aria-hidden', 'false'); document.documentElement.classList.add('gdc-open');
     addEventListener('keydown', onKey); listenGyro(true);
     if (!running) { running = true; requestAnimationFrame(tick); }
     const art = await faceArt(c, { scale: 1 });
@@ -627,16 +637,19 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     if (!V) return;
     openSeq++; clearTimeout(view.autoT); clearTimeout(view.flipT);
     const wasOpen = V.el.classList.contains('open');
-    V.el.classList.remove('open'); V.el.setAttribute('aria-hidden', 'true'); running = false;
+    V.el.classList.remove('open'); V.el.setAttribute('aria-hidden', 'true'); running = false; document.documentElement.classList.remove('gdc-open');
     removeEventListener('keydown', onKey); listenGyro(false);
     view.onLeave?.();
     if (wasOpen) { const done = view.onClose; view = {}; done?.(); }
   }
+  const IOS = !!window.GD_LITE; // html.gd-ios：只更新朝向觀眾的那面、數值沒變不寫（?lite=0 關閉）
+  const setVar = (el, k, v) => { const c = el._v || (el._v = {}); if (c[k] !== v) { c[k] = v; el.style.setProperty(k, v); } };
   function faceVars(el, ly, lp) {
     const mx = clamp(50 - ly * 3.5, 0, 100), my = clamp(50 + lp * 2.8, 0, 100), o = clamp(Math.hypot(ly, lp) / 14, 0, 1);
-    el.style.setProperty('--mx', mx + '%'); el.style.setProperty('--my', my + '%');
-    el.style.setProperty('--bx', (37 + 26 * mx / 100) + '%'); el.style.setProperty('--by', (33 + 34 * my / 100) + '%');
-    el.style.setProperty('--o', o.toFixed(3)); el.style.setProperty('--hyp', clamp(Math.hypot(mx - 50, my - 50) / 50, 0, 1).toFixed(3));
+    const q = IOS ? (n) => n.toFixed(1) : (n) => n; // iOS 取一位小數，省掉肉眼看不到的微小重繪
+    setVar(el, '--mx', q(mx) + '%'); setVar(el, '--my', q(my) + '%');
+    setVar(el, '--bx', q(37 + 26 * mx / 100) + '%'); setVar(el, '--by', q(33 + 34 * my / 100) + '%');
+    setVar(el, '--o', o.toFixed(3)); setVar(el, '--hyp', clamp(Math.hypot(mx - 50, my - 50) / 50, 0, 1).toFixed(3));
   }
   let tickAt = 0;
   /** 以時間計算（換算成 60fps 的影格數），畫面更新慢的手機翻牌速度也一樣，不會跟特效對不上。 */
@@ -647,8 +660,15 @@ ${corner(52, 52, 0, p)}${corner(w - 52, 52, 90, p)}${corner(w - 52, hh - 52, 180
     const k = dragging ? .35 : view.slow || .12;
     for (const key in S) S[key] += (T[key] - S[key]) * (1 - (1 - (key === 'hy' || key === 'hp' ? .1 : k)) ** f);
     const yaw = S.yaw + S.hy, pitch = clamp(S.pitch + S.hp, -85, 85), c = V.card;
-    c.style.setProperty('--yaw', yaw + 'deg'); c.style.setProperty('--pitch', pitch + 'deg'); c.style.setProperty('--zoom', S.zoom);
-    const ly = wrap(yaw); faceVars(V.front, ly, pitch); faceVars(V.back, wrap(yaw - 180), pitch);
+    const ly = wrap(yaw);
+    if (IOS) {
+      const r = (n) => Math.round(n * 20) / 20; // 閒置時數值收斂後不再寫入，避免每幀觸發 3D 重繪
+      setVar(c, '--yaw', r(yaw) + 'deg'); setVar(c, '--pitch', r(pitch) + 'deg'); setVar(c, '--zoom', r(S.zoom * 100) / 100);
+      if (Math.abs(ly) < 100) faceVars(V.front, ly, pitch); if (Math.abs(ly) > 80) faceVars(V.back, wrap(yaw - 180), pitch);
+    } else {
+      c.style.setProperty('--yaw', yaw + 'deg'); c.style.setProperty('--pitch', pitch + 'deg'); c.style.setProperty('--zoom', S.zoom);
+      faceVars(V.front, ly, pitch); faceVars(V.back, wrap(yaw - 180), pitch);
+    }
     requestAnimationFrame(tick);
   }
 
