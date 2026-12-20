@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1f3d">
+<title>GD 夢幻島 · 星光列車六站巡遊</title>
+<link rel="stylesheet" href="tour.css?v=1">
+<main>
+  <header class="top">
+    <a class="back" href="../" aria-label="回大廳">‹</a>
+    <h1>星光列車</h1>
+    <output id="count" aria-live="polite"></output>
+  </header>
+  <section class="hero">
+    <img src="island-conductor.webp" alt="" width="340" height="340">
+    <div><h2 id="say"></h2><p id="sub"></p></div>
+  </section>
+  <ol id="line"></ol>
+  <section id="end" hidden></section>
+</main>
+<dialog id="play" aria-labelledby="stop">
+  <header class="bar">
+    <button class="back" id="leave" aria-label="回路線圖">‹</button>
+    <div><b id="stop"></b><span id="todo" aria-live="polite"></span></div>
+    <i data-k="spin">一般</i><i data-k="free">免費遊戲</i>
+  </header>
+  <div id="frame"></div>
+  <div class="done" id="done" hidden></div>
+</dialog>
+<script src="tour.js?v=1"></script>
+</html>
