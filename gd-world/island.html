@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>GD 夢幻島｜星光列車</title>
+<style>*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#267c84,#091d38 80%);min-height:100dvh;color:#fff1cf;font:700 15px system-ui}main{width:min(94%,450px);margin:auto;padding:16px 0;text-align:center}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;margin:0;letter-spacing:2px}small{letter-spacing:2px}article{background:#fff1d9;color:#553120;border:3px solid #f7bd61;border-radius:28px;overflow:hidden;box-shadow:0 6px #9c582e,0 8px 30px #08132964;margin:14px 0 18px}figure{width:min(100%,34vh);margin:0 auto;aspect-ratio:1.1/1}figure,b{background:url(dragon.webp) var(--x) var(--y)/300% 220% no-repeat}h2{margin:0;font-size:23px}p{font-size:14px;margin:6px 10px 14px;min-height:2.6em}button{cursor:pointer;font:inherit;background:#173355;border:1px solid #649699;color:inherit;border-radius:16px;padding:6px}button[aria-pressed=true]{color:#ffda73;border:2px solid #ffc952;background:#0c5659}section{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}section button{font-size:13px}b{display:block;width:58px;height:52px;margin:0 auto 5px;border-radius:12px}.friend{background:url(gods.webp) var(--x) center/300% 100% no-repeat}nav{display:flex;gap:8px;margin:12px 0}nav button{flex:1}#action{background:linear-gradient(#ffe9ac,#ffb343);border:none;box-shadow:0 3px #ac621f;color:#46260c;padding:10px 22px;margin-bottom:15px}aside{font-size:12px;margin:11px}#reset{font-size:12px}</style>
+<main><header><h1>GD 夢幻島</h1><button id="reset">重設試玩</button></header><article><figure></figure><small></small><h2></h2><p></p><button id="action"></button></article><nav><button>小龍衣櫥</button><button>夥伴卡</button><button>孵蛋屋</button></nav><section></section><aside>星光列車系列 · 離線角色設定試玩</aside></main>
+<script>
+const $=q=>document.querySelector(q),key='dream-toys-v1',fresh=()=>({xp:0,wear:0,friends:[],egg:0}),cards=[
+['原野嘟奇','他以為火車的汽笛是龍蛋在叫，從那天開始，每到一站都會回應兩聲。'],
+['星芒龍蛋','蛋殼上的星星會回應沿途的風景。試著照顧牠三次，迎接新旅伴。'],
+['列車長嘟奇','他用尾巴夾住最後一張車票，留給每位趕不上車的島民。'],
+['招財嘟奇','向財神借了帽子，卻把元寶當成盛松果的小碗。'],
+['搗蛋嘟奇','紫帽鈴鐺一響，就知道有人把車站的指示牌倒過來了。'],
+['巡遊團長嘟奇','日落後舉起摩天輪指揮棒，為夢幻島點亮第一盞花燈。'],
+['財神','收集大家的心願，把它們藏進金元寶。最怕嘟奇把元寶借走。'],
+['福神','守著夢幻島最早的一班列車，喜歡在票根背面畫幸運草。'],
+['搗蛋鬼','偷偷換掉站牌，偶爾也會帶你找到地圖上沒有的祕密小路。']]
+let s=fresh(),i=0,tab=0
+try{s=JSON.parse(localStorage.getItem(key))||s;i=s.wear}catch{}
+function paint(el,j){el.className=j>=6?'friend':'';el.style.setProperty('--x',[0,50,100][j%3]+'%');el.style.setProperty('--y',j<3?'0%':'90%')}
+function show(){
+ paint($('figure'),i);$('h2').textContent=cards[i][0];$('p').textContent=cards[i][1]
+ $('small').textContent=tab===2?'孵化進度 '+s.egg+' / 3':tab===1?'夥伴卡 · 0'+(i-5):'星光列車 · LV.'+(1+Math.floor(s.xp/3))
+ $('#action').textContent=tab===2?(s.egg===3?'查看新旅伴':['擦亮蛋殼','鋪好暖巢','輕敲蛋殼'][s.egg]):tab===1?(s.friends.includes(i)?'已收藏 ✓':'加入圖鑑'):i===s.wear?'一起巡遊 ＋1 經驗':'換上造型'
+ document.querySelectorAll('nav button').forEach((b,j)=>{b.setAttribute('aria-pressed',j===tab);b.onclick=()=>{tab=j;i=[s.wear,6,1][tab];show()}})
+ $('section').replaceChildren()
+ for(const j of tab===0?[0,2,3,4,5]:tab===1?[6,7,8]:[]){
+ const b=document.createElement('button'),pic=document.createElement('b');paint(pic,j);b.append(pic,cards[j][0].replace('嘟奇','')+(tab===1&&s.friends.includes(j)?' ✓':''));b.onclick=()=>{i=j;show()};b.setAttribute('aria-pressed',i===j);$('section').append(b)}
+ if(tab===2&&s.egg===3){paint($('figure'),0);$('h2').textContent='嘟奇破殼了！';$('p').textContent='帶著這位薄荷綠的小旅伴，從第一座車站出發吧。'}
+ try{localStorage.setItem(key,JSON.stringify(s))}catch{}
+}
+$('#action').onclick=()=>{if(tab===2){if(s.egg<3)s.egg++;else{tab=0;i=s.wear=0}}else if(tab===1){if(!s.friends.includes(i))s.friends.push(i)}else if(s.wear===i)s.xp++;else s.wear=i;show()}
+$('#reset').onclick=()=>{s=fresh();i=tab=0;show()};show()
+</script></html>

@@ -1,7 +1,9 @@
 /* GD 商城與D鑽商城（大廳）：只負責顯示，方案、獎池、機率、單曲、分享規則都由後台（GDBO）提供。
  * - GD 商城：方案改讀 GET /shop/products（登入：/me/shop/products，含首購倍數）；分 G幣、D鑽、Club抽卡三頁。
  *   G幣頁最上面是月卡（金卡、龍卡；GET /me/month-cards）：購買走一般訂單，生效中每天按「領取」（POST /me/month-cards/:type/claim），沒領作廢。
- *   點方案 → 選付款方式時建立訂單（POST /me/shop/orders）→ 付款。金流還沒接：DEV 用「確認付款（測試）」呼叫 /dev/shop/orders/:id/pay。
+ *   點方案 → 選付款方式時建立訂單（POST /me/shop/orders）→ 付款。
+ *   信用卡：按「前往付款」才向後端要付款表單（POST /me/shop/orders/:id/pay，藍新的時間戳有時效，不能提早產生）→ 導向藍新付款頁；
+ *   付完款藍新通知後端入帳，玩家被導回大廳網址帶 ?payment=newebpay&result=…&order=…（見下方「從藍新導回」）。其他付款方式金流還沒接：DEV 用「確認付款（測試）」呼叫 /dev/shop/orders/:id/pay。
  * - Club抽卡（原 D鑽商城，商城第 3 分頁）：獎池、公開機率、保底進度、單抽／十連、結果（卡片用卡冊閃卡觀看器、單曲可試聽）、分享到家族。
  * - 家族聊天室的分享訊息：點開 → POST /me/shares/:id/open（看卡面或聽歌，符合條件領 G幣紅利）。
  * 需要 gd-api.js（window.GD_API）；gd-live.js 提供 window.GDRefresh（更新餘額）。
@@ -38,6 +40,9 @@
   async function showCard(card, group) { try { const meta = await cardViewer(); window.GDCards.preview(card, meta, group); } catch (e) { toast('卡片載入失敗'); } }
 
   const css = `
+.payment-demo.is-card:after{display:none}
+.pay-detail h3{color:#ffe1a2}
+.pay-detail .shop-note{color:#4a3526}
 .shop-balance>b:first-of-type{margin-left:auto}.shop-balance>b+b{color:#7ad8ff;margin-left:14px}
 .gds-tabs{display:flex;gap:6px;margin:12px 16px 0}.shop-card:has([data-shop-page="methods"].active) .gds-tabs,.shop-card:has([data-shop-page="payment"].active) .gds-tabs{display:none}.gds-tabs button{flex:1;min-width:0;border:1px solid #4e578c;background:#111838;color:#aeb8e8;border-radius:999px;padding:8px 4px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}
 .gds-tabs button.on{background:linear-gradient(100deg,#783dff,#ff3d9e);color:#fff;border-color:#ff6ec7}
@@ -248,18 +253,75 @@
       if (document.readyState === 'complete') wait(); else addEventListener('load', wait, { once: true });
     }
   }
+  // 從藍新導回：網址帶 ?payment=newebpay&result=success|fail|unknown&order=<訂單編號>。畫面結果只供參考，入帳以後端訂單狀態為準（藍新通知後端可能晚幾秒）。
+  {
+    const q = new URLSearchParams(location.search);
+    if (q.get('payment') === 'newebpay') {
+      const orderId = q.get('order'), result = q.get('result');
+      ['payment', 'result', 'order'].forEach((k) => q.delete(k));
+      history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+      const finish = async () => {
+        if (!orderId) return toast(result === 'fail' ? '付款未完成' : '請到商城確認付款結果');
+        for (let i = 0; i < 8; i++) {
+          try {
+            const o = await call(`/me/shop/orders/${encodeURIComponent(orderId)}`);
+            if (o.status === 'PAID') { refreshWallet(); return toast(`付款成功 +${num(o.credit)} ${o.kind === 'DIAMOND' ? 'D鑽' : 'G幣'}`); }
+          } catch (e) { break; }
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        toast(result === 'fail' ? '付款未完成，若已扣款請聯絡客服' : '付款處理中，入帳後餘額會自動更新');
+      };
+      let tries = 0;
+      const wait = () => (logged() ? finish() : ++tries < 20 ? setTimeout(wait, 150) : null);
+      if (document.readyState === 'complete') wait(); else addEventListener('load', wait, { once: true });
+    }
+  }
   const payButton = $('.payment-demo');
-  if (payButton) payButton.textContent = '確認付款（測試）';
+  /** 目前選的付款方式是不是信用卡（藍新）：是 → 導向藍新付款頁；不是 → 還沒接金流，DEV 用模擬付款。 */
+  let payViaCard = false;
+  const payLabel = () => (payViaCard ? '前往付款（藍新金流）' : '確認付款（測試）');
   const payNote = $('.pay-detail .shop-note');
-  if (payNote) payNote.textContent = '金流尚未串接：DEV 按「確認付款（測試）」即視為付款成功並入帳，不會收集卡號、帳密或任何付款資料。';
+  const syncPayUi = () => {
+    if (payButton) { payButton.textContent = payLabel(); payButton.classList.toggle('is-card', payViaCard); } // 信用卡走真的金流：隱藏按鈕下方「（研究模式，不會付款）」
+    if (payNote) payNote.textContent = payViaCard
+      ? '信用卡將導向藍新金流的付款頁完成付款，本站不會收集卡號。付款成功後會自動回到大廳並入帳。'
+      : '金流尚未串接：DEV 按「確認付款（測試）」即視為付款成功並入帳，不會收集卡號、帳密或任何付款資料。';
+  };
+  syncPayUi();
+  // 從藍新按瀏覽器「上一頁」回來（頁面由快取還原）：按鈕恢復可按，才能重新付款
+  addEventListener('pageshow', (e) => { if (e.persisted && payButton && payViaCard && order) { payButton.disabled = false; payButton.textContent = payLabel(); } });
+  /** 把後端給的付款欄位組成表單 POST 到藍新（payment.url）；離開本頁。 */
+  const goNewebpay = (payment) => {
+    const f = document.createElement('form');
+    f.method = 'POST'; f.action = payment.url; f.style.display = 'none';
+    Object.entries(payment.fields).forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); });
+    document.body.append(f);
+    f.submit();
+  };
+  const payErrorText = (e) => {
+    const money = (n) => 'NT$ ' + num(n);
+    if (e.code === 'ERR_DEPOSIT_LIMIT') {
+      const { limit, max } = e.detail || {};
+      const m = { NEW_ACCOUNT_SINGLE: `新帳號單筆上限 ${money(max)}`, NEW_ACCOUNT_DAILY: `新帳號每日儲值上限 ${money(max)}`, SINGLE: `單筆儲值上限 ${money(max)}`,
+        DAILY: `今日儲值已達上限 ${money(max)}`, MONTHLY: `近 30 天儲值已達上限 ${money(max)}`, RATE: '短時間內嘗試次數過多，請稍後再試' };
+      return (m[limit] || '已達儲值上限') + '，如需協助請聯絡客服';
+    }
+    if (e.code === 'ERR_MEMBER_FROZEN') return '帳號目前無法儲值，請聯絡客服';
+    if (e.code === 'ERR_ORDER_EXPIRED') return '訂單已逾時，請重新選擇付款方式';
+    if (e.code === 'ERR_ORDER_NOT_PENDING') return '這筆訂單已處理，請重新選擇方案';
+    if (e.code === 'ERR_PAYMENT_UNAVAILABLE' || e.code === 'ERR_NOT_FOUND') return '金流尚未開放，請稍後再試';
+    return e.message;
+  };
   // 選付款方式時建立真的訂單
   $$('[data-method]').forEach((b) => b.addEventListener('click', async () => {
     const rows = $$('.pay-detail .pay-row b');
     $('.pay-result')?.remove();
     order = null;
+    payViaCard = (b.querySelector('b')?.textContent || '').trim() === '信用卡';
     if (rows[1]) rows[1].textContent = '—';
     if (rows[2]) { rows[2].textContent = '等待付款'; rows[2].style.color = ''; }
-    if (payButton) { payButton.disabled = true; payButton.textContent = '確認付款（測試）'; }
+    syncPayUi();
+    if (payButton) payButton.disabled = true;
     if (!selected) { window.showShop && window.showShop('plans'); return; }
     if (!logged()) { toast('請先登入'); window.showShop && window.showShop('plans'); return; }
     try {
@@ -279,6 +341,13 @@
     if (!order) return toast('請重新選擇付款方式');
     payButton.disabled = true; payButton.textContent = '處理中…';
     try {
+      if (payViaCard) {
+        // 藍新付款表單的時間戳有時效：按下去才向後端要，馬上送出
+        const { payment } = await call(`/me/shop/orders/${order.id}/pay`, { method: 'POST', body: { method: 'CREDIT' } });
+        payButton.textContent = '前往藍新金流…';
+        goNewebpay(payment);
+        return;
+      }
       const r = await call(`/dev/shop/orders/${order.id}/pay`, { method: 'POST' });
       const ftdPaid = !!(selected && selected.ftdPopupId);
       // 任何一筆儲值完成，首儲優惠就消失
@@ -295,8 +364,8 @@
       const go = $('[data-go-gacha]'); if (go) go.onclick = () => { $('.pay-result')?.remove(); showGacha(); };
       order = null;
     } catch (e) {
-      toast(e.code === 'ERR_NOT_FOUND' ? '金流尚未開放，請稍後再試' : e.message);
-      payButton.disabled = false; payButton.textContent = '確認付款（測試）';
+      toast(payErrorText(e));
+      payButton.disabled = false; payButton.textContent = payLabel();
     }
   };
 
