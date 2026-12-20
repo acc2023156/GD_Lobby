@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <script>
-    // iOS 效能開關：?lite=1 強制極簡（含簡化閃卡混合模式）、?lite=0 強制關閉、否則 iPhone/iPad 自動套「安全版」（外觀不變）。
+    // iOS 效能實驗開關：預設全部關閉（=舊版行為）；?lite=1 才開（簡化閃卡混合模式／濾鏡）。
     // 選擇會記在 localStorage，之後不帶參數也沿用；?lite=auto 清除。
     (() => {
       let q = new URLSearchParams(location.search).get('lite'), k = 'gdLite';
       try { if (q === 'auto') localStorage.removeItem(k); else if (q === '0' || q === '1') localStorage.setItem(k, q); else q = localStorage.getItem(k); } catch (e) {}
       const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const mode = q === '1' ? 'lite' : q === '0' ? '' : apple ? 'safe' : '';
+      const mode = q === '1' ? 'lite' : ''; // 安全版實測反而更卡、顏色變差，已移除；只剩 ?lite=1 實驗
       window.GD_LITE = mode; window.GD_APPLE = apple;
       if (mode) document.documentElement.classList.add('gd-ios'); if (mode === 'lite') document.documentElement.classList.add('gd-lite');
     })();
@@ -492,7 +492,7 @@ a.world-gate{display:block;text-decoration:none;cursor:pointer}
   (() => {
     const el = document.getElementById('gdCards'), layer = document.getElementById('profileLayer');
     if (!el || !layer || !window.GD_API) return;
-    const V = '20261220a', MOTTO = el.textContent;
+    const V = '20261220b', MOTTO = el.textContent;
     const load = (src) => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
     let mounted = false, busy = false;
     // 遊戲卡片顯示使用中的卡面也要用到（gd-live.js）
