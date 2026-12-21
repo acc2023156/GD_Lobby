@@ -34,7 +34,7 @@ function familySheet(sheet){
     if(f.role===2)html+='<p><label><input type="checkbox" data-op="delegate" '+(f.delegate?'checked':'')+'>授權副族長升級</label></p>'
     html+=buy?button(ready?'選地購入':'看看空地','land'):button(ready?'從倉庫扣料升級':'等待材料','upgrade',0,can&&ready)
    }
-   html+='<p>'+button('開始冒險','leave')+' '+button('六都街區','land')+' '+button('領取骰子','tasks')+'</p>'
+   html+='<p>'+button('開始冒險','leave')+' '+button('六都街區','land')+' '+button('主題機台','theme')+' '+button('領取骰子','tasks')+'</p>'
   }
   if(tab===1){
    html+='<h3>共同倉庫 · 僅供建設</h3><p>能源 '+f.energy+' E　合金 '+f.metal+' R　強化 '+f.alloy+'</p><ul class="gdw-list">'+F.cities.map((c,i)=>'<li>'+c+' '+mark(i)+'<strong>'+F.count(f.items,i)+' 件</strong></li>').join('')+'</ul><h3>最近紀錄</h3>'
@@ -64,6 +64,7 @@ function familySheet(sheet){
  function act(op,n){
   if(op==='leave')return dialog.close()
   if(op==='land'){dialog.close();return GDWLand.open(GDW.state.family.target)}
+  if(op==='theme'){dialog.close();return GDWTheme.open()}
   if(op==='tasks'){dialog.close();return GDW.openTasks()}
   if(op==='tab'){tab=n;dialog.scrollTop=0;return render()}
   if(op==='grade'){grade=n;return render()}

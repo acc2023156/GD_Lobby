@@ -36,6 +36,7 @@ h1{font:1000 7.6cqw/1.15 serif;letter-spacing:.1em;margin:0;color:#fff6cc;-webki
 .lot img{position:absolute;width:94%;height:104%;object-fit:contain;bottom:9%;filter:drop-shadow(0 1.2cqw .7cqw #3a250a75)}
 .tag{position:absolute;bottom:3%;max-width:104%;border-radius:4cqw;background:linear-gradient(#2d4661,#101e36);border:.45cqw solid #ffe196;box-shadow:0 .6cqw 0 #562a1d;padding:.55cqw 2cqw;font-size:3.2cqw;white-space:nowrap;display:flex;gap:1cqw}
 .tag span{overflow:hidden;text-overflow:ellipsis}.tag b{color:#ffdb75}.mine .tag{background:#006d5f;border-color:#fffa75}.frozen img{filter:grayscale(1) opacity(.7)}
+.cab{position:absolute;right:-3%;bottom:20%;width:11.5cqw;height:11.5cqw;border-radius:2.4cqw;border:.6cqw solid #ffd45c;background:#1a1730;box-shadow:0 .7cqw 0 #562a1d}.cab img{position:static;width:100%;height:100%;border-radius:1.7cqw;filter:none}.cab b{position:absolute;right:-1.6cqw;top:-1.8cqw;font-size:2.7cqw;padding:.2cqw 1.1cqw;border-radius:3cqw;background:#b5281a;color:#fff}
 .vacant:before{content:"";position:absolute;inset:12% 7%;border:.6cqw dashed #ffffcf;border-radius:4cqw;background:#64932833}
 .sign{position:relative;font-size:3.7cqw;color:#fff5ce;text-shadow:0 1px 2px #582910;background:linear-gradient(#bf7236,#89451d);border:.45cqw solid #ffe19a;box-shadow:0 .7cqw #5c3117;padding:1.1cqw 2.4cqw;border-radius:1.6cqw}
 nav{position:absolute;bottom:12.2%;width:100%;display:flex;justify-content:space-between;padding:0 4%;align-items:center}
@@ -49,7 +50,7 @@ dialog{width:min(90vw,370px);max-height:92dvh;overflow:auto;border:3px solid #ff
 dialog::backdrop{background:#06112c96}
 dialog img{display:block;margin:auto;width:60%;height:min(24dvh,170px);object-fit:contain}
 dialog h2{margin:8px 0;color:#ffdc85;font-size:21px}dialog p{color:#e9f2ff;font-size:14px;line-height:1.7;margin:8px 0}
-dialog small{color:#aee9d8}.act{display:flex;justify-content:center;gap:8px;margin-top:14px}.act button{min-height:44px;padding:0 16px}.act button:not(.gold){border:1px solid #ffdb9a;border-radius:30px}
+dialog small{color:#aee9d8}.act{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}.act button{min-height:44px;padding:0 16px}.act button:not(.gold){border:1px solid #ffdb9a;border-radius:30px}
 .req{display:flex;justify-content:space-between;padding:4px 12px}.ok{color:#aef8d1}.lack{color:#ffad91}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}.grid button{padding:5px 0;border-radius:12px;background:#102442;color:#fff2c3;font-size:13px}.grid img{width:90%;height:74px}.grid small{display:block}.grid .on{outline:2px solid #ffd076}
 .levels{display:flex;justify-content:center;gap:4px}.levels button{min-height:40px;padding:0 9px;font-size:14px}.levels .on{color:#ffce5d;text-decoration:underline}
@@ -97,7 +98,7 @@ dialog small{color:#aee9d8}.act{display:flex;justify-content:center;gap:8px;marg
     const l=view&&view.lots[i],o=l&&l.owner
     const pos='left:'+(i%2?69:29.6)+'%;top:'+rows(city)[i>>1]+'%'
     if(!o)return '<button class="lot vacant" style="'+pos+'" data-i="'+i+'" '+(f&&!view?'disabled':'')+' aria-label="'+site+'，空地"><span class="sign">'+(f&&!view?'載入中':!f||own?'空地':'＋ 可購地')+'</span></button>'
-    return '<button class="lot '+(o.mine?'mine ':'')+(o.frozen?'frozen ':'')+(fresh&&o.mine?'new':'')+'" style="'+pos+'" data-i="'+i+'" aria-label="'+site+'，'+esc(o.name)+' LV.'+o.level+'">'+img(city,o.level)+'<span class="tag"><span>'+esc(o.name)+'</span><b>'+(o.frozen?'凍結':'LV.'+o.level)+'</b></span></button>'
+    return '<button class="lot '+(o.mine?'mine ':'')+(o.frozen?'frozen ':'')+(fresh&&o.mine?'new':'')+'" style="'+pos+'" data-i="'+i+'" aria-label="'+site+'，'+esc(o.name)+' LV.'+o.level+'">'+img(city,o.level)+(o.theme?'<span class="cab">'+GDWTheme.pic(o.theme.key)+'<b>'+o.theme.level+'</b></span>':'')+'<span class="tag"><span>'+esc(o.name)+'</span><b>'+(o.frozen?'凍結':'LV.'+o.level)+'</b></span></button>'
    }).join('')
    $('footer').innerHTML=f?'<div><div class="fam">'+esc(f.name)+'</div><small class="stock"><span>'+f.energy+' E</span><span>'+f.metal+' R</span><span>特產 '+f.goodsByCity[city]+'</span><span>強化 '+f.alloy+'</span></small></div><button class="gold">'+(own?'我的據點':'選購土地')+'</button>'
     :'<div><div class="fam">'+name()+'街景</div><small>'+why()+'</small></div>'
@@ -109,6 +110,12 @@ dialog small{color:#aee9d8}.act{display:flex;justify-content:center;gap:8px;marg
    if(ok)$('#ok').onclick=fn
    if(!box.open)box.showModal()
    box.scrollTop=0
+  }
+  /** 自家據點的視窗加上主題機台入口；關掉後更新街景 */
+  function themeButton(){
+   const b=document.createElement('button');b.textContent=fam().theme?'主題機台':'掛主題招牌'
+   b.onclick=()=>{box.close();GDWTheme.open().then(()=>{if(dialog.isConnected)show(city,view?view.page:undefined)})}
+   $('.act').append(b)
   }
   function cities(){
    modal('六都街區','<div class="grid">'+towns.map((_,i)=>'<button data-go="'+i+'" class="'+(i===city?'on':'')+'">'+img(i,5,'loading="lazy"')+name(i)+'<small>'+(fam()?(land(i)?'LV.'+land(i).level:'未購地'):'街景')+'</small></button>').join('')+'</div>'+(fam()?'<p>每城限一塊地，六都共用家族倉庫。<br>已購 '+fam().lands.length+' 塊，目前可擁有 '+fam().landSlots+' 塊。</p>':''))
@@ -158,11 +165,11 @@ dialog small{color:#aee9d8}.act{display:flex;justify-content:center;gap:8px;marg
   function inspect(i){
    if(!fam())return modal('空地','<p>'+why()+'。</p>','看建築圖鑑',()=>gallery())
    const f=fam(),l=view.lots[i],o=l.owner,t=towns[city],own=land(),at='<p>'+l.no+' 號 · '+t.sites[i]+'</p>'
-   if(o&&!o.mine)return modal(esc(o.name)+' · LV.'+o.level,at+'<p>'+t.styles[o.level-1]+(o.frozen?' · 家族已解散，土地凍結中':' · 鄰居的據點')+'</p>','看建築圖鑑',()=>gallery(o.level),img(city,o.level))
+   if(o&&!o.mine)return modal(esc(o.name)+' · LV.'+o.level,at+'<p>'+t.styles[o.level-1]+(o.frozen?' · 家族已解散，土地凍結中':' · 鄰居的據點')+'</p>'+(o.theme?'<p>主題機台 '+GDWTheme.name(o.theme.key)+' LV.'+o.theme.level+'</p>':''),'看建築圖鑑',()=>gallery(o.level),img(city,o.level))
    if(!o&&own)return modal('空地',at+'<p>家族在本城的據點是 '+no(own.lot)+' 號。</p>','查看據點',mine)
    if(!o&&f.lands.length>=f.landSlots)return modal('空地',at+'<p>先把任一座自有城市升到 LV.2，就能再買一塊地。</p><p>已購 '+f.lands.length+' 塊，目前可擁有 '+f.landSlots+' 塊。</p>')
    const level=o?o.level:0
-   if(level>=5)return modal(esc(f.name)+' · LV.5',at+'<p>'+t.styles[4]+'已成為'+name()+'的地標！</p>','看建築圖鑑',()=>gallery(5),img(city,5))
+   if(level>=5){modal(esc(f.name)+' · LV.5',at+'<p>'+t.styles[4]+'已成為'+name()+'的地標！</p>','看建築圖鑑',()=>gallery(5),img(city,5));if(f.themeSaved)themeButton();return}
    const c=GDWServer.remote.rules.costs[level-1],need=o?c:[f.landCost.energy,f.landCost.metal,f.landCost.goods,f.landCost.alloy]
    const have=[f.energy,f.metal,f.goodsByCity[city],f.alloy],ready=need.every((n,j)=>have[j]>=n)
    const can=o?role()==='LEADER'||(role()==='VICE'&&f.viceCanUpgrade):role()==='LEADER'
@@ -172,6 +179,7 @@ dialog small{color:#aee9d8}.act{display:flex;justify-content:center;gap:8px;marg
    if(ready&&can)modal(title,at+'<p>家族庫存 / 本次所需</p>'+info+'<p>'+note+'</p>',o?'確認升級':'確認購地',
     submit(o?'upgrade':'buy-land',o?{city,level}:{city,lot:l.lot,energy:need[0]},o?name()+'升到 LV.'+(level+1)+'！':'購入'+name()+' '+l.no+' 號地！'),img(city,level+1))
    else modal(title,at+'<p>家族庫存 / 本次所需</p>'+info+'<p>'+note+'</p>',ready?'':'去家族捐料',()=>{box.close();GDW.openBuild()},img(city,level+1))
+   if(o&&f.themeSaved)themeButton()
   }
   $('section').onclick=e=>{const b=e.target.closest('.lot');if(b)inspect(+b.dataset.i)}
   $('#leave').onclick=()=>dialog.close()
