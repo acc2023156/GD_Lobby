@@ -1104,6 +1104,9 @@
   async function renderMyClan() {
     const panel = $('[data-clan-panel="mine"]');
     const f = me?.family;
+    const identity = $('#familyIdentity');
+    identity.hidden = !f;
+    identity.innerHTML = f ? `<div class="clan-crest" data-tier="${crestTier(f.level)}">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span>` : "";
     if (!f) {
       const req = me ? (await api.call('/families/requests/me').catch(() => ({}))).request : null;
       const pending = req?.status === 'PENDING';
@@ -1126,7 +1129,7 @@
       api.call('/families/events').catch(() => null),
     ]);
     const c = f.myContribution || {};
-    panel.innerHTML = `<a class="clan-detail-head world-gate" href="./gd-world/#travel"><div class="clan-crest" data-tier="${crestTier(f.level)}">${familyIcon(esc(f.crest || '⚔️'))}</div><h3>${esc(f.name)}</h3><span>${esc(f.slogan || '')}</span><strong><img src="./gd-world/island-conductor.webp" style="width:44px;vertical-align:middle;margin-right:6px" alt="">GD 夢幻島 ›</strong></a>
+    panel.innerHTML = `<a class="world-gate" href="./gd-world/#travel" aria-label="進入 GD 夢幻島"><strong>START</strong></a>
       ${noticeBubble(f, officer, true)}
       <div class="clan-detail-stats"><div><small>家族等級</small><b>${f.level}</b></div><div><small>家族聲望</small><b>${num(f.exp)}</b></div><div><small>家族公款</small><b>${coins(f.fund)}</b></div></div>
       <div class="fam-actions">
