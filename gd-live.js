@@ -1999,20 +1999,30 @@
       : ios ? '點「分享」→「加入主畫面」→ 若有「以網頁 App 打開」請開啟 →「加入」。找不到選項時請用 Safari。'
       : android ? '在 Chrome 點右上角 ⋮ →「加到主畫面」→「安裝」。已有圖示請直接開啟。'
       : '請使用手機瀏覽器開啟 GD Club。';
-    return '<section data-pwa class="gd-nb-head"><div><b>將 GD Club 加入主畫面' +
-      (reward ? ' · ' + coins(reward.coins) + ' G' : '') + '</b><small style="white-space:normal">' + hint +
-      (!app && !reward?.claimed && reward ? ' 安裝後從主畫面開啟，以同一帳號回到新手任務領取一次。' : '') +
-      '</small></div>' + (!reward?.claimed && (install || claim) ? '<button class="gd-ms-btn claim" data-pwa-action>' +
-        (claim ? '領取' : '安裝') + '</button>' : '') + '</section>';
+    const ready = app || reward?.claimed;
+    const button = reward?.claimed ? '<button class="gd-ms-btn" disabled>已領取</button>'
+      : (install || claim) ? '<button class="gd-ms-btn claim" data-pwa-action>' + (claim ? '領取' : '安裝') + '</button>'
+      : '<button class="gd-ms-btn" disabled>' + (app ? '已加入' : '待安裝') + '</button>';
+    return `<article data-pwa class="gd-ms-card"><span>${hubIco('📱')}</span><div><b>將 GD Club 加入主畫面</b>
+      <div class="gd-ms-bar"><span style="width:${ready ? 100 : 0}%"></span><em>${ready ? 1 : 0}/1</em></div>
+      <small>${hint}${!ready && reward ? ' 從主畫面開啟後，回到新手任務領取一次。' : ''}</small></div>
+      <div class="gd-ms-reward">${reward ? '<i class="gd-ic g"></i><strong>' + coins(reward.coins) + '</strong>' : ''}${button}</div></article>`;
+  }
+  function travelTasks() {
+    const card = (icon, title, hint, url) => `<article class="gd-ms-card"><span>${hubIco(icon)}</span><div><b>${title}</b><small>${hint}</small></div>
+      <div class="gd-ms-reward"><a class="gd-ms-btn" style="display:block;text-decoration:none" href="${url}">前往</a></div></article>`;
+    return (location.hostname === 'gdclub.cc' ? '' : card('🎰', '星光列車・六主題巡遊', '免費體驗六站，不扣 G 幣', './gd-world/tour.html'))
+      + card('🧭', 'GD 夢幻島・每日領骰', '前往夢幻島領取試玩骰子', './gd-world/?dice#travel');
   }
   const nbList = (nb) => {
     const left = Math.max(0, Date.parse(nb.endsAt) - Date.now());
     const d = Math.floor(left / 86_400_000), h = Math.floor((left % 86_400_000) / 3_600_000);
     let html = `<section class="gd-nb-head"><div><b>新手 ${nb.lastDay || 7} 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
     let lastDay = 0;
-    html += pwaGuide();
+
     for (const t of nb.tasks) {
       if (t.day !== lastDay) { lastDay = t.day; html += `<div class="gd-nb-day ${t.day === nb.day ? 'today' : ''}">第 ${t.day} 天${t.day === nb.day ? '・今天' : ''}</div>`; }
+      if (t === nb.tasks[0]) html += pwaGuide() + travelTasks();
       html += nbCard(t, nb.day);
     }
     return html;
@@ -2047,7 +2057,7 @@
     if (nb && !msTabPicked) msTab = 'newbie';
     const nbDot = nb && nb.tasks.some((t) => t.state === 'CLAIMABLE') ? '<i></i>' : '';
     const nbTab = nb ? `<button data-ms-tab="newbie" class="nb ${msTab === 'newbie' ? 'on' : ''}">新手任務${nbDot}</button>` : '';
-    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<a href="./gd-world/?dice#travel" style="display:block;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🎲 GD 夢幻島 · 每日領骰（試玩） ›</a>${location.hostname === 'gdclub.cc' ? '' : '<a href="./gd-world/tour.html" style="display:block;margin-top:8px;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🚂 星光列車 · 六主題巡遊 ›</a>'}<div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab)}</div>`;
+    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab) + (!nb && msTab === 'daily' ? travelTasks() : '')}</div>`;
     const action = missionPanel.querySelector('[data-pwa-action]');
     if (action) action.onclick = async () => {
       if (standalone() && msData.pwa && !msData.pwa.claimed)

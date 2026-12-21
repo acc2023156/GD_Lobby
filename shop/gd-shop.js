@@ -152,7 +152,7 @@
       const [back, tier] = tierOf(p, list.length - 1 - i);
       return `<button class="credit-option gds-tier" data-product="${p.id}" style="--back:url(shop/card-backs/card_back_${back}.svg)"${p.soldOut ? ' disabled' : ''}>${badge}<span class="gds-tier-info"><small>${tier}</small><b>${amount}</b><span>${price}</span></span></button>`;
     }).join('')
-      : `<p class="shop-note">${kind === 'DIAMOND' ? 'D鑽是限定販售：新手註冊 14 天內可買一次雙倍方案；完成重度投注任務或家族 Boss 後會解鎖限時方案。D鑽也可以從任務、家族寶箱、家族 Boss 取得。' : '目前沒有上架的方案'}</p>`);
+      : `<p class="shop-note">${kind === 'DIAMOND' ? '目前沒有可購買的 D 鑽方案。' : '目前沒有上架的方案'}</p>`);
     $$('[data-mc-claim]', grid).forEach((b) => b.onclick = () => claimMonthCard(b));
     $$('[data-mc-dia]', grid).forEach((b) => b.onclick = () => buyCardWithDiamonds(b));
     $$('[data-product]', grid).forEach((b) => b.onclick = () => {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gd-lobby-v74-ios-revert';
+const CACHE_NAME = 'gd-lobby-v75-task-cards';
 const APP_SHELL = [
   './',
   './index.html',
