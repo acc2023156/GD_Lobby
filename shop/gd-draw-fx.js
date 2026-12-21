@@ -19,7 +19,7 @@
   // iOS Chrome / Safari / 主畫面：CPU 核心數不能代表畫布填充能力。
   const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (appleTouch) tier = Math.min(tier, 2);
+  if (appleTouch) tier = Math.min(tier, window.GD_LITE === 'lite' ? 1 : 2); // ?lite=1：iOS 連抽直接只留光色與掃光
   let lastDraw = null;
   let sfx = () => {};
 

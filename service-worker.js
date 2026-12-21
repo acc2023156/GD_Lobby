@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gd-lobby-v73-task-cards';
+const CACHE_NAME = 'gd-lobby-v75-task-cards';
 const APP_SHELL = [
   './',
   './index.html',
