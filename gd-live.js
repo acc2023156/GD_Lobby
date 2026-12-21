@@ -447,7 +447,7 @@
 
   // ---------- 卡片市集（底標拍賣） ----------
   // 用 D鑽拍賣卡片：卡連星級、等級、經驗、剩餘戰鬥力一起賣（冷卻不重置），5 星不能交易。
-  // 出價鑽石先由平台保管，被超過立刻退回；到期最高出價成交，可設直購價直接買下。出價跟送禮共用每日額度與手續費率。
+  // 出價鑽石先由平台保管，被超過立刻退回；到期最高出價成交，可設直購價直接買下。出價跟送禮共用每日額度；市集手續費固定 5%（不分 VIP）。
   let marketView = 'buy';
   const OFFER_STATE = { OPEN: '拍賣中', SOLD: '已成交', CANCELLED: '已撤單', EXPIRED: '流標退回' };
   const growLine = (o) => (o.stars ? `${'★'.repeat(o.stars)}・Lv.${o.level}` : '');
@@ -525,7 +525,7 @@
       <div class="gw-card"><div><small>底標</small><b>${num(o.reserve)} D</b></div><div><small>目前最高</small><b>${o.topBid ? num(o.topBid) + ' D' : '—'}</b></div><div><small>${timeLeft(o.endsAt)}</small><b>${o.bidCount} 次出價</b></div></div>
       ${costLine(o)}
       <input name="amount" type="number" min="${o.minBid}" step="1" value="${o.minBid}" placeholder="出價（D鑽）">
-      <small>至少 ${num(o.minBid)} D（每次加 5%）。鑽石先由平台保管，被超過立刻退回；結束前 5 分鐘有人出價會延長。成交時手續費 ${(e.feeBps / 100).toFixed(0)}% 由成交價內扣。今日剩餘額度 ${num(e.dailyRemaining)} D</small>
+      <small>至少 ${num(o.minBid)} D（每次加 5%）。鑽石先由平台保管，被超過立刻退回；結束前 5 分鐘有人出價會延長。成交時手續費 ${((e.marketFeeBps ?? 500) / 100).toFixed(0)}% 由成交價內扣。今日剩餘額度 ${num(e.dailyRemaining)} D</small>
       <div style="display:flex;gap:8px"><button class="fam-btn" data-ok>出價</button>${o.buyout ? `<button class="fam-btn ghost" data-buyout>直購 ${num(o.buyout)} D</button>` : ''}</div>`);
     fillThumbs(s, [o]);
     const done = async (msg) => { s.hidden = true; toast(msg); await refresh(); renderMarket(); };
@@ -557,7 +557,7 @@
       <input name="reserve" type="number" min="1" step="1" placeholder="底標（D鑽）"><input name="buyout" type="number" min="1" step="1" placeholder="直購價（可不填）">
       <select name="hours"><option value="24">拍賣 24 小時</option><option value="48">拍賣 48 小時</option><option value="72" selected>拍賣 72 小時</option></select>
       <input name="to" inputmode="numeric" placeholder="指定買家 UID（可不填）">
-      <small>卡連星級、等級、經驗、剩餘戰鬥力一起賣；你手上其他同卡會變回 1 星 1 級。沒人出價到期退回；有人出價後不能撤單。手續費依得標者 VIP 費率由成交價內扣。</small><button class="fam-btn" data-ok>確認開拍</button>`);
+      <small>卡連星級、等級、經驗、剩餘戰鬥力一起賣；你手上其他同卡會變回 1 星 1 級。沒人出價到期退回；有人出價後不能撤單。手續費固定 5% 由成交價內扣。</small><button class="fam-btn" data-ok>確認開拍</button>`);
     const sel = $('[name=card]', s), cost = $('[data-cost]', s);
     const showCost = () => { const c = ready.find((x) => x.id === Number(sel.value)); cost.innerHTML = c ? costLine(c) : ''; };
     sel.onchange = showCost; showCost();
