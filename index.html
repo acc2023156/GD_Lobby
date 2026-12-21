@@ -166,9 +166,9 @@
 <style>
 #familyIdentity{margin-bottom:12px}
 a.world-gate{display:grid;position:relative;aspect-ratio:2.55;background:url("./gd-world/dino-duchi.webp") center/cover;container-type:inline-size;text-decoration:none;color:white;text-align:center}
-.world-gate b,.world-gate strong{position:absolute;left:51%;transform:translate(-50%,-50%);white-space:nowrap;font:1000 5.4cqw/1.15 system-ui}
-.world-gate b{top:23%;color:#fff8cc;paint-order:stroke fill;-webkit-text-stroke:.85cqw #213970;text-shadow:0 .6cqw #20346e}
-.world-gate strong{top:51%;font:1000 4.5cqw/1 Arial,sans-serif;letter-spacing:.12em;padding:1.6cqw 4cqw;border:.65cqw solid #fff6c2;border-radius:99px;background:linear-gradient(#ff9966,#f03648 65%);box-shadow:0 .85cqw #a72835,0 1.5cqw 2cqw #23397760,inset 0 .5cqw #ffffff60;text-shadow:0 .38cqw #992d37}
+.world-gate strong{position:absolute;left:51%;transform:translate(-50%,-50%);white-space:nowrap;font:1000 5.4cqw/1.15 system-ui}
+
+.world-gate strong{top:53%;font:1000 4.5cqw/1 Arial,sans-serif;letter-spacing:.12em;padding:1.6cqw 4cqw;border:.65cqw solid #fff6c2;border-radius:99px;background:linear-gradient(#ff9966,#f03648 65%);box-shadow:0 .85cqw #a72835,0 1.5cqw 2cqw #23397760,inset 0 .5cqw #ffffff60;text-shadow:0 .38cqw #992d37}
 @media(prefers-reduced-motion:no-preference){.world-gate strong{animation:duchiFloat 1.55s ease-in-out infinite alternate}}
 @keyframes duchiFloat{from{translate:0 -1cqw}to{translate:0 1cqw}}
 .world-gate:active{filter:brightness(1.2)}
@@ -542,7 +542,7 @@ a.world-gate{display:grid;position:relative;aspect-ratio:2.55;background:url("./
     status.hidden = false;
   }, true);
 </script>
-<script src="gd-live.js?v=dino-1"></script>
+<script src="gd-live.js?v=dino-2"></script>
 <script>
   // 遊戲介紹：第一次點分頁才載入 gd-guide.js（內容多，玩家進大廳時不用先下載）
   (()=>{const tab=document.querySelector('[data-activity-tab="guide"]'),panel=document.querySelector('[data-activity-panel="guide"]');if(!tab||!panel)return;let state='';

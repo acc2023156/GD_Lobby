@@ -1129,7 +1129,7 @@
       api.call('/families/events').catch(() => null),
     ]);
     const c = f.myContribution || {};
-    panel.innerHTML = `<a class="world-gate" href="./gd-world/#travel" aria-label="進入 GD 夢幻島"><b>GD 夢幻島</b><strong>START</strong></a>
+    panel.innerHTML = `<a class="world-gate" href="./gd-world/#travel" aria-label="進入 GD 夢幻島"><strong>START</strong></a>
       ${noticeBubble(f, officer, true)}
       <div class="clan-detail-stats"><div><small>家族等級</small><b>${f.level}</b></div><div><small>家族聲望</small><b>${num(f.exp)}</b></div><div><small>家族公款</small><b>${coins(f.fund)}</b></div></div>
       <div class="fam-actions">
