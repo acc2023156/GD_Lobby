@@ -2,6 +2,18 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
+  <script>
+    // iOS 效能實驗開關：預設全部關閉（=舊版行為）；?lite=1 才開（簡化閃卡混合模式／濾鏡）。
+    // 選擇會記在 localStorage，之後不帶參數也沿用；?lite=auto 清除。
+    (() => {
+      let q = new URLSearchParams(location.search).get('lite'), k = 'gdLite';
+      try { if (q === 'auto') localStorage.removeItem(k); else if (q === '0' || q === '1') localStorage.setItem(k, q); else q = localStorage.getItem(k); } catch (e) {}
+      const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const mode = q === '1' ? 'lite' : ''; // 安全版實測反而更卡、顏色變差，已移除；只剩 ?lite=1 實驗
+      window.GD_LITE = mode; window.GD_APPLE = apple;
+      if (mode) document.documentElement.classList.add('gd-ios'); if (mode === 'lite') document.documentElement.classList.add('gd-lite');
+    })();
+  </script>
   <!-- 舊網址（GitHub Pages）一律轉到 gdclub.cc -->
   <script>if (location.hostname === 'acc2023156.github.io') location.replace('https://gdclub.cc' + location.pathname.replace(/^\/GD_Lobby/, '') + location.search + location.hash);</script>
   <script src="gd-loading.js?v=20261015d"></script>
@@ -480,7 +492,7 @@ a.world-gate{display:block;text-decoration:none;cursor:pointer}
   (() => {
     const el = document.getElementById('gdCards'), layer = document.getElementById('profileLayer');
     if (!el || !layer || !window.GD_API) return;
-    const V = '20261219a', MOTTO = el.textContent;
+    const V = '20261220b', MOTTO = el.textContent;
     const load = (src) => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
     let mounted = false, busy = false;
     // 遊戲卡片顯示使用中的卡面也要用到（gd-live.js）
@@ -525,13 +537,13 @@ a.world-gate{display:block;text-decoration:none;cursor:pointer}
     status.hidden = false;
   }, true);
 </script>
-<script src="gd-live.js?v=pwa-1"></script>
+<script src="gd-live.js?v=fee5"></script>
 <script>
   // 遊戲介紹：第一次點分頁才載入 gd-guide.js（內容多，玩家進大廳時不用先下載）
   (()=>{const tab=document.querySelector('[data-activity-tab="guide"]'),panel=document.querySelector('[data-activity-panel="guide"]');if(!tab||!panel)return;let state='';
     tab.addEventListener('click',()=>{if(state)return;state='loading';panel.innerHTML='<div class="notice-empty">載入中…</div>';const s=document.createElement('script');s.src='gd-guide.js?v=20261207c';s.onload=()=>{state='done'};s.onerror=()=>{state='';s.remove();panel.innerHTML='<div class="notice-empty">載入失敗，請再點一次「遊戲介紹」</div>'};document.body.appendChild(s)})})();
 </script>
-<script src="shop/gd-shop.js?v=fx-mobile1"></script>
+<script src="shop/gd-shop.js?v=fx-ios2"></script>
 <script src="gd-glint.js?v=20261018a" defer></script>
 <script src="gd-prefetch.js?v=20261014a" defer></script>
 </body>

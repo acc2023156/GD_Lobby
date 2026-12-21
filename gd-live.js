@@ -447,7 +447,7 @@
 
   // ---------- 卡片市集（底標拍賣） ----------
   // 用 D鑽拍賣卡片：卡連星級、等級、經驗、剩餘戰鬥力一起賣（冷卻不重置），5 星不能交易。
-  // 出價鑽石先由平台保管，被超過立刻退回；到期最高出價成交，可設直購價直接買下。出價跟送禮共用每日額度與手續費率。
+  // 出價鑽石先由平台保管，被超過立刻退回；到期最高出價成交，可設直購價直接買下。出價跟送禮共用每日額度；市集手續費固定 5%（不分 VIP）。
   let marketView = 'buy';
   const OFFER_STATE = { OPEN: '拍賣中', SOLD: '已成交', CANCELLED: '已撤單', EXPIRED: '流標退回' };
   const growLine = (o) => (o.stars ? `${'★'.repeat(o.stars)}・Lv.${o.level}` : '');
@@ -525,7 +525,7 @@
       <div class="gw-card"><div><small>底標</small><b>${num(o.reserve)} D</b></div><div><small>目前最高</small><b>${o.topBid ? num(o.topBid) + ' D' : '—'}</b></div><div><small>${timeLeft(o.endsAt)}</small><b>${o.bidCount} 次出價</b></div></div>
       ${costLine(o)}
       <input name="amount" type="number" min="${o.minBid}" step="1" value="${o.minBid}" placeholder="出價（D鑽）">
-      <small>至少 ${num(o.minBid)} D（每次加 5%）。鑽石先由平台保管，被超過立刻退回；結束前 5 分鐘有人出價會延長。成交時手續費 ${(e.feeBps / 100).toFixed(0)}% 由成交價內扣。今日剩餘額度 ${num(e.dailyRemaining)} D</small>
+      <small>至少 ${num(o.minBid)} D（每次加 5%）。鑽石先由平台保管，被超過立刻退回；結束前 5 分鐘有人出價會延長。成交時手續費 ${((e.marketFeeBps ?? 500) / 100).toFixed(0)}% 由成交價內扣。今日剩餘額度 ${num(e.dailyRemaining)} D</small>
       <div style="display:flex;gap:8px"><button class="fam-btn" data-ok>出價</button>${o.buyout ? `<button class="fam-btn ghost" data-buyout>直購 ${num(o.buyout)} D</button>` : ''}</div>`);
     fillThumbs(s, [o]);
     const done = async (msg) => { s.hidden = true; toast(msg); await refresh(); renderMarket(); };
@@ -557,7 +557,7 @@
       <input name="reserve" type="number" min="1" step="1" placeholder="底標（D鑽）"><input name="buyout" type="number" min="1" step="1" placeholder="直購價（可不填）">
       <select name="hours"><option value="24">拍賣 24 小時</option><option value="48">拍賣 48 小時</option><option value="72" selected>拍賣 72 小時</option></select>
       <input name="to" inputmode="numeric" placeholder="指定買家 UID（可不填）">
-      <small>卡連星級、等級、經驗、剩餘戰鬥力一起賣；你手上其他同卡會變回 1 星 1 級。沒人出價到期退回；有人出價後不能撤單。手續費依得標者 VIP 費率由成交價內扣。</small><button class="fam-btn" data-ok>確認開拍</button>`);
+      <small>卡連星級、等級、經驗、剩餘戰鬥力一起賣；你手上其他同卡會變回 1 星 1 級。沒人出價到期退回；有人出價後不能撤單。手續費固定 5% 由成交價內扣。</small><button class="fam-btn" data-ok>確認開拍</button>`);
     const sel = $('[name=card]', s), cost = $('[data-cost]', s);
     const showCost = () => { const c = ready.find((x) => x.id === Number(sel.value)); cost.innerHTML = c ? costLine(c) : ''; };
     sel.onchange = showCost; showCost();
@@ -1999,20 +1999,30 @@
       : ios ? '點「分享」→「加入主畫面」→ 若有「以網頁 App 打開」請開啟 →「加入」。找不到選項時請用 Safari。'
       : android ? '在 Chrome 點右上角 ⋮ →「加到主畫面」→「安裝」。已有圖示請直接開啟。'
       : '請使用手機瀏覽器開啟 GD Club。';
-    return '<section data-pwa class="gd-nb-head"><div><b>將 GD Club 加入主畫面' +
-      (reward ? ' · ' + coins(reward.coins) + ' G' : '') + '</b><small style="white-space:normal">' + hint +
-      (!app && !reward?.claimed && reward ? ' 安裝後從主畫面開啟，以同一帳號回到新手任務領取一次。' : '') +
-      '</small></div>' + (!reward?.claimed && (install || claim) ? '<button class="gd-ms-btn claim" data-pwa-action>' +
-        (claim ? '領取' : '安裝') + '</button>' : '') + '</section>';
+    const ready = app || reward?.claimed;
+    const button = reward?.claimed ? '<button class="gd-ms-btn" disabled>已領取</button>'
+      : (install || claim) ? '<button class="gd-ms-btn claim" data-pwa-action>' + (claim ? '領取' : '安裝') + '</button>'
+      : '<button class="gd-ms-btn" disabled>' + (app ? '已加入' : '待安裝') + '</button>';
+    return `<article data-pwa class="gd-ms-card"><span>${hubIco('📱')}</span><div><b>將 GD Club 加入主畫面</b>
+      <div class="gd-ms-bar"><span style="width:${ready ? 100 : 0}%"></span><em>${ready ? 1 : 0}/1</em></div>
+      <small>${hint}${!ready && reward ? ' 從主畫面開啟後，回到新手任務領取一次。' : ''}</small></div>
+      <div class="gd-ms-reward">${reward ? '<i class="gd-ic g"></i><strong>' + coins(reward.coins) + '</strong>' : ''}${button}</div></article>`;
+  }
+  function travelTasks() {
+    const card = (icon, title, hint, url) => `<article class="gd-ms-card"><span>${hubIco(icon)}</span><div><b>${title}</b><small>${hint}</small></div>
+      <div class="gd-ms-reward"><a class="gd-ms-btn" style="display:block;text-decoration:none" href="${url}">前往</a></div></article>`;
+    return (location.hostname === 'gdclub.cc' ? '' : card('🎰', '星光列車・六主題巡遊', '免費體驗六站，不扣 G 幣', './gd-world/tour.html'))
+      + card('🧭', 'GD 夢幻島・每日領骰', '前往夢幻島領取試玩骰子', './gd-world/?dice#travel');
   }
   const nbList = (nb) => {
     const left = Math.max(0, Date.parse(nb.endsAt) - Date.now());
     const d = Math.floor(left / 86_400_000), h = Math.floor((left % 86_400_000) / 3_600_000);
     let html = `<section class="gd-nb-head"><div><b>新手 ${nb.lastDay || 7} 天任務・第 ${nb.day} 天</b><small>剩 ${d} 天 ${h} 小時・每天解鎖新任務，結束後未領取的獎勵作廢</small></div><strong>${coins(nb.claimedCoins)} / ${coins(nb.totalCoins)}</strong></section>`;
     let lastDay = 0;
-    html += pwaGuide();
+
     for (const t of nb.tasks) {
       if (t.day !== lastDay) { lastDay = t.day; html += `<div class="gd-nb-day ${t.day === nb.day ? 'today' : ''}">第 ${t.day} 天${t.day === nb.day ? '・今天' : ''}</div>`; }
+      if (t === nb.tasks[0]) html += pwaGuide() + travelTasks();
       html += nbCard(t, nb.day);
     }
     return html;
@@ -2047,7 +2057,7 @@
     if (nb && !msTabPicked) msTab = 'newbie';
     const nbDot = nb && nb.tasks.some((t) => t.state === 'CLAIMABLE') ? '<i></i>' : '';
     const nbTab = nb ? `<button data-ms-tab="newbie" class="nb ${msTab === 'newbie' ? 'on' : ''}">新手任務${nbDot}</button>` : '';
-    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<a href="./gd-world/?dice#travel" style="display:block;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🎲 GD 夢幻島 · 每日領骰（試玩） ›</a>${location.hostname === 'gdclub.cc' ? '' : '<a href="./gd-world/tour.html" style="display:block;margin-top:8px;padding:12px;text-align:center;border:1px solid #ffdb77;border-radius:14px;background:#152b48;color:#ffdf8a">🚂 星光列車 · 六主題巡遊 ›</a>'}<div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab)}</div>`;
+    missionPanel.innerHTML = `<div class="gd-ms">${renderCheckin(msData.checkin)}<div class="gd-seg ${nb ? 'three' : ''}">${nbTab}<button data-ms-tab="daily" class="${msTab === 'daily' ? 'on' : ''}">每日任務</button><button data-ms-tab="weekly" class="${msTab === 'weekly' ? 'on' : ''}">本週加碼</button></div>${msTab === 'newbie' ? nbList(nb) : missionList(msData[msTab], msTab) + (!nb && msTab === 'daily' ? travelTasks() : '')}</div>`;
     const action = missionPanel.querySelector('[data-pwa-action]');
     if (action) action.onclick = async () => {
       if (standalone() && msData.pwa && !msData.pwa.claimed)
