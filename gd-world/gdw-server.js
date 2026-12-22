@@ -9,6 +9,7 @@ window.GDWServer = (() => {
   const base = host === 'dev.gdclub.cc' ? 'https://api-dev.gdclub.cc' : local ? localStorage.getItem('gdw-api') : null
   const token = () => { try { return localStorage.getItem('gd-member-token') } catch { return null } }
   const ROLE = { LEADER: 2, VICE: 1, MEMBER: 0 }
+  let noFamily = false // 後端有開放，只是這個帳號還沒入族
   let online = false, remote = null, why = base ? (token() ? '' : '未登入大廳') : '此站未開放線上家族'
   let seq = 0
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -25,7 +26,7 @@ window.GDWServer = (() => {
   const refresh = async () => (remote = await req('/gd-world/family'))
   async function start() {
     if (!base || !token()) return false
-    try { await refresh(); online = true; why = '' } catch (e) { why = e.message; online = false }
+    try { await refresh(); online = true; why = '' } catch (e) { why = e.message; online = false; noFamily = e.code === 'ERR_GDW_NO_FAMILY' }
     return online
   }
   const key = (kind) => 'gdw-' + kind + '-' + Date.now().toString(36) + '-' + (++seq) + '-' + Math.random().toString(36).slice(2, 8)
@@ -75,5 +76,5 @@ window.GDWServer = (() => {
     }
   }
 
-  return { get online() { return online }, get remote() { return remote }, get why() { return why }, start, refresh, get: (path) => req(path), act, apply, route, key }
+  return { get online() { return online }, get remote() { return remote }, get why() { return why }, get noFamily() { return noFamily }, start, refresh, get: (path) => req(path), post: (path, body) => req(path, body), act, apply, route, key }
 })()
