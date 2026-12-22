@@ -456,7 +456,7 @@
           <p>每抽必得卡片、符號卡（直接充能）或魔曲單曲（附充能券）${p.coinPerDiamond ? `，另送 ${num(p.priceSingle * p.coinPerDiamond)} G幣` : ''}${p.dupSongCoins ? `；重複單曲改送 ${num(p.dupSongCoins)} G幣` : ''}</p>
           ${p.pityCount ? `<p>保底：${p.pityCount} 抽內必出 ${esc(p.pityRarity)} 以上卡片（還差 ${left} 抽）</p><div class="gds-pity"><i style="width:${Math.min(100, (p.pitySince / p.pityCount) * 100)}%"></i></div>` : ''}
           <div class="gds-draw"${p.locked ? ' style="opacity:.45;pointer-events:none"' : ''}><button type="button" data-draw="${p.id}" data-n="1"${p.locked ? ' disabled' : ''}>單抽<small>${IC('D')} ${num(p.priceSingle)}</small></button><button type="button" data-draw="${p.id}" data-n="10"${p.locked ? ' disabled' : ''}>十連<small>${IC('D')} ${num(p.priceTen)}</small></button></div>
-          <button type="button" class="gds-link" data-odds="${p.id}">查看機率</button><div class="gds-odds-box" data-odds-box="${p.id}" hidden></div></div>`;
+          <button type="button" class="gds-link" data-odds="${p.id}">查看機率</button><small style="display:block;line-height:1.6;opacity:.8">此為機會中獎商品，消費者購買或參與活動不代表即可獲得特定商品。</small><div class="gds-odds-box" data-odds-box="${p.id}" hidden></div></div>`;
       }).join('') : '<div class="gift-blank"><div><strong>Club抽卡</strong><p>獎池準備中，敬請期待。</p></div></div>') +
       '<button type="button" class="gds-link" data-history>我的抽獎紀錄</button><div data-history-box hidden></div>';
     const exBtn = $('[data-ex-dia]', gPage);
