@@ -27,7 +27,7 @@ html.gd-age-lock body{visibility:hidden!important}
 #gdAge p{margin:0 0 8px;font-size:16px;line-height:1.65}
 #gdAge p.s{font-size:13px;color:#aeb8e8}
 #gdAge .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 12px}
-#gdAge button{min-height:50px;padding:10px 6px;border-radius:14px;font:inherit;font-size:17px;font-weight:900;cursor:pointer}
+#gdAge button{width:100%;max-width:none;margin:0;min-height:50px;padding:10px 6px;border-radius:14px;font:inherit;font-size:17px;font-weight:900;cursor:pointer}
 #gdAge .no{border:1px solid #545e94;background:#202956;color:#dce2ff}
 #gdAge .ok{border:1px solid #ff8ed0;background:linear-gradient(100deg,#783dff,#ff3d9e 66%,#ff8a3d);color:#fff;box-shadow:0 5px 13px #0007}
 #gdAge button:focus-visible,#gdAge a:focus-visible,#gdAge input:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
@@ -57,6 +57,9 @@ html.gd-age-lock body{visibility:hidden!important}
     document.documentElement.classList.remove('gd-age-lock');
     box.remove(); style.remove();
   };
+  // 宣告開著時，鍵盤不傳給後面的遊戲（空白鍵會下注）；按鈕與勾選框仍可用鍵盤操作
+  const hold = (e) => { if (box.isConnected) e.stopImmediatePropagation(); else removeEventListener(e.type, hold, true); };
+  for (const t of ['keydown', 'keypress', 'keyup']) addEventListener(t, hold, true);
   box.showModal();
   box.querySelector('.ok').focus();
 })();
