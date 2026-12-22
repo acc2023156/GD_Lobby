@@ -80,6 +80,7 @@
       <button class="line-login" type="button" data-line hidden>使用 LINE 登入</button>
       <button class="ghost" type="button" data-skip>先逛逛</button>
       <small>測試階段不會發送簡訊，驗證碼會自動填入。</small>
+      <small>僅供年滿 18 歲者使用。登入即表示同意<a href="legal.html#terms" style="color:inherit">服務條款</a>與<a href="legal.html#privacy" style="color:inherit">隱私條款</a>。<br><a href="legal.html#company" style="color:inherit">樂卡迪遊戲有限公司</a></small>
     </form>`;
   document.body.appendChild(loginLayer);
   const loginForm = $('form', loginLayer);
@@ -1890,6 +1891,18 @@
   mailItem.addEventListener('click', () => { if (requireLogin()) loadMail().catch((err) => toast(err.message)); });
 
   const LEGAL = { terms: 'terms', privacy: 'privacy', rules: 'rules' };
+  // 後台還沒發布條款時，用 legal.html 同一份內容，審核人員未登入也看得到全文
+  const staticLegal = async (tool) => {
+    const res = await fetch('legal.html');
+    if (!res.ok) throw new Error('legal.html ' + res.status);
+    const section = new DOMParser().parseFromString(await res.text(), 'text/html').getElementById(tool);
+    $('h2', section).remove();
+    const note = $(`[data-tool-page="${tool}"] .tool-note`);
+    const box = document.createElement('div');
+    box.className = 'tool-note gd-doc';
+    box.append(...section.childNodes);
+    note.replaceWith(box);
+  };
   Object.keys(LEGAL).forEach((tool) => $(`[data-tool="${tool}"]`).addEventListener('click', async () => {
     try {
       const doc = await api.call('/legal/' + LEGAL[tool]);
@@ -1899,7 +1912,7 @@
         me && !doc.accepted_at ? `<button class="gd-act" data-accept="${esc(doc.id)}" style="margin-top:10px">我已閱讀並同意</button>` : ''}`;
       const accept = $('[data-accept]', page);
       if (accept) accept.onclick = async () => { try { await api.call(`/legal/${doc.id}/accept`, { method: 'POST' }); accept.replaceWith('已同意'); } catch (err) { toast(err.message); } };
-    } catch { /* 後台尚未發布時保留原本說明 */ }
+    } catch { staticLegal(tool).catch(() => { /* 離線：保留連到 legal.html 的說明 */ }); }
   }));
 
   // ---------- 提示燈：右上工具列＝有未讀信件、家族＝有未讀聊天（家族聊天室＋私訊）；沒有就熄滅 ----------

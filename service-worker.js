@@ -1,7 +1,9 @@
-const CACHE_NAME = 'gd-lobby-v78-fee5';
+const CACHE_NAME = 'gd-lobby-v79-legal1';
 const APP_SHELL = [
   './',
   './index.html',
+  './legal.html',
+  './gd-age.js',
   './manifest.webmanifest',
   './favicon.svg',
   './icons/nav/exclusive.png',
