@@ -4,9 +4,9 @@
  * 冠名與養成不影響一般入口的遊戲。財神另有黃金版試玩（只在開發站）：在這一頁選 LV.1～5，再進自家機台用真實 G 幣投注；等級由 GDBO 寫進進場憑證。
  */
 window.GDWTheme=(()=>{
- // 代碼同 GD_Slots；正式機台美術（GDW-THEME-ART）到位後只要換 cabinet()
+ // 代碼同 GD_Slots。有正式機台美術（GDW-THEME-ART）的主題列在 built，其餘先用大廳遊戲圖加框
  const art={gof:['財神','god_of_fortune','#c8281c'],roma:['羅馬','colosseum','#8a4b1f'],pirate:['海盜','treasure_island','#14608c'],farm:['農場','happy_farm','#3f8a2a'],demon:['惡魔','demon_archive','#5b2a86'],thor:['雷神','thor','#2b4aa8']}
- const keys=Object.keys(art)
+ const keys=Object.keys(art),built={gof:'machine-gof.webp'}
  const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
  const pic=k=>'<img src="../'+art[k][1]+'_TCH.webp" alt="" draggable="false">'
  /** 家族名本來就叫「…家族」時不重複 */
@@ -28,6 +28,13 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
 .cab.t2{border-color:#cfd6e2}.cab.t2 b{border-color:#dfe6f2}
 .cab.t3{border-color:#ffc94d;box-shadow:0 8px 0 #6b3d0c,0 0 22px #ffb83288}.cab.t3 b{border-color:#ffe07a;background:linear-gradient(#a86a12,#6d3a08)}
 .cab.t4{border-color:#fff0a0;box-shadow:0 8px 0 #7a4710,0 0 0 4px #c98a1e,0 0 34px #ffd76acc}.cab.t4 b{border-color:#fff6c4;background:linear-gradient(#e0a02a,#93530c);color:#fffbe6}
+.booth{position:relative;width:min(300px,86%);margin:6px auto 12px;padding:8px 0 30px}
+.booth>img{display:block;width:100%;filter:saturate(.72) brightness(.9)}
+.booth b{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:7px;min-height:48px;padding:3px 14px 3px 4px;border-radius:26px;background:#0f1f3cf5;border:2px solid #b98f55;font-size:16px;color:#ffe9b0}
+.booth b img{width:42px;height:42px;flex:none}.booth b span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.booth i{font:900 15px system-ui;color:#ffd45c}
+.booth.t2>img{filter:none}.booth.t2 b{border-color:#dfe6f2}
+.booth.t3>img{filter:drop-shadow(0 0 10px #ffc23f)}.booth.t3 b{border-color:#ffd45c}
+.booth.t4>img{filter:drop-shadow(0 0 8px #fff0a0) drop-shadow(0 0 20px #ffb020)}.booth.t4 b{border-color:#fff0a0;background:linear-gradient(#7a4a0c,#3d2206);box-shadow:0 0 16px #ffd76a99}
 .sym{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .sym span{display:grid;place-items:center;min-height:46px;border-radius:10px;border:1.5px dashed #6f82a5;color:#a9b8d3;font-size:14px;line-height:1.25;padding:3px}
 .sym span small{color:inherit;font-size:11px}.sym .on{border:2px solid #ffd45c;background:linear-gradient(#fff4bb,#ffbc32);color:#593011}
@@ -43,7 +50,23 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
 .bench{margin-top:16px;padding-top:12px;border-top:1px dashed #6f82a5}
 .toast{position:sticky;bottom:0;margin:10px 0 0;padding:9px 14px;border-radius:20px;background:#142744f5;color:#ffe7a8}.toast:empty{display:none}`
  /** 八階外觀：1–2 木框、3–4 銀框、5–7 金框、8 典藏 */
- const cabinet=(k,level,name)=>'<div class="cab t'+(level>=8?4:level>=5?3:level>=3?2:1)+'" style="--c:'+art[k][2]+'"><b>'+name+'</b>'+pic(k)+'<i>LV.'+level+'</i></div>'
+ const tier=level=>level>=8?4:level>=5?3:level>=3?2:1
+ /** 主題機台建築（透明底）；還沒有美術的主題回傳空字串 */
+ const machine=k=>built[k]?'<img src="'+built[k]+'" alt="" draggable="false">':''
+ const cabinet=(k,level,name)=>built[k]?'<div class="booth t'+tier(level)+'">'+machine(k)+'<b><img src="crest-tiger.webp" alt=""><span>'+name+'</span><i>LV.'+level+'</i></b></div>'
+  :'<div class="cab t'+tier(level)+'" style="--c:'+art[k][2]+'"><b>'+name+'</b>'+pic(k)+'<i>LV.'+level+'</i></div>'
+ /** 進自家財神機台：等級由伺服器核對；從遊戲返回會回到主題機台頁 */
+ async function enter(level){
+  const back=location.origin+location.pathname+'?machine=1'+location.hash
+  location.href=(await GDWServer.post('/gd-world/machine',{level,returnUrl:back})).url
+ }
+ const recall=()=>{try{return +localStorage.getItem('gdw-gold-lv')}catch{return 0}}
+ /** 目前可直接進場的等級（上次選的，沒選過＝最高）；沒開放回 0 */
+ function ready(){
+  const s=window.GDWServer,g=s&&s.online&&s.remote.rules.gold,t=g&&s.remote.family.theme
+  if(!t||t.key!==g.theme)return 0
+  const max=Math.min(g.maxLevel,t.level),v=recall();return v>=1&&v<=max?v:max
+ }
  let host=null
  function open(){
   if(host)return Promise.resolve()
@@ -64,19 +87,15 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
   const gold=()=>srv&&srv.online&&srv.remote.rules.gold
   function goldPanel(t){
    const g=gold();if(!g||t.key!==g.theme)return ''
-   const max=Math.min(g.maxLevel,t.level);if(!lv||lv>max)lv=Math.min(max,+recall()||max)
+   const max=Math.min(g.maxLevel,t.level);if(!lv||lv>max)lv=Math.min(max,recall()||max)
    return '<h3>黃金版等級</h3><div class="gold-lv">'+g.symbols.map((s,i)=>'<button data-lv="'+(i+1)+'" class="'+(i+1===lv?'on':'')+'" aria-pressed="'+(i+1===lv)+'" '+(i<max?'':'disabled')+'>LV.'+(i+1)+'<small>'+s+'</small></button>').join('')+'</div>'+
     '<small>'+g.symbols[lv-1]+' 有機會變黃金。黃金符號中獎後變成 WILD，固定到下一轉。</small>'+
     '<div class="act"><button class="gold" id="play">進入 LV.'+lv+' 機台</button></div><small>投注使用真實 G 幣。換等級請回到這一頁。</small>'
   }
-  const recall=()=>{try{return localStorage.getItem('gdw-gold-lv')}catch{return null}}
   const bench=()=>gold()||srv&&srv.noFamily?'<div class="bench"><button id="bench" style="min-height:44px;padding:0 16px;border-radius:22px;border:1px dashed #ffdb9a">測試：建地並掛財神 LV.5</button><small>只有開發站有，不扣家族材料。</small></div>':''
   function bindGold(){
    main.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{lv=+b.dataset.lv;try{localStorage.setItem('gdw-gold-lv',lv)}catch{}const y=dialog.scrollTop;draw();dialog.scrollTop=y})
-   if($('#play'))$('#play').onclick=()=>run($('#play'),'進入中…',async()=>{
-    const back=location.origin+location.pathname+'?machine=1'+location.hash
-    location.href=(await srv.post('/gd-world/machine',{level:lv,returnUrl:back})).url
-   })
+   if($('#play'))$('#play').onclick=()=>run($('#play'),'進入中…',()=>enter(lv))
    if($('#bench'))$('#bench').onclick=()=>run($('#bench'),'佈置中…',async()=>{
     const r=await srv.post('/gd-world/machine/setup',{});if(!srv.online){location.replace(location.pathname+'?machine=1'+location.hash);return}
     await srv.refresh();mode='';lv=0;if(dialog.isConnected)draw(r.family+' 的財神機台已備好，LV.'+r.level)
@@ -93,9 +112,9 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
    const f=fam()
    if(!f)return frame('六大主題機台','<p>每個家族可以選一個主題，掛上自己的家族名。</p><div class="pick">'+keys.map(k=>'<button disabled style="opacity:1">'+pic(k)+art[k][0]+'</button>').join('')+'</div><p>'+(srv&&srv.noFamily?'你還沒有加入家族。':'主題機台尚未開放。')+'</p>'+bench(),note)
    if(mode==='pick'||!f.theme)return choose(f,note)
-   machine(f,note)
+   detail(f,note)
   }
-  function machine(f,note){
+  function detail(f,note){
    const t=f.theme,r=srv.remote,rule=r.rules.theme,sym=rule.themes[t.key].symbols
    const labels=['E 能量','R 合金',cityName(t.city)+'特產','強化合金','任務章'],need=t.need&&[t.need.energy,t.need.metal,t.need.goods,t.need.alloy,t.need.stamps]
    const have=[f.energy,f.metal,f.goodsByCity[t.city],f.alloy,t.stamps],ready=need&&need.every((n,i)=>have[i]>=n)
@@ -156,5 +175,5 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
  }
  // 從自家機台回來：直接打開這一頁，方便換等級再進去
  if(new URLSearchParams(location.search).has('machine'))addEventListener('load',()=>{history.replaceState(null,'',location.pathname+location.hash);open()})
- return {open,pic,name:k=>art[k]?art[k][0]:''}
+ return {open,pic,machine,enter,ready,title,name:k=>art[k]?art[k][0]:''}
 })()

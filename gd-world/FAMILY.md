@@ -43,4 +43,4 @@
 - 財神黃金版（只在開發站）：機台頁選 LV.1～5，再按「進入機台」，用真實 G 幣投注。等級不能超過主題等級，由 GDBO 寫進進場憑證，遊戲裡不能改。換等級要回到這一頁。「測試：建地並掛財神 LV.5」不扣材料。
 - 點亮的符號只展示，沒有接到遊戲，不影響派彩；各款數量待逐款核定。
 - 後端：`POST /gd-world/family/theme`、`theme-upgrade`；`donate-goods` 可帶掛牌城市。
-- 機台目前用大廳遊戲圖加框，正式美術（GDW-THEME-ART）到位後替換 `theme.js` 的 `cabinet()`。
+- 財神機台用正式美術（GDW-THEME-ART，`machine-gof.webp`、`crest-tiger.webp`，由 `build-theme-art.py` 切圖），街區地塊與主題機台頁共用；其他主題先用大廳遊戲圖加框，美術到位後加進 `theme.js` 的 `built`。

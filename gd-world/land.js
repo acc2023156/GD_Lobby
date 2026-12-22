@@ -36,14 +36,17 @@ h1{font:1000 7.6cqw/1.15 serif;letter-spacing:.1em;margin:0;color:#fff6cc;-webki
 .lot img{position:absolute;width:94%;height:104%;object-fit:contain;bottom:9%;filter:drop-shadow(0 1.2cqw .7cqw #3a250a75)}
 .tag{position:absolute;bottom:3%;max-width:104%;border-radius:4cqw;background:linear-gradient(#2d4661,#101e36);border:.45cqw solid #ffe196;box-shadow:0 .6cqw 0 #562a1d;padding:.55cqw 2cqw;font-size:3.2cqw;white-space:nowrap;display:flex;gap:1cqw}
 .tag span{overflow:hidden;text-overflow:ellipsis}.tag b{color:#ffdb75}.mine .tag{background:#006d5f;border-color:#fffa75}.frozen img{filter:grayscale(1) opacity(.7)}
+.booth{display:contents}.booth img{width:98%;filter:drop-shadow(0 0 1.6cqw #ffd23f) drop-shadow(0 1.2cqw .7cqw #3a250a75)}
 .cab{position:absolute;right:-3%;bottom:20%;width:11.5cqw;height:11.5cqw;border-radius:2.4cqw;border:.6cqw solid #ffd45c;background:#1a1730;box-shadow:0 .7cqw 0 #562a1d}.cab img{position:static;width:100%;height:100%;border-radius:1.7cqw;filter:none}.cab b{position:absolute;right:-1.6cqw;top:-1.8cqw;font-size:2.7cqw;padding:.2cqw 1.1cqw;border-radius:3cqw;background:#b5281a;color:#fff}
 .vacant:before{content:"";position:absolute;inset:12% 7%;border:.6cqw dashed #ffffcf;border-radius:4cqw;background:#64932833}
 .sign{position:relative;font-size:3.7cqw;color:#fff5ce;text-shadow:0 1px 2px #582910;background:linear-gradient(#bf7236,#89451d);border:.45cqw solid #ffe19a;box-shadow:0 .7cqw #5c3117;padding:1.1cqw 2.4cqw;border-radius:1.6cqw}
 nav{position:absolute;bottom:12.2%;width:100%;display:flex;justify-content:space-between;padding:0 4%;align-items:center}
+main:has(footer.mybooth) nav{bottom:16%}
 nav button{border:.45cqw solid #ffe09b;border-radius:7cqw;background:#102747e8;color:#ffebbd;box-shadow:0 .6cqw #522b14;font-size:3.6cqw;min-height:11.5cqw;padding:0 4cqw}
 nav .step{width:11.5cqw;padding:0;font:900 8cqw/1 Arial}
 footer{position:absolute;bottom:1.5%;left:3%;width:94%;min-height:9.4%;background:linear-gradient(#243e59,#0c213d);box-shadow:0 1cqw 0 #4a291c;border:.5cqw solid #ffdd8e;border-radius:4cqw;display:flex;align-items:center;justify-content:space-between;gap:2cqw;padding:1.4cqw 2.5cqw;font-size:3.4cqw}
 footer div{min-width:0}footer small{display:block;color:#f3d99b;font-size:2.9cqw}footer .stock{display:flex;flex-wrap:wrap;column-gap:2.4cqw}
+footer.mybooth{justify-content:flex-start}footer .crest{width:17cqw;height:17cqw;flex:none;margin:-4cqw 0 -1cqw}footer .do{display:flex;gap:2cqw;margin-top:1.2cqw}footer .do button{flex:1;min-height:44px;padding:0 1cqw;font-size:3.6cqw;white-space:nowrap}footer.mybooth>div{flex:1}footer #set{border:1.5px solid #ffdb9a;border-radius:30px}footer.mybooth .fam{font-size:4.4cqw;color:#ffe9b0;text-align:center}
 footer .fam{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gold{background:linear-gradient(#fff4bb,#ffbc32);border-radius:30px;color:#593011;box-shadow:0 3px #a35110;padding:.7em 1em;min-height:44px;white-space:nowrap}
 dialog{width:min(90vw,370px);max-height:92dvh;overflow:auto;border:3px solid #ffda84;background:linear-gradient(#233e5e,#0c1a31);color:#fff5ce;border-radius:24px;text-align:center;padding:20px 18px;box-shadow:0 10px 40px #00152e88}
@@ -98,11 +101,22 @@ dialog small{color:#aee9d8}.act{display:flex;flex-wrap:wrap;justify-content:cent
     const l=view&&view.lots[i],o=l&&l.owner
     const pos='left:'+(i%2?69:29.6)+'%;top:'+rows(city)[i>>1]+'%'
     if(!o)return '<button class="lot vacant" style="'+pos+'" data-i="'+i+'" '+(f&&!view?'disabled':'')+' aria-label="'+site+'，空地"><span class="sign">'+(f&&!view?'載入中':!f||own?'空地':'＋ 可購地')+'</span></button>'
-    return '<button class="lot '+(o.mine?'mine ':'')+(o.frozen?'frozen ':'')+(fresh&&o.mine?'new':'')+'" style="'+pos+'" data-i="'+i+'" aria-label="'+site+'，'+esc(o.name)+' LV.'+o.level+'">'+img(city,o.level)+(o.theme?'<span class="cab">'+GDWTheme.pic(o.theme.key)+'<b>'+o.theme.level+'</b></span>':'')+'<span class="tag"><span>'+esc(o.name)+'</span><b>'+(o.frozen?'凍結':'LV.'+o.level)+'</b></span></button>'
+    return '<button class="lot '+(o.mine?'mine ':'')+(o.frozen?'frozen ':'')+(fresh&&o.mine?'new':'')+'" style="'+pos+'" data-i="'+i+'" aria-label="'+site+'，'+esc(o.name)+' LV.'+o.level+'">'+(o.theme&&GDWTheme.machine(o.theme.key)?'<span class="booth">'+GDWTheme.machine(o.theme.key)+'</span>':img(city,o.level)+(o.theme?'<span class="cab">'+GDWTheme.pic(o.theme.key)+'<b>'+o.theme.level+'</b></span>':''))+'<span class="tag"><span>'+esc(o.name)+'</span><b>'+(o.frozen?'凍結':'LV.'+o.level)+'</b></span></button>'
    }).join('')
    $('footer').innerHTML=f?'<div><div class="fam">'+esc(f.name)+'</div><small class="stock"><span>'+f.energy+' E</span><span>'+f.metal+' R</span><span>特產 '+f.goodsByCity[city]+'</span><span>強化 '+f.alloy+'</span></small></div><button class="gold">'+(own?'我的據點':'選購土地')+'</button>'
     :'<div><div class="fam">'+name()+'街景</div><small>'+why()+'</small></div>'
    if(f)$('footer .gold').onclick=()=>own?mine():choose()
+   // 自家機台掛在這座城：底部換成機台招牌，可直接設定或進場；據點升級點地塊
+   const lv=own&&f.theme&&f.theme.city===city?GDWTheme.ready():0
+   $('footer').className=lv?'mybooth':''
+   if(!lv)return
+   $('footer').innerHTML='<img class="crest" src="crest-tiger.webp" alt=""><div><div class="fam">'+GDWTheme.title(f.name,f.theme.key)+'</div><div class="do"><button id="set">機台設定</button><button class="gold" id="enter">進入遊戲 LV.'+lv+'</button></div></div>'
+   $('#set').onclick=()=>GDWTheme.open().then(()=>{if(dialog.isConnected)show(city,view?view.page:undefined)})
+   $('#enter').onclick=()=>{
+    if(busy)return
+    busy=true;$('#enter').disabled=true
+    GDWTheme.enter(lv).catch(e=>{if($('#enter'))$('#enter').disabled=false;say(e.message)}).finally(()=>{busy=false})
+   }
   }
   function modal(title,body,ok,fn,pic='',back='返回'){
    box.innerHTML='<small>'+name()+' · '+towns[city].street+'</small>'+pic+'<h2>'+title+'</h2><div>'+body+'</div><div class="act"><button id="close">'+back+'</button>'+(ok?'<button class="gold" id="ok">'+ok+'</button>':'')+'</div>'
