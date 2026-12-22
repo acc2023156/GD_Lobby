@@ -11,6 +11,8 @@ window.GDWServer = (() => {
   const ROLE = { LEADER: 2, VICE: 1, MEMBER: 0 }
   let noFamily = false // 後端有開放，只是這個帳號還沒入族
   let online = false, remote = null, why = base ? (token() ? '' : '未登入大廳') : '此站未開放線上家族'
+  /** 連不上線上家族的原因，直接給玩家看 */
+  const WHY = { 401: '登入已過期，請回大廳重新登入', 403: '這個帳號不是測試帳號，請在 BO 會員頁按「設為測試帳號」' }
   let seq = 0
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
@@ -26,7 +28,7 @@ window.GDWServer = (() => {
   const refresh = async () => (remote = await req('/gd-world/family'))
   async function start() {
     if (!base || !token()) return false
-    try { await refresh(); online = true; why = '' } catch (e) { why = e.message; online = false; noFamily = e.code === 'ERR_GDW_NO_FAMILY' }
+    try { await refresh(); online = true; why = '' } catch (e) { why = WHY[e.status] || e.message; online = false; noFamily = e.code === 'ERR_GDW_NO_FAMILY' }
     return online
   }
   const key = (kind) => 'gdw-' + kind + '-' + Date.now().toString(36) + '-' + (++seq) + '-' + Math.random().toString(36).slice(2, 8)

@@ -110,7 +110,7 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
   function draw(note=''){paint(note);bindGold()}
   function paint(note){
    const f=fam()
-   if(!f)return frame('六大主題機台','<p>每個家族可以選一個主題，掛上自己的家族名。</p><div class="pick">'+keys.map(k=>'<button disabled style="opacity:1">'+pic(k)+art[k][0]+'</button>').join('')+'</div><p>'+(srv&&srv.noFamily?'你還沒有加入家族。':'主題機台尚未開放。')+'</p>'+bench(),note)
+   if(!f)return frame('六大主題機台','<p>每個家族可以選一個主題，掛上自己的家族名。</p><div class="pick">'+keys.map(k=>'<button disabled style="opacity:1">'+pic(k)+art[k][0]+'</button>').join('')+'</div><p>'+(srv&&srv.noFamily?'你還沒有加入家族。':srv&&!srv.online&&srv.why?'尚未連線：'+srv.why.replace(/[&<>]/g,'')+'。':'主題機台尚未開放。')+'</p>'+bench(),note)
    if(mode==='pick'||!f.theme)return choose(f,note)
    detail(f,note)
   }
@@ -170,7 +170,7 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
   return new Promise(resolve=>{
    dialog.onclose=()=>{dialog.remove();host=null;resolve()}
    dialog.showModal();draw()
-   if(!fam())GDW.ready?.then(ok=>{if((ok||srv.noFamily)&&dialog.isConnected)draw()})
+   if(!fam())GDW.ready?.then(()=>{if(dialog.isConnected)draw()})
   })
  }
  // 從自家機台回來：直接打開這一頁，方便換等級再進去
