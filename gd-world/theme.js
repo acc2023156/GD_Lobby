@@ -1,7 +1,7 @@
 /*
  * GDW-THEME-01 家族主題機台：選主題掛牌、機台八階、材料與任務章、點亮的符號。
  * 規則見 FAMILY.md「家族主題機台」。土地、權限、每季更換次數、扣料全部由 GDBO 判定；沒連上線上家族時只能看主題，不做本機假升級。
- * 只是家族的冠名與養成：不影響任何遊戲的結果，也不接 GD_Slots。
+ * 冠名與養成不影響一般入口的遊戲。財神另有黃金版試玩（只在開發站）：在這一頁選 LV.1～5，再進自家機台用真實 G 幣投注；等級由 GDBO 寫進進場憑證。
  */
 window.GDWTheme=(()=>{
  // 代碼同 GD_Slots；正式機台美術（GDW-THEME-ART）到位後只要換 cabinet()
@@ -37,6 +37,10 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
 .city{display:flex;flex-wrap:wrap;gap:7px}.city button{min-height:44px;padding:0 14px;border-radius:22px;background:#102442;border:2px solid #44608a}.city .on{border-color:#ffd45c;color:#ffe28a}
 .act{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}.act button{min-height:46px;padding:0 18px;border-radius:30px;border:1px solid #ffdb9a}
 .act .gold{background:linear-gradient(#fff4bb,#ffbc32);border:0;color:#593011;box-shadow:0 3px #a35110}
+.gold-lv{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+.gold-lv button{min-height:58px;padding:4px 0;border-radius:12px;background:#102442;border:2px solid #44608a;font-size:14px;line-height:1.35}
+.gold-lv button small{color:#ffd45c;font-size:12px}.gold-lv .on{border-color:#fff0a0;background:linear-gradient(#fff4bb,#ffbc32);color:#593011}.gold-lv .on small{color:#7a2c00}
+.bench{margin-top:16px;padding-top:12px;border-top:1px dashed #6f82a5}
 .toast{position:sticky;bottom:0;margin:10px 0 0;padding:9px 14px;border-radius:20px;background:#142744f5;color:#ffe7a8}.toast:empty{display:none}`
  /** 八階外觀：1–2 木框、3–4 銀框、5–7 金框、8 典藏 */
  const cabinet=(k,level,name)=>'<div class="cab t'+(level>=8?4:level>=5?3:level>=3?2:1)+'" style="--c:'+art[k][2]+'"><b>'+name+'</b>'+pic(k)+'<i>LV.'+level+'</i></div>'
@@ -48,7 +52,7 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
   const root=dialog.firstChild.attachShadow({mode:'open'});root.innerHTML='<style>'+css+'</style><main></main>'
   const main=root.querySelector('main'),$=q=>main.querySelector(q)
   host=dialog
-  let mode='',theme=null,city=null,busy=false,opKey=null
+  let lv=0,mode='',theme=null,city=null,busy=false,opKey=null
   const cityName=i=>Family.cities[i]
   let timer
   const say=msg=>{$('.toast').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>{if($('.toast'))$('.toast').textContent=''},3200)}
@@ -56,9 +60,38 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
    main.innerHTML='<header><span style="width:44px"></span><h2>'+head+'</h2><button class="x" aria-label="關閉">×</button></header>'+html+'<p class="toast" role="status"></p>'
    $('.x').onclick=()=>dialog.close();say(note||'')
   }
-  function draw(note=''){
+  /** 財神黃金版：機台外選等級，再進場。伺服器沒開放（rules.gold 沒有）就不顯示 */
+  const gold=()=>srv&&srv.online&&srv.remote.rules.gold
+  function goldPanel(t){
+   const g=gold();if(!g||t.key!==g.theme)return ''
+   const max=Math.min(g.maxLevel,t.level);if(!lv||lv>max)lv=Math.min(max,+recall()||max)
+   return '<h3>黃金版等級</h3><div class="gold-lv">'+g.symbols.map((s,i)=>'<button data-lv="'+(i+1)+'" class="'+(i+1===lv?'on':'')+'" aria-pressed="'+(i+1===lv)+'" '+(i<max?'':'disabled')+'>LV.'+(i+1)+'<small>'+s+'</small></button>').join('')+'</div>'+
+    '<small>'+g.symbols[lv-1]+' 有機會變黃金。黃金符號中獎後變成 WILD，固定到下一轉。</small>'+
+    '<div class="act"><button class="gold" id="play">進入 LV.'+lv+' 機台</button></div><small>投注使用真實 G 幣。換等級請回到這一頁。</small>'
+  }
+  const recall=()=>{try{return localStorage.getItem('gdw-gold-lv')}catch{return null}}
+  const bench=()=>gold()||srv&&srv.noFamily?'<div class="bench"><button id="bench" style="min-height:44px;padding:0 16px;border-radius:22px;border:1px dashed #ffdb9a">測試：建地並掛財神 LV.5</button><small>只有開發站有，不扣家族材料。</small></div>':''
+  function bindGold(){
+   main.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{lv=+b.dataset.lv;try{localStorage.setItem('gdw-gold-lv',lv)}catch{}const y=dialog.scrollTop;draw();dialog.scrollTop=y})
+   if($('#play'))$('#play').onclick=()=>run($('#play'),'進入中…',async()=>{
+    const back=location.origin+location.pathname+'?machine=1'+location.hash
+    location.href=(await srv.post('/gd-world/machine',{level:lv,returnUrl:back})).url
+   })
+   if($('#bench'))$('#bench').onclick=()=>run($('#bench'),'佈置中…',async()=>{
+    const r=await srv.post('/gd-world/machine/setup',{});if(!srv.online){location.replace(location.pathname+'?machine=1'+location.hash);return}
+    await srv.refresh();mode='';lv=0;if(dialog.isConnected)draw(r.family+' 的財神機台已備好，LV.'+r.level)
+   })
+  }
+  async function run(b,label,fn){
+   if(busy)return
+   busy=true;const text=b.textContent;b.disabled=true;b.textContent=label
+   try{await fn()}catch(e){if(b.isConnected){b.disabled=false;b.textContent=text}if(dialog.isConnected)say(e.message)}
+   busy=false
+  }
+  function draw(note=''){paint(note);bindGold()}
+  function paint(note){
    const f=fam()
-   if(!f)return frame('六大主題機台','<p>每個家族可以選一個主題，掛上自己的家族名。</p><div class="pick">'+keys.map(k=>'<button disabled style="opacity:1">'+pic(k)+art[k][0]+'</button>').join('')+'</div><p>主題機台尚未開放。</p>',note)
+   if(!f)return frame('六大主題機台','<p>每個家族可以選一個主題，掛上自己的家族名。</p><div class="pick">'+keys.map(k=>'<button disabled style="opacity:1">'+pic(k)+art[k][0]+'</button>').join('')+'</div><p>'+(srv&&srv.noFamily?'你還沒有加入家族。':'主題機台尚未開放。')+'</p>'+bench(),note)
    if(mode==='pick'||!f.theme)return choose(f,note)
    machine(f,note)
   }
@@ -71,13 +104,13 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
    const lack=need?Math.max(0,need[2]+(f.target===t.city&&f.need?f.need.goods:0)-have[2]):0
    let mine=0;for(let j=0;j<18;j++)mine+=Math.max(0,(r.me.items[t.city*18+j]||0)-1)
    frame('主題機台',cabinet(t.key,t.level,title(f.name,t.key))+
-    '<p>掛牌城市 '+cityName(t.city)+' · 任務章 '+t.stamps+' 枚</p>'+
-    '<h3>點亮的符號</h3><div class="sym">'+sym.map((s,i)=>'<span class="'+(t.level>=i+2?'on':'')+'">'+(s?s.replace('、M','、').replace('M','主圖'):'典藏外殼')+'<small>LV.'+(i+2)+'</small></span>').join('')+'</div><small>符號目前只展示造型，不影響遊戲。</small>'+
+    goldPanel(t)+'<p>掛牌城市 '+cityName(t.city)+' · 任務章 '+t.stamps+' 枚</p>'+
+    '<h3>點亮的符號</h3><div class="sym">'+sym.map((s,i)=>'<span class="'+(t.level>=i+2?'on':'')+'">'+(s?s.replace('、M','、').replace('M','主圖'):'典藏外殼')+'<small>LV.'+(i+2)+'</small></span>').join('')+'</div><small>'+(gold()&&t.key===gold().theme?'這一排是機台外觀；遊戲裡的黃金符號看上面選的等級。':'符號目前只展示造型，不影響遊戲。')+'</small>'+
     (need?'<h3>升到 LV.'+(t.level+1)+' · 家族庫存 / 需要</h3>'+need.map((n,i)=>n?'<div class="req"><span>'+labels[i]+'</span><span class="'+(have[i]>=n?'ok':'lack')+'">'+have[i]+' / '+n+'</span></div>':'').join(''):'<p>八階全部完成，這是家族的典藏機台！</p>')+
     '<small>'+(r.me.stamped?'今天的任務章已入庫，明天可再得 1 枚。':'今天擲骰、幫工或捐料任一次，就替家族得 1 枚任務章。')+'</small>'+
     '<div class="act">'+(need?(can?'<button class="gold" id="up" '+(ready?'':'disabled')+'>'+(ready?'從倉庫扣料升級':'材料還沒備齊')+'</button>':'<button disabled>'+(ready?'等族長或授權的副族長升級':'材料還沒備齊')+'</button>'):'')+
     (lack?'<button id="give" '+(mine?'':'disabled')+'>'+(mine?'捐'+cityName(t.city)+'特產 × '+Math.min(mine,lack):'沒有多的'+cityName(t.city)+'特產')+'</button>':'')+
-    (lead?'<button id="change">更換主題</button>':'')+'</div>',note)
+    (lead?'<button id="change">更換主題</button>':'')+'</div>'+(lead&&(t.key!=='gof'||t.level<5)?bench():''),note)
    if($('#up'))$('#up').onclick=()=>send($('#up'),'theme-upgrade',{theme:t.key,level:t.level},'升到 LV.'+(t.level+1)+'！')
    if($('#give'))$('#give').onclick=()=>send($('#give'),'donate-goods',{city:t.city},'特產已捐進家族倉庫')
    if($('#change'))$('#change').onclick=()=>{mode='pick';opKey=null;theme=t.key;city=t.city;draw();dialog.scrollTop=0}
@@ -85,7 +118,7 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
   function choose(f,note){
    const lead=srv.remote.me.role==='LEADER',cur=f.theme,locked=cur&&!f.themeChangesLeft
    if(!lead)return frame('選擇家族主題','<p>族長還沒選主題。掛牌後，大家就能一起替家族機台收集任務章。</p><div class="pick">'+keys.map(k=>'<button disabled style="opacity:1">'+pic(k)+art[k][0]+'</button>').join('')+'</div>',note)
-   if(!f.lands.length)return frame('選擇家族主題','<p>先替家族買一塊地，才能掛上主題招牌。</p><div class="act"><button class="gold" id="land">去選地</button></div>',note),$('#land').onclick=()=>{dialog.close();if(!document.querySelector('dialog.gdwLand'))GDWLand.open()}
+   if(!f.lands.length)return frame('選擇家族主題','<p>先替家族買一塊地，才能掛上主題招牌。</p><div class="act"><button class="gold" id="land">去選地</button></div>'+bench(),note),$('#land').onclick=()=>{dialog.close();if(!document.querySelector('dialog.gdwLand'))GDWLand.open()}
    if(!f.lands.some(l=>l.city===city))city=f.lands[0].city
    theme=theme||keys[0]
    const same=cur&&cur.key===theme&&cur.city===city,saved=f.themeSaved[theme]
@@ -93,7 +126,7 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
     '<div class="pick">'+keys.map(k=>'<button data-k="'+k+'" class="'+(k===theme?'on':'')+'" aria-pressed="'+(k===theme)+'">'+pic(k)+art[k][0]+(f.themeSaved[k]?'<small>LV.'+f.themeSaved[k].level+'</small>':'')+'</button>').join('')+'</div>'+
     '<h3>掛在哪一塊地（升級用當地特產）</h3><div class="city">'+f.lands.map(l=>'<button data-c="'+l.city+'" class="'+(l.city===city?'on':'')+'" aria-pressed="'+(l.city===city)+'">'+cityName(l.city)+'</button>').join('')+'</div>'+
     '<p>'+(locked?'這一季已更換過，'+f.themeNextSeason+' 起可再換。':cur?'每季可更換一次（換地也算）。目前主題的等級與任務章會保留，換回來就恢復。':'其他家族也能選同一主題。掛牌後每季可更換一次。')+'</p>'+
-    '<div class="act">'+(cur?'<button id="back">返回</button>':'')+'<button class="gold" id="hang" '+(same||locked?'disabled':'')+'>'+(same?'目前的主題':cur?'確認更換':'掛上招牌')+'</button></div>',note)
+    '<div class="act">'+(cur?'<button id="back">返回</button>':'')+'<button class="gold" id="hang" '+(same||locked?'disabled':'')+'>'+(same?'目前的主題':cur?'確認更換':'掛上招牌')+'</button></div>'+bench(),note)
    main.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{theme=b.dataset.k;opKey=null;draw()})
    main.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{city=+b.dataset.c;opKey=null;draw()})
    if($('#back'))$('#back').onclick=()=>{mode='';opKey=null;draw()}
@@ -118,8 +151,10 @@ p{margin:8px 0;font-size:14px;line-height:1.6;color:#e9f2ff}small{color:#aee9d8;
   return new Promise(resolve=>{
    dialog.onclose=()=>{dialog.remove();host=null;resolve()}
    dialog.showModal();draw()
-   if(!fam())GDW.ready?.then(ok=>{if(ok&&dialog.isConnected)draw()})
+   if(!fam())GDW.ready?.then(ok=>{if((ok||srv.noFamily)&&dialog.isConnected)draw()})
   })
  }
+ // 從自家機台回來：直接打開這一頁，方便換等級再進去
+ if(new URLSearchParams(location.search).has('machine'))addEventListener('load',()=>{history.replaceState(null,'',location.pathname+location.hash);open()})
  return {open,pic,name:k=>art[k]?art[k][0]:''}
 })()
